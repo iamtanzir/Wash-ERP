@@ -2201,7 +2201,7 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
                   <div>
                     <h2 className="text-xl font-bold tracking-tight">Google Drive 15 GB Free Cloud Database</h2>
                     <p className="text-xs text-blue-200">
-                      Use Google Drive's 100% free 15 GB cloud storage quota to store and sync your Wash ERP database.
+                      Use Google Drive's 100% free 15 GB cloud storage quota to store and sync your ERP SYSTEM database.
                     </p>
                   </div>
                 </div>

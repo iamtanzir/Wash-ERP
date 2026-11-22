@@ -273,7 +273,7 @@ export function FactoryRoiCalculator() {
 }
 
 // ============================================================================
-// 2. EXCEL vs GENERIC ERP vs WASH ERP COMPARISON & FREE ERP STACKS
+// 2. EXCEL vs GENERIC ERP vs ERP SYSTEM COMPARISON & FREE ERP STACKS
 // ============================================================================
 export function ErpComparisonMatrixSection() {
   return (
@@ -281,7 +281,7 @@ export function ErpComparisonMatrixSection() {
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200">
           <h3 className="text-base font-bold text-slate-900">
-            Excel vs Generic ERP vs Wash ERP
+            Excel vs Generic ERP vs ERP SYSTEM
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
             Direct comparison of floor tracking speed, bundle automation, hardware telemetry, and total ownership cost.
@@ -295,7 +295,7 @@ export function ErpComparisonMatrixSection() {
                 <th className="px-6 py-3.5 text-left text-slate-500 bg-slate-50">Capability</th>
                 <th className="px-6 py-3.5 text-center text-slate-600 bg-slate-50">Excel</th>
                 <th className="px-6 py-3.5 text-center text-slate-600 bg-slate-50">Generic ERP</th>
-                <th className="px-6 py-3.5 text-center text-emerald-800 bg-emerald-50">Wash ERP</th>
+                <th className="px-6 py-3.5 text-center text-emerald-800 bg-emerald-50">ERP SYSTEM</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
@@ -338,7 +338,7 @@ export function ErpComparisonMatrixSection() {
             Free &amp; Open-Source Garment ERP Ecosystem
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Zero-license ERP architectures ready to run alongside your Wash ERP database or self-hosted Docker stack.
+            Zero-license ERP architectures ready to run alongside your ERP SYSTEM database or self-hosted Docker stack.
           </p>
         </div>
         <div className="overflow-x-auto">
@@ -766,7 +766,7 @@ export function BangladeshRmgAndMesSection() {
               Production MES &amp; Factory Automation Suite
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Jump directly into the live Wash ERP operational modules powering your garment floor.
+              Jump directly into the live ERP SYSTEM operational modules powering your garment floor.
             </p>
           </div>
 

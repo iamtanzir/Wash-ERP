@@ -133,7 +133,7 @@ export const generateAwesomeSelfhostedDockerCompose = (): string => {
   return `version: '3.8'
 
 services:
-  # Garment Wash ERP Core Application
+  # ERP SYSTEM Core Application
   wash-erp-app:
     image: node:20-alpine
     container_name: garment_wash_erp_prod

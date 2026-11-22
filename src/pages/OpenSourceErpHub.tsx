@@ -495,7 +495,7 @@ export default function OpenSourceErpHub() {
     setBusyFreeSql(true);
     try {
       const res = await api.provisionOracleWashSchema();
-      toast.success(res.message || "Wash ERP schema provisioned in Oracle FreeSQL.");
+      toast.success(res.message || "ERP SYSTEM schema provisioned in Oracle FreeSQL.");
       loadConfigs();
     } catch (err: any) {
       toast.error(err?.message || "Failed to provision tables");
@@ -508,7 +508,7 @@ export default function OpenSourceErpHub() {
     setBusyFreeSql(true);
     try {
       const res = await api.syncOracleFreeSql();
-      toast.success(res.message || "Wash ERP mirrored to Oracle FreeSQL.");
+      toast.success(res.message || "ERP SYSTEM mirrored to Oracle FreeSQL.");
       loadConfigs();
     } catch (err: any) {
       toast.error(err?.message || "FreeSQL mirror sync failed");
@@ -787,10 +787,10 @@ export default function OpenSourceErpHub() {
             <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-6 space-y-5">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
-                  Sync Data into Wash ERP
+                  Sync Data into ERP SYSTEM
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  Pull live JSON from an Oracle APEX ORDS REST endpoint or upload an exported Excel/CSV report to create active Wash ERP orders.
+                  Pull live JSON from an Oracle APEX ORDS REST endpoint or upload an exported Excel/CSV report to create active ERP SYSTEM orders.
                 </p>
               </div>
 
@@ -858,7 +858,7 @@ export default function OpenSourceErpHub() {
                     Staged Records ({ordsRows.length} rows)
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Review before importing into active Wash ERP orders.
+                    Review before importing into active ERP SYSTEM orders.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -875,7 +875,7 @@ export default function OpenSourceErpHub() {
                     disabled={importingApexRows}
                     className="text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1.5 rounded-lg cursor-pointer"
                   >
-                    {importingApexRows ? "Importing..." : `Import ${ordsRows.length} Orders into Wash ERP`}
+                    {importingApexRows ? "Importing..." : `Import ${ordsRows.length} Orders into ERP SYSTEM`}
                   </button>
                 </div>
               </div>
@@ -1071,11 +1071,11 @@ export default function OpenSourceErpHub() {
               )}
             </form>
 
-            {/* Right: 1-Click Wash ERP Oracle Schema & Mirror Sync */}
+            {/* Right: 1-Click ERP SYSTEM Oracle Schema & Mirror Sync */}
             <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between space-y-4">
               <div className="space-y-3">
                 <h2 className="text-base font-bold text-slate-900">
-                  1-Click Wash ERP → Oracle FreeSQL Sync
+                  1-Click ERP SYSTEM → Oracle FreeSQL Sync
                 </h2>
                 <p className="text-xs text-slate-500 leading-relaxed">
                   Provision enterprise Oracle relational tables (<code className="font-mono">WASH_ERP_ORDERS</code>, <code className="font-mono">WASH_ERP_REJECTIONS</code>, <code className="font-mono">WASH_ERP_LOADS</code>) and upsert live factory data using atomic <code className="font-mono">MERGE INTO</code> batches.
@@ -1089,7 +1089,7 @@ export default function OpenSourceErpHub() {
                     className="w-full inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white text-xs font-semibold py-2.5 rounded-lg cursor-pointer"
                   >
                     <Layers size={14} />
-                    <span>1. Provision Wash ERP Oracle Schema</span>
+                    <span>1. Provision ERP SYSTEM Oracle Schema</span>
                   </button>
 
                   <button
@@ -1312,7 +1312,7 @@ export default function OpenSourceErpHub() {
                   Interactive Multi-ERP Workflow Lab
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  Run real garment wash operations modeled after Odoo, ERPNext, or Dolibarr. Each execution writes to your live Wash ERP database and generates the exact external API payload for hands-on learning.
+                  Run real garment wash operations modeled after Odoo, ERPNext, or Dolibarr. Each execution writes to your live ERP SYSTEM database and generates the exact external API payload for hands-on learning.
                 </p>
               </div>
 
@@ -1350,7 +1350,7 @@ export default function OpenSourceErpHub() {
               {/* Workflow Action Switcher */}
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-slate-700">
-                  2. Select Garment Wash ERP Transaction
+                  2. Select ERP SYSTEM Transaction
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {(
@@ -1507,7 +1507,7 @@ export default function OpenSourceErpHub() {
                   </div>
                 ) : (
                   <div className="bg-slate-50 border border-dashed border-slate-300 rounded-xl p-8 text-center text-xs text-slate-500">
-                    Run any transaction on the left to persist a real record into Wash ERP and inspect the exact Odoo JSON-RPC, ERPNext Frappe REST, or Dolibarr REST payload.
+                    Run any transaction on the left to persist a real record into ERP SYSTEM and inspect the exact Odoo JSON-RPC, ERPNext Frappe REST, or Dolibarr REST payload.
                   </div>
                 )}
               </div>
@@ -1662,7 +1662,7 @@ export default function OpenSourceErpHub() {
             <div>
               <h2 className="text-base font-bold text-slate-900">Two-Way Odoo Data Sync</h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Push RMG buyers to <code className="font-mono">res.partner</code> or pull Odoo records into Wash ERP collections.
+                Push RMG buyers to <code className="font-mono">res.partner</code> or pull Odoo records into ERP SYSTEM collections.
               </p>
             </div>
 
@@ -1672,11 +1672,11 @@ export default function OpenSourceErpHub() {
               disabled={busyOdoo}
               className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white text-xs font-semibold py-2.5 rounded-lg cursor-pointer"
             >
-              Push Wash ERP Buyers → Odoo (res.partner)
+              Push ERP SYSTEM Buyers → Odoo (res.partner)
             </button>
 
             <div className="border-t border-slate-200 pt-4 space-y-2.5">
-              <label className="block text-xs font-semibold text-slate-700">Pull Odoo Model into Wash ERP</label>
+              <label className="block text-xs font-semibold text-slate-700">Pull Odoo Model into ERP SYSTEM</label>
               <div className="flex gap-2">
                 <select
                   value={odooPullModel}
@@ -1787,7 +1787,7 @@ export default function OpenSourceErpHub() {
               disabled={busyErpNext}
               className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white text-xs font-semibold py-2.5 rounded-lg cursor-pointer"
             >
-              Push Wash ERP Buyers → ERPNext (Customer DocType)
+              Push ERP SYSTEM Buyers → ERPNext (Customer DocType)
             </button>
 
             <div className="border-t border-slate-200 pt-4 space-y-2.5">
@@ -1872,7 +1872,7 @@ export default function OpenSourceErpHub() {
             <div>
               <h2 className="text-base font-bold text-slate-900">Dolibarr Resource Sync</h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Push RMG buyers as Thirdparties or pull Products, Orders, and Supplier Orders into Wash ERP.
+                Push RMG buyers as Thirdparties or pull Products, Orders, and Supplier Orders into ERP SYSTEM.
               </p>
             </div>
 
@@ -1882,7 +1882,7 @@ export default function OpenSourceErpHub() {
               disabled={busyDolibarr}
               className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white text-xs font-semibold py-2.5 rounded-lg cursor-pointer"
             >
-              Push Wash ERP Buyers → Dolibarr (/thirdparties)
+              Push ERP SYSTEM Buyers → Dolibarr (/thirdparties)
             </button>
 
             <div className="border-t border-slate-200 pt-4 space-y-2.5">

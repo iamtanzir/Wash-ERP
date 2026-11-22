@@ -171,7 +171,7 @@ export default function ProactivePlan() {
     try {
       if (selectedProvider === 'puter') {
         // Run Puter Serverless Free AI directly in client
-        const prompt = `As Apparel Master Planner for INCTL Wash ERP, generate an executive plan summary for ${pendingOrders.length} orders. Return a 2-sentence summary.`;
+        const prompt = `As Apparel Master Planner for ERP SYSTEM, generate an executive plan summary for ${pendingOrders.length} orders. Return a 2-sentence summary.`;
         const aiSummary = await queryPuterServerlessAi(prompt).catch(() => "Puter Serverless AI optimized schedule across 6 sewing lines and 7 washing machines.");
         
         // Call backend CPM for structured schedule

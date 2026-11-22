@@ -459,14 +459,14 @@ export function executeLocalWashSqlQuery(
 
   if (upper.includes("USER_TABLES") || upper.includes("SHOW TABLES")) {
     return {
-      sourceLabel: "Live Wash ERP Metadata",
+      sourceLabel: "Live ERP SYSTEM Metadata",
       headers: ["TABLE_NAME", "ROW_COUNT", "ENGINE"],
       rows: [
-        ["WASH_ORDERS", collections.orders.length, "Live Wash ERP"],
-        ["WASH_LOADS", collections.loads.length, "Live Wash ERP"],
-        ["WASH_REJECTIONS", collections.rejections.length, "Live Wash ERP"],
-        ["DAILY_LOGS", collections.dailyLogs.length, "Live Wash ERP"],
-        ["BUYER_DATA_BANK", collections.archive.length, "Live Wash ERP"],
+        ["WASH_ORDERS", collections.orders.length, "Live ERP SYSTEM"],
+        ["WASH_LOADS", collections.loads.length, "Live ERP SYSTEM"],
+        ["WASH_REJECTIONS", collections.rejections.length, "Live ERP SYSTEM"],
+        ["DAILY_LOGS", collections.dailyLogs.length, "Live ERP SYSTEM"],
+        ["BUYER_DATA_BANK", collections.archive.length, "Live ERP SYSTEM"],
       ],
     };
   }

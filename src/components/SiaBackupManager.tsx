@@ -37,7 +37,7 @@ export default function SiaBackupManager() {
       const backup = await createSiaBackup({
         orders,
         timestamp: new Date().toISOString(),
-        system: 'Garment Wash ERP Self-Hosted Node',
+        system: 'ERP SYSTEM Self-Hosted Node',
       });
 
       setBackups(getSiaBackups());

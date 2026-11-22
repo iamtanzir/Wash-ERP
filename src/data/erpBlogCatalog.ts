@@ -147,8 +147,8 @@ export const ERP_BLOG_CATALOG: ErpBlogEntry[] = [
   {
     "id": "aims360-alternative-wash-erp-comparison",
     "category": "Comparison",
-    "title": "AIMS360 Alternative: Wash ERP for CMT Factories",
-    "summary": "AIMS360 is built for fashion brands and apparel wholesalers. Wash ERP is built for garment factory floors. Head-to-head comparison: costing, features, and which fits your business model.",
+    "title": "AIMS360 Alternative: ERP SYSTEM for CMT Factories",
+    "summary": "AIMS360 is built for fashion brands and apparel wholesalers. ERP SYSTEM is built for garment factory floors. Head-to-head comparison: costing, features, and which fits your business model.",
     "readTime": "8 min read",
     "linkedToolTab": "fabric-cost"
   },
@@ -163,16 +163,16 @@ export const ERP_BLOG_CATALOG: ErpBlogEntry[] = [
   {
     "id": "apparelmagic-alternative-wash-erp-comparison",
     "category": "Comparison",
-    "title": "ApparelMagic Alternative: Wash ERP for CMT Factories",
-    "summary": "Looking for an ApparelMagic alternative? Wash ERP is built for garment factories (not fashion brands). QR bundle tracking, automated piece-rate payroll, Pi LAN cache for WiFi resilience,…",
+    "title": "ApparelMagic Alternative: ERP SYSTEM for CMT Factories",
+    "summary": "Looking for an ApparelMagic alternative? ERP SYSTEM is built for garment factories (not fashion brands). QR bundle tracking, automated piece-rate payroll, Pi LAN cache for WiFi resilience,…",
     "readTime": "9 min read",
     "linkedToolTab": "fabric-cost"
   },
   {
     "id": "centric-software-alternative-wash-erp",
     "category": "Comparison",
-    "title": "Centric Software Alternative: Wash ERP for Factory Floor",
-    "summary": "Centric Software is enterprise PLM for fashion brands ($50K-$200K/year). Wash ERP is purpose-built factory-floor ERP for CMT garment manufacturers. Head-to-head comparison: when to…",
+    "title": "Centric Software Alternative: ERP SYSTEM for Factory Floor",
+    "summary": "Centric Software is enterprise PLM for fashion brands ($50K-$200K/year). ERP SYSTEM is purpose-built factory-floor ERP for CMT garment manufacturers. Head-to-head comparison: when to…",
     "readTime": "9 min read",
     "linkedToolTab": "fabric-cost"
   },
@@ -395,8 +395,8 @@ export const ERP_BLOG_CATALOG: ErpBlogEntry[] = [
   {
     "id": "gormg-alternative-wash-erp-bangladesh",
     "category": "Bangladesh RMG",
-    "title": "goRMG Alternative: Wash ERP for Bangladesh Garment Factories",
-    "summary": "Looking for a goRMG alternative for your Bangladesh RMG factory? Wash ERP offers QR bundle tracking with a Pi LAN cache for WiFi-blip resilience, automated piece-rate payroll, factory…",
+    "title": "goRMG Alternative: ERP SYSTEM for Bangladesh Garment Factories",
+    "summary": "Looking for a goRMG alternative for your Bangladesh RMG factory? ERP SYSTEM offers QR bundle tracking with a Pi LAN cache for WiFi-blip resilience, automated piece-rate payroll, factory…",
     "readTime": "8 min read",
     "linkedToolTab": "bangladesh-mes"
   },
@@ -419,16 +419,16 @@ export const ERP_BLOG_CATALOG: ErpBlogEntry[] = [
   {
     "id": "mrpeasy-alternative-wash-erp-comparison",
     "category": "Comparison",
-    "title": "MRPeasy Alternative 2026: Wash ERP for Garment Factories vs Generic MRP",
-    "summary": "MRPeasy is generic manufacturing MRP (4.6/5 Capterra, 235 reviews). Wash ERP is purpose-built for CMT garment factories with QR bundle tracking, piece-rate payroll, and SAM/SMV…",
+    "title": "MRPeasy Alternative 2026: ERP SYSTEM for Garment Factories vs Generic MRP",
+    "summary": "MRPeasy is generic manufacturing MRP (4.6/5 Capterra, 235 reviews). ERP SYSTEM is purpose-built for CMT garment factories with QR bundle tracking, piece-rate payroll, and SAM/SMV…",
     "readTime": "9 min read",
     "linkedToolTab": "fabric-cost"
   },
   {
     "id": "odoo-alternative-wash-erp-comparison",
     "category": "Comparison",
-    "title": "Odoo Alternative 2026: Wash ERP for Garment Factories vs Generic Open-Source ERP",
-    "summary": "Odoo is a flexible open-source ERP with 80+ apps and an apparel module that needs heavy customization. Wash ERP is purpose-built for CMT garment factories — QR bundle tracking,…",
+    "title": "Odoo Alternative 2026: ERP SYSTEM for Garment Factories vs Generic Open-Source ERP",
+    "summary": "Odoo is a flexible open-source ERP with 80+ apps and an apparel module that needs heavy customization. ERP SYSTEM is purpose-built for CMT garment factories — QR bundle tracking,…",
     "readTime": "9 min read",
     "linkedToolTab": "fabric-cost"
   },
@@ -467,8 +467,8 @@ export const ERP_BLOG_CATALOG: ErpBlogEntry[] = [
   {
     "id": "rcomm-alternative-wash-erp-comparison",
     "category": "Comparison",
-    "title": "Rcomm Alternative: Wash ERP for India CMT Garment Factories",
-    "summary": "Looking for an Rcomm alternative for your India garment factory? Wash ERP delivers QR bundle tracking, piece-rate payroll automation, real-time WIP monitoring, and factory-floor LAN…",
+    "title": "Rcomm Alternative: ERP SYSTEM for India CMT Garment Factories",
+    "summary": "Looking for an Rcomm alternative for your India garment factory? ERP SYSTEM delivers QR bundle tracking, piece-rate payroll automation, real-time WIP monitoring, and factory-floor LAN…",
     "readTime": "8 min read",
     "linkedToolTab": "fabric-cost"
   },
@@ -555,8 +555,8 @@ export const ERP_BLOG_CATALOG: ErpBlogEntry[] = [
   {
     "id": "stitch-mes-alternative-wash-erp",
     "category": "Comparison",
-    "title": "Stitch ERP (Stitch MES) Alternative 2026: Wash ERP for CMT Garment Factories",
-    "summary": "Looking for a Stitch MES alternative? Wash ERP delivers garment factory shop-floor capabilities — QR bundle tracking, piece-rate payroll, real-time WIP — built specifically for CMT…",
+    "title": "Stitch ERP (Stitch MES) Alternative 2026: ERP SYSTEM for CMT Garment Factories",
+    "summary": "Looking for a Stitch MES alternative? ERP SYSTEM delivers garment factory shop-floor capabilities — QR bundle tracking, piece-rate payroll, real-time WIP — built specifically for CMT…",
     "readTime": "8 min read",
     "linkedToolTab": "fabric-cost"
   },
@@ -588,7 +588,7 @@ export const ERP_BLOG_CATALOG: ErpBlogEntry[] = [
     "id": "top-10-garments-erp-bangladesh-2026",
     "category": "Bangladesh RMG",
     "title": "Top 10 Garments ERP Software in Bangladesh 2026 — Buyer's Guide",
-    "summary": "Honest comparison of 10 garment ERPs for Bangladesh RMG factories: Wash ERP, goRMG, WFX, AIMS360, FastReact, BlueCherry, Logic ERP, Stitch MES, Dofort, Onfinity. Real strengths and weaknesses for CMT 50-200 machines.",
+    "summary": "Honest comparison of 10 garment ERPs for Bangladesh RMG factories: ERP SYSTEM, goRMG, WFX, AIMS360, FastReact, BlueCherry, Logic ERP, Stitch MES, Dofort, Onfinity. Real strengths and weaknesses for CMT 50-200 machines.",
     "readTime": "12 min read",
     "linkedToolTab": "bangladesh-mes"
   },
@@ -603,7 +603,7 @@ export const ERP_BLOG_CATALOG: ErpBlogEntry[] = [
   {
     "id": "uphance-alternative-wash-erp-comparison",
     "category": "Comparison",
-    "title": "Uphance Alternative 2026 — Wash ERP for CMT vs Brand-Side PLM",
+    "title": "Uphance Alternative 2026 — ERP SYSTEM for CMT vs Brand-Side PLM",
     "summary": "Why CMT factories need floor ERP not brand PLM. Uphance costing tiers, factory-side gaps, when to use both. Per-user vs per-factory costing economics.",
     "readTime": "9 min read",
     "linkedToolTab": "fabric-cost"
@@ -627,8 +627,8 @@ export const ERP_BLOG_CATALOG: ErpBlogEntry[] = [
   {
     "id": "erpnext-alternative-wash-erp-comparison",
     "category": "Comparison",
-    "title": "ERPNext Alternative 2026 — Why \"Free\" Open-Source Costs More Than Wash ERP",
-    "summary": "ERPNext (Frappe, Mumbai) is open-source — but a working garment factory deployment runs ₹3–8 lakh Year 1. Wash ERP from ₹11,280/month, CMT workflows pre-built. Honest TCO comparison.",
+    "title": "ERPNext Alternative 2026 — Why \"Free\" Open-Source Costs More Than ERP SYSTEM",
+    "summary": "ERPNext (Frappe, Mumbai) is open-source — but a working garment factory deployment runs ₹3–8 lakh Year 1. ERP SYSTEM from ₹11,280/month, CMT workflows pre-built. Honest TCO comparison.",
     "readTime": "10 min read",
     "linkedToolTab": "fabric-cost"
   },
@@ -748,7 +748,7 @@ export const ERP_BLOG_CATALOG: ErpBlogEntry[] = [
     "id": "best-garment-manufacturing-erp-software",
     "category": "Comparison",
     "title": "Best Garment Manufacturing ERP Software in 2026 — Complete Comparison Guide",
-    "summary": "An honest, opinionated comparison of SAP, WFX, Stitch MES, FastReact, goRMG, and Wash ERP from someone who has deployed ERP in real factories.",
+    "summary": "An honest, opinionated comparison of SAP, WFX, Stitch MES, FastReact, goRMG, and ERP SYSTEM from someone who has deployed ERP in real factories.",
     "readTime": "12 min read",
     "linkedToolTab": "roi-compare"
   },
@@ -932,7 +932,7 @@ export const ERP_BLOG_CATALOG: ErpBlogEntry[] = [
     "id": "garment-production-tracking-system-2026-guide",
     "category": "Production Tracking",
     "title": "Real-Time Garment Production Tracking System: Complete 2026 Guide for CMT Factories",
-    "summary": "Compare PROTRACKER, WiMetrix, Stitch-MES, TrackIT, and Wash ERP head-to-head. costing, features, country fit, and a 90-day implementation roadmap for CMT factories.",
+    "summary": "Compare PROTRACKER, WiMetrix, Stitch-MES, TrackIT, and ERP SYSTEM head-to-head. costing, features, country fit, and a 90-day implementation roadmap for CMT factories.",
     "readTime": "14 min read",
     "linkedToolTab": "fabric-cost"
   },
@@ -971,24 +971,24 @@ export const ERP_BLOG_CATALOG: ErpBlogEntry[] = [
   {
     "id": "protracker-alternative-wash-erp-comparison",
     "category": "Comparison",
-    "title": "Protracker Alternative: Why Bangladesh Garment Factories Switch to Wash ERP",
-    "summary": "Head-to-head feature comparison of Protracker vs Wash ERP for Bangladesh BGMEA factories. WiFi-blip resilience, QR accuracy, piece-rate automation, and migration path.",
+    "title": "Protracker Alternative: Why Bangladesh Garment Factories Switch to ERP SYSTEM",
+    "summary": "Head-to-head feature comparison of Protracker vs ERP SYSTEM for Bangladesh BGMEA factories. WiFi-blip resilience, QR accuracy, piece-rate automation, and migration path.",
     "readTime": "11 min read",
     "linkedToolTab": "bangladesh-mes"
   },
   {
     "id": "fastreact-alternative-wash-erp-comparison",
     "category": "Comparison",
-    "title": "Coats Digital FastReact Alternative: Wash ERP for CMT Factories",
-    "summary": "FastReact is built for brands. Wash ERP is built for factories. When to use each, costing reality check, and why CMT factories need factory-floor ERP not brand planning.",
+    "title": "Coats Digital FastReact Alternative: ERP SYSTEM for CMT Factories",
+    "summary": "FastReact is built for brands. ERP SYSTEM is built for factories. When to use each, costing reality check, and why CMT factories need factory-floor ERP not brand planning.",
     "readTime": "10 min read",
     "linkedToolTab": "fabric-cost"
   },
   {
     "id": "wfx-alternative-wash-erp-comparison",
     "category": "Comparison",
-    "title": "WFX Smart Factory Alternative: Wash ERP for Small-to-Mid CMT Factories",
-    "summary": "WFX is enterprise-scale. Wash ERP is factory-scale. Decision matrix for 100-500 operator CMT factories and migration path from WFX to purpose-built factory-floor ERP.",
+    "title": "WFX Smart Factory Alternative: ERP SYSTEM for Small-to-Mid CMT Factories",
+    "summary": "WFX is enterprise-scale. ERP SYSTEM is factory-scale. Decision matrix for 100-500 operator CMT factories and migration path from WFX to purpose-built factory-floor ERP.",
     "readTime": "10 min read",
     "linkedToolTab": "fabric-cost"
   },

@@ -1883,7 +1883,7 @@ app.post("/api/open-erp/freesql/provision", authenticate, requireSuperAdmin, asy
             message: `Provisioned ${result.created.length} new tables (${result.existing.length} already existed) in ${result.latencyMs}ms.`,
         });
     } catch (error: any) {
-        res.status(400).json({ error: error.message || "Failed to provision Wash ERP tables in Oracle FreeSQL" });
+        res.status(400).json({ error: error.message || "Failed to provision ERP SYSTEM tables in Oracle FreeSQL" });
     }
 });
 
@@ -1910,7 +1910,7 @@ app.post("/api/open-erp/freesql/sync", authenticate, requireSuperAdmin, async (r
             message: `Synced ${syncStats.ordersSynced} orders, ${syncStats.rejectionsSynced} rejections, and ${syncStats.loadsSynced} machine loads to Oracle FreeSQL.`,
         });
     } catch (error: any) {
-        res.status(400).json({ error: error.message || "Failed to sync Wash ERP data to Oracle FreeSQL" });
+        res.status(400).json({ error: error.message || "Failed to sync ERP SYSTEM data to Oracle FreeSQL" });
     }
 });
 
@@ -1924,7 +1924,7 @@ app.post("/api/open-erp/freesql/quicksql", authenticate, requireSuperAdmin, (req
     }
 });
 
-// Dashboard Oracle APEX SQL Workshop (Live Wash ERP SQL + Optional FreeSQL for Super Admin)
+// Dashboard Oracle APEX SQL Workshop (Live ERP SYSTEM SQL + Optional FreeSQL for Super Admin)
 app.post("/api/apex/sql-query", authenticate, async (req, res) => {
     try {
         const sql = String(req.body?.sql || "").trim();

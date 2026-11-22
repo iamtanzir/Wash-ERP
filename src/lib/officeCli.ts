@@ -1,6 +1,6 @@
 /**
  * iOfficeAI / OfficeCLI Automation & AI Skill Engine
- * Implements office automation skills for Industrial Garments & Wash ERP
+ * Implements office automation skills for Industrial Garments & ERP SYSTEM
  * - Natural Language & CLI command parsing
  * - Excel/CSV & Document Report Builders (Costings, Wash Certificates, P&L Reports)
  * - Order Batch Process Automation
@@ -305,7 +305,7 @@ Chief Wash Technologist Signature: ____________________
     logs.push(`[AI Model] Formulating MD Executive Briefing summary...`);
 
     const briefingText = `
-📊 INCTL WASH ERP - EXECUTIVE DAILY BRIEFING FOR WASH MD / MANAGER
+📊 ERP SYSTEM - EXECUTIVE DAILY BRIEFING FOR WASH MD / MANAGER
 Date: ${new Date().toLocaleDateString('en-GB')}
 
 1. PRODUCTION HIGHLIGHTS:

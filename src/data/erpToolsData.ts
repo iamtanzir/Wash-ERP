@@ -276,7 +276,7 @@ export const BANGLADESH_WAGE_GRADES = [
 
 export const FREE_ERP_COMPARISON_LIST = [
   {
-    name: "Wash ERP (Built-in Suite)",
+    name: "ERP SYSTEM (Built-in Suite)",
     stack: "React + Node + SQLite / Cloud / Oracle FreeSQL",
     license: "Self-Hosted Internal",
     bestFor: "Garment washing, cutting-to-wash WIP, buyer TOD, rejection & shift tracking",
@@ -397,7 +397,7 @@ export const ERP_GUIDE_ARTICLES: ErpGuideArticle[] = [
       {
         label: "Wash Rejection %",
         expression: "(Before or After Wash Reject Pcs ÷ ERP Received Qty) × 100",
-        note: "Alert threshold in Wash ERP is >= 1.00% per ERP/Colour stage.",
+        note: "Alert threshold in ERP SYSTEM is >= 1.00% per ERP/Colour stage.",
       },
     ],
     sections: [

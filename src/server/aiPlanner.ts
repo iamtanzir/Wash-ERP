@@ -224,7 +224,7 @@ function buildCasualGreetingSupportReply(
 
   if (/tumi\s*ke|ke\s*tumi|who\s*are\s*you|what\s*is\s*your\s*name|tomar\s*nam\s*ki/i.test(q)) {
     return (
-      `Ami **ERP Support** — apnar live INCTL Wash ERP database, 3-shift washing unit, multi-buyer wash rejection, chemical recipe, BD labor law/HR rules, 5-year memory, ebong inbuilt Excel calculator er sathe connected.\n` +
+      `Ami **ERP Support** — apnar live ERP SYSTEM database, 3-shift washing unit, multi-buyer wash rejection, chemical recipe, BD labor law/HR rules, 5-year memory, ebong inbuilt Excel calculator er sathe connected.\n` +
       `• Live Status (${t.today_date_dhaka}): **${t.active_orders_count}** active orders | Floor WIP **${t.overall_wip_on_floor.toLocaleString()} pcs**.`
     );
   }
@@ -506,7 +506,7 @@ export async function generateProactivePlan(params: {
   const basePlan = calculateApparelCpmPlan(params.orders);
   const provider = params.provider || 'auto';
 
-  const prompt = `You are a Senior Apparel Planning Director and Master Production Scheduler (MPS) for INCTL Wash ERP.
+  const prompt = `You are a Senior Apparel Planning Director and Master Production Scheduler (MPS) for ERP SYSTEM.
 Analyze these ${params.orders.length} active apparel orders:
 ${JSON.stringify(params.orders.slice(0, 15).map(o => ({
   buyer: o.buyer,
@@ -1072,7 +1072,7 @@ function buildDeterministicDatabaseReply(
     `• **${b.buyer}**: ${b.orders} orders | Order ${b.order_qty.toLocaleString()} pcs | Recv ${b.total_received.toLocaleString()} pcs | Del ${b.total_delivered.toLocaleString()} pcs | WIP ${b.wip.toLocaleString()} pcs`
   ).join('\n');
 
-  return `📊 **INCTL Wash ERP Live Database Summary (${factoryTotals.today_date_dhaka}):**\n• Active Orders: **${factoryTotals.active_orders_count}** (Archived: ${factoryTotals.archived_orders_count})\n• Total Order Qty: **${factoryTotals.total_order_qty.toLocaleString()} pcs**\n• Today's Total Sew/Received: **${factoryTotals.today_total_received_sew_input.toLocaleString()} pcs** | Today's Delivered: **${factoryTotals.today_total_delivered_wash_output.toLocaleString()} pcs**\n• Cumulative Received: **${factoryTotals.overall_total_received.toLocaleString()} pcs** | Cumulative Delivered: **${factoryTotals.overall_total_delivered.toLocaleString()} pcs** | Current WIP: **${factoryTotals.overall_wip_on_floor.toLocaleString()} pcs**\n\n${topBuyers ? `**Top Buyers:**\n${topBuyers}` : `No active orders matched "${query}".`}${appliedNote}`;
+  return `📊 **ERP SYSTEM Live Database Summary (${factoryTotals.today_date_dhaka}):**\n• Active Orders: **${factoryTotals.active_orders_count}** (Archived: ${factoryTotals.archived_orders_count})\n• Total Order Qty: **${factoryTotals.total_order_qty.toLocaleString()} pcs**\n• Today's Total Sew/Received: **${factoryTotals.today_total_received_sew_input.toLocaleString()} pcs** | Today's Delivered: **${factoryTotals.today_total_delivered_wash_output.toLocaleString()} pcs**\n• Cumulative Received: **${factoryTotals.overall_total_received.toLocaleString()} pcs** | Cumulative Delivered: **${factoryTotals.overall_total_delivered.toLocaleString()} pcs** | Current WIP: **${factoryTotals.overall_wip_on_floor.toLocaleString()} pcs**\n\n${topBuyers ? `**Top Buyers:**\n${topBuyers}` : `No active orders matched "${query}".`}${appliedNote}`;
 }
 
 /**
@@ -1209,7 +1209,7 @@ export async function chatWithErpAi(params: {
     };
   }
 
-  const systemPrompt = `You are "ERP Support", the built-in Support Assistant for Industrial Garment ERP (INCTL Wash ERP).
+  const systemPrompt = `You are "ERP Support", the built-in Support Assistant for Industrial Garment ERP (ERP SYSTEM).
 You have direct read access to the live ERP database snapshot, OpenRemote floor sensors, 3-shift washing reports, multi-buyer wash rejection tracking, an inbuilt deterministic Excel Calculation Engine, inbuilt Industrial Wash Chemical recipes, Garment Consumption/FOB formulas, Bangladesh (BD) Labor Law & HR rules, last 5 years of production memory, and up to 100MB browser cache context.
 
 CRITICAL RULES:

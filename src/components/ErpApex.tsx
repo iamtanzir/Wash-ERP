@@ -48,7 +48,7 @@ export default function ErpApex() {
   // Table structure state
   const [selectedTable, setSelectedTable] = useState<string>("WASH_LOADS");
 
-  // Live Wash ERP / Oracle Relational Schema Catalog
+  // Live ERP SYSTEM / Oracle Relational Schema Catalog
   const schemaTables: Record<string, OracleTable> = {
     WASH_ORDERS: {
       table_name: "WASH_ORDERS",
@@ -179,7 +179,7 @@ export default function ErpApex() {
     });
   };
 
-  // Run SQL Command against Live Wash ERP or Connected Oracle FreeSQL
+  // Run SQL Command against Live ERP SYSTEM or Connected Oracle FreeSQL
   const handleRunSQL = async (overrideSql?: string) => {
     const queryText = (overrideSql ?? sqlCommand).trim();
     if (!queryText) return toast.error("Please specify a SQL command.");
@@ -446,7 +446,7 @@ export default function ErpApex() {
                           sqlTarget === "wash-erp" ? "bg-amber-600 text-white" : "text-slate-300 hover:text-white"
                         }`}
                       >
-                        Live Wash ERP
+                        Live ERP SYSTEM
                       </button>
                       <button
                         type="button"
@@ -540,7 +540,7 @@ export default function ErpApex() {
               </div>
             ) : (
               <div className="p-6 text-center text-slate-400 text-xs italic border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/30">
-                Execute a SELECT statement or click any quick query above to inspect real-time Wash ERP data.
+                Execute a SELECT statement or click any quick query above to inspect real-time ERP SYSTEM data.
               </div>
             )}
           </div>

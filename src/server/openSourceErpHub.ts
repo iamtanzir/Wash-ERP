@@ -310,7 +310,7 @@ export async function pushBuyersToDolibarr(
           name,
           client: "1",
           code_client: "-1",
-          note_private: "Synced from INCTL Wash ERP",
+          note_private: "Synced from ERP SYSTEM",
         },
       });
       created++;

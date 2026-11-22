@@ -130,7 +130,7 @@ export default function ErpTools() {
                     onClick={() => setActiveTab("roi-compare")}
                     className="text-left text-slate-700 hover:text-blue-700 font-medium py-0.5 cursor-pointer"
                   >
-                    Compare (Excel vs Generic ERP vs Wash ERP)
+                    Compare (Excel vs Generic ERP vs ERP SYSTEM)
                   </button>
                   <button
                     type="button"

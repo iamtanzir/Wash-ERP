@@ -1159,7 +1159,7 @@ export default function WashMcLoadPlan() {
             {/* Ticket Printable Body */}
             <div className="p-4 border-2 border-slate-800 rounded-xl space-y-3 font-mono text-xs bg-slate-50">
               <div className="text-center border-b border-slate-400 pb-2">
-                <h2 className="font-black text-base text-slate-900">INCTL WASH ERP</h2>
+                <h2 className="font-black text-base text-slate-900">ERP SYSTEM</h2>
                 <p className="text-[10px] font-sans text-slate-600">Garments Washing Machine Load & Recipe Ticket</p>
               </div>
 

@@ -1,5 +1,5 @@
 /**
- * Puter Serverless Technology Integration for INCTL Wash ERP
+ * Puter Serverless Technology Integration for ERP SYSTEM
  * Docs: https://developer.puter.com/
  * 
  * Exclusively uses Puter's Serverless Technology:
@@ -147,7 +147,7 @@ export async function testPuterServerlessKV(): Promise<{ success: boolean; laten
   }
 
   const testKey = 'inctl_diag_ping';
-  const testVal = { ping: Date.now(), agent: 'INCTL Wash ERP Serverless Engine' };
+  const testVal = { ping: Date.now(), agent: 'ERP SYSTEM Serverless Engine' };
   const startTime = performance.now();
 
   try {
