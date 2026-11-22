@@ -4,6 +4,10 @@ import App from './App.tsx';
 import './index.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
+if (typeof window !== 'undefined' && localStorage.getItem('erp_theme') === 'dark') {
+  document.documentElement.classList.add('dark-mode');
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

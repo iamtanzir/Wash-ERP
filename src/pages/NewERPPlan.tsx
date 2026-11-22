@@ -224,7 +224,7 @@ export default function NewERPPlan() {
                 </div>
               </div>
               <button 
-                onClick={() => navigate("/")}
+                onClick={() => navigate("/wash-dashboard")}
                 className="text-sm bg-green-600 text-white px-4 py-2 rounded-lg font-bold hover:bg-green-700"
               >
                 View Dashboard

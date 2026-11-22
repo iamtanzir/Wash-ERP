@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { WashingMachine, User, Lock, Eye, EyeOff, ShieldCheck, Crown } from 'lucide-react';
+import { User, Lock, Eye, EyeOff, ShieldCheck, Crown } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 import { SPRING_TACTILE } from '../components/SpringMotion';
+import { getDefaultRouteForUser, normalizeRole } from '../lib/rbac';
+import ErpLogo from '../components/ErpLogo';
 
 export default function Login() {
   const [username, setUsername] = useState('');
@@ -74,7 +76,9 @@ export default function Login() {
         }
         toast.success("Login successful");
         await refreshUser();
-        navigate("/", { replace: true });
+        const role = normalizeRole(data.user?.role, data.user?.username);
+        const targetRoute = getDefaultRouteForUser(role, data.user?.allowed_units);
+        navigate(targetRoute, { replace: true });
       } else {
         throw new Error(data.error || "Login failed");
       }
@@ -125,7 +129,7 @@ export default function Login() {
         }
         toast.success("Super User registered and locked in database!");
         await refreshUser();
-        navigate("/", { replace: true });
+        navigate("/erp-suite", { replace: true });
       } else {
         if (res.status === 403) {
           setNeedsSetup(false);
@@ -184,16 +188,14 @@ export default function Login() {
         transition={SPRING_TACTILE}
         className="relative z-10 w-full max-w-[360px] flex flex-col items-center my-auto py-4"
       >
-        {/* ERP System Brand Badge (matches ERP Sidebar & CSS tokens) */}
+        {/* ERP System Brand Badge */}
         <div className="flex flex-col items-center mb-9">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-blue-600 via-blue-500 to-indigo-500 flex items-center justify-center shadow-[0_0_24px_rgba(59,130,246,0.42)] mb-4">
-            <WashingMachine size={30} className="text-white" strokeWidth={2.1} />
-          </div>
+          <ErpLogo size="lg" className="mb-4 shadow-[0_0_28px_rgba(56,189,248,0.35)]" />
           <h1 className="text-white text-xl font-extrabold tracking-[0.18em] uppercase leading-none">
             ERP SYSTEM
           </h1>
           <span className="text-[#4da2ff] text-[10px] font-bold tracking-[0.26em] uppercase mt-2">
-            {needsSetup ? "FIRST-TIME SUPER USER SETUP" : "DATA HUB"}
+            {needsSetup ? "FIRST-TIME SUPER USER SETUP" : "ALL-IN-ONE INDUSTRIAL SUITE"}
           </span>
         </div>
 

@@ -81,8 +81,8 @@ export default function Admin() {
   }>({
     username: "",
     password: "",
-    role: "viewer",
-    allowed_units: ["all"],
+    role: "module_admin",
+    allowed_units: ["wash"],
   });
   const [showNewUserPassword, setShowNewUserPassword] = useState(false);
   const [passwordModalUser, setPasswordModalUser] = useState<{ id: string; username: string } | null>(null);
@@ -299,7 +299,7 @@ export default function Admin() {
 
       toast.success("User whitelisted successfully");
       setShowAddModal(false);
-      setNewUser({ username: "", password: "", role: "viewer", allowed_units: ["all"] });
+      setNewUser({ username: "", password: "", role: "module_admin", allowed_units: ["wash"] });
       setShowNewUserPassword(false);
       fetchUsers();
     } catch (error: any) {
@@ -330,7 +330,7 @@ export default function Admin() {
 
   const handleToggleUserUnit = async (user: UserRecord, unitKey: ErpUnitScope | "all") => {
     const role = normalizeRole(user.role, user.username);
-    if (role === "super_admin" || role === "admin" || role === "wash_md") return;
+    if (role === "super_admin") return;
     const current = normalizeAllowedUnits(user.allowed_units, role);
     let nextUnits: ErpUnitScope[] | ["all"];
     if (unitKey === "all") {
@@ -1603,8 +1603,7 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
                       const normRole = normalizeRole(user.role, user.username);
                       const roleMeta = getRoleMeta(normRole, user.username);
                       const isRowSuperAdmin = normRole === "super_admin";
-                      const isAllUnitRole = normRole === "super_admin" || normRole === "admin" || normRole === "wash_md";
-                      const canModifyRow = isAdmin && !isRowSuperAdmin && (isSuperAdmin || normRole !== "admin");
+                      const canModifyRow = isSuperAdmin && !isRowSuperAdmin;
                       const userUnits = normalizeAllowedUnits(user.allowed_units, normRole);
                       
                       return (
@@ -1640,7 +1639,7 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
                                   roleMeta.badgeClass
                                 )}
                               >
-                                {ASSIGNABLE_ROLES.filter((r) => isSuperAdmin || r !== "admin" || normRole === "admin").map((r) => (
+                                {ASSIGNABLE_ROLES.map((r) => (
                                   <option key={r} value={r}>
                                     {ERP_ROLE_CATALOG[r].label}
                                   </option>
@@ -1656,28 +1655,14 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
                             )}
                           </td>
                           <td className="px-6 py-4">
-                            {isAllUnitRole ? (
+                            {isRowSuperAdmin ? (
                               <span className="text-[10px] font-mono font-bold px-2 py-1 rounded bg-slate-900 text-white">
-                                ALL MODULES
+                                ALL MODULES (OWNER)
                               </span>
                             ) : (
                               <div className="flex flex-wrap gap-1 max-w-xs">
-                                <button
-                                  type="button"
-                                  disabled={!canModifyRow}
-                                  onClick={() => handleToggleUserUnit(user, "all")}
-                                  className={cn(
-                                    "text-[10px] font-bold px-2 py-0.5 rounded border transition-colors",
-                                    userUnits[0] === "all"
-                                      ? "bg-slate-900 text-white border-slate-900"
-                                      : "bg-white text-slate-500 border-slate-200 hover:border-slate-400",
-                                    canModifyRow ? "cursor-pointer" : "opacity-60 cursor-default"
-                                  )}
-                                >
-                                  All
-                                </button>
                                 {ALL_ERP_UNIT_SCOPES.map((scope) => {
-                                  const active = userUnits[0] !== "all" && (userUnits as ErpUnitScope[]).includes(scope.key);
+                                  const active = userUnits[0] === "all" || (userUnits as ErpUnitScope[]).includes(scope.key);
                                   return (
                                     <button
                                       key={scope.key}
@@ -2509,60 +2494,45 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
                   </p>
                 </div>
 
-                {newUser.role !== "admin" && newUser.role !== "wash_md" && (
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                      Allowed ERP Modules
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setNewUser({ ...newUser, allowed_units: ["all"] })}
-                        className={cn(
-                          "px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer",
-                          newUser.allowed_units[0] === "all"
-                            ? "bg-slate-900 text-white border-slate-900"
-                            : "bg-slate-50 text-slate-600 border-slate-200"
-                        )}
-                      >
-                        All Units
-                      </button>
-                      {ALL_ERP_UNIT_SCOPES.map((scope) => {
-                        const active =
-                          newUser.allowed_units[0] !== "all" &&
-                          (newUser.allowed_units as ErpUnitScope[]).includes(scope.key);
-                        return (
-                          <button
-                            key={scope.key}
-                            type="button"
-                            onClick={() => {
-                              if (newUser.allowed_units[0] === "all") {
-                                setNewUser({ ...newUser, allowed_units: [scope.key] });
-                              } else {
-                                const list = newUser.allowed_units as ErpUnitScope[];
-                                const next = list.includes(scope.key)
-                                  ? list.filter((u) => u !== scope.key)
-                                  : [...list, scope.key];
-                                setNewUser({
-                                  ...newUser,
-                                  allowed_units: next.length > 0 ? next : ["all"],
-                                });
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    Assigned ERP Module(s) — Strict Isolation
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {ALL_ERP_UNIT_SCOPES.map((scope) => {
+                      const active =
+                        newUser.allowed_units[0] !== "all" &&
+                        (newUser.allowed_units as ErpUnitScope[]).includes(scope.key);
+                      return (
+                        <button
+                          key={scope.key}
+                          type="button"
+                          onClick={() => {
+                            if (newUser.allowed_units[0] === "all") {
+                              setNewUser({ ...newUser, allowed_units: [scope.key] });
+                            } else {
+                              const list = newUser.allowed_units as ErpUnitScope[];
+                              const next = list.includes(scope.key)
+                                ? list.filter((u) => u !== scope.key)
+                                : [...list, scope.key];
+                              if (next.length > 0) {
+                                setNewUser({ ...newUser, allowed_units: next });
                               }
-                            }}
-                            className={cn(
-                              "px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer",
-                              active
-                                ? "bg-blue-600 text-white border-blue-600"
-                                : "bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300"
-                            )}
-                          >
-                            {scope.shortLabel}
-                          </button>
-                        );
-                      })}
-                    </div>
+                            }
+                          }}
+                          className={cn(
+                            "px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer",
+                            active
+                              ? "bg-blue-600 text-white border-blue-600"
+                              : "bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300"
+                          )}
+                        >
+                          {scope.shortLabel}
+                        </button>
+                      );
+                    })}
                   </div>
-                )}
+                </div>
 
                 <div className="flex items-center gap-2 p-3 bg-blue-50 rounded-lg text-[10px] text-blue-700 font-medium italic">
                   <ShieldAlert size={14} className="shrink-0" />

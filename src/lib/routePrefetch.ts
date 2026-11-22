@@ -2,7 +2,8 @@
 const prefetchedRoutes = new Set<string>();
 
 const routeImporters: Record<string, () => Promise<unknown>> = {
-  "/": () => import("../pages/Dashboard"),
+  "/": () => import("../pages/IndustrialErpSuite"),
+  "/wash-dashboard": () => import("../pages/Dashboard"),
   "/wash-floor-live": () => import("../pages/WashFloorLive"),
   "/new-plan": () => import("../pages/NewERPPlan"),
   "/daily-update": () => import("../pages/DailyUpdate"),
@@ -26,6 +27,7 @@ const routeImporters: Record<string, () => Promise<unknown>> = {
   "/open-erp": () => import("../pages/OpenSourceErpHub"),
   "/close-order": () => import("../pages/CloseOrder"),
   "/data-bank": () => import("../pages/DataBank"),
+  "/module-users": () => import("../pages/ModuleUsers"),
   "/admin": () => import("../pages/Admin"),
 };
 

@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useState } from "react";
+import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -31,63 +31,194 @@ import {
   GitBranch,
   Workflow,
   Headphones,
+  Users,
+  ArrowLeft,
+  ChevronRight,
 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
 import { useRealTimeClock, formatDhakaTime } from "../hooks/useRealTime";
 import { prefetchRoute } from "../lib/routePrefetch";
-import type { ErpUnitScope } from "../lib/rbac";
+import {
+  PRIMARY_ERP_MODULES,
+  getModuleLabel,
+  type PrimaryErpModule,
+} from "../lib/rbac";
+import ErpLogo from "./ErpLogo";
 
 const ErpAiChatWidget = lazy(() => import("./ErpAiChatWidget"));
 
-interface NavItem {
+interface ModuleNavItem {
   name: string;
   href: string;
   icon: React.ComponentType<{ className?: string; size?: number }>;
   desc: string;
-  section: "suite" | "operations";
+  module: PrimaryErpModule | "overview";
   superAdminOnly?: boolean;
-  unitScope?: ErpUnitScope;
+  moduleAdminOnly?: boolean;
 }
 
-const navItems: NavItem[] = [
-  // All-in-One Industrial ERP Architecture (/erp-root)
-  { name: "ERP ARCHITECTURE", href: "/erp-suite", icon: FolderTree, desc: "All-in-One Industrial ERP Flow & /erp-root map", section: "suite" },
-  { name: "CORE MODULES", href: "/erp-suite/core", icon: Building2, desc: "Auth, Master Data, HR, Finance, Central Inventory, Purchase & Sales", section: "suite", unitScope: "core" },
-  { name: "TEXTILE UNIT", href: "/erp-suite/textile", icon: Layers, desc: "Yarn Store, Knitting, Dyeing, Fabric Inspection & Fabric Store", section: "suite", unitScope: "textile" },
-  { name: "GARMENTS UNIT", href: "/erp-suite/garments", icon: Scissors, desc: "Cutting, Sewing Line, Inline/Endline QC, Finishing & Costing", section: "suite", unitScope: "garments" },
-  { name: "PRINT & EMB UNIT", href: "/erp-suite/print-emb", icon: Palette, desc: "Print CAD, Screen/Digital Print, Embroidery & QC Rejection", section: "suite", unitScope: "print-emb" },
-  { name: "WASH UNIT HUB", href: "/erp-suite/wash", icon: WashingMachine, desc: "Wash Recipe, Wash Batch Process, Chemical Store & Wash QC", section: "suite", unitScope: "wash" },
-  { name: "LOGISTICS & EXPORT", href: "/erp-suite/logistics", icon: Truck, desc: "Finished Goods Intake, Packing Lists, LC & Container Export", section: "suite", unitScope: "logistics" },
-  { name: "SHARED ENGINE", href: "/erp-suite/shared", icon: GitBranch, desc: "Workflow Approvals, Audit Log & Consolidated Report Engine", section: "suite", unitScope: "shared" },
-  { name: "DYNAMIC ROUTING", href: "/dynamic-routing", icon: Workflow, desc: "Super Admin DrawDB Diagram & 13-Case Dynamic Routing Engine", section: "suite", superAdminOnly: true },
-
-  // Live Production Floor & ERP Operations
-  { name: "ERP DASHBOARD", href: "/", icon: LayoutDashboard, desc: "Overview, charts and live metrics", section: "operations" },
-  { name: "WASH FLOOR LIVE", href: "/wash-floor-live", icon: Tv, desc: "Full-screen factory TV live floor & target monitor", section: "operations", unitScope: "wash" },
-  { name: "NEXT ERP PLAN", href: "/new-plan", icon: PlusCircle, desc: "Import and add new ERP plans", section: "operations", unitScope: "operations" },
-  { name: "GARMENTS R&D LOG", href: "/daily-update", icon: ClipboardCheck, desc: "Log daily received and delivered quantities", section: "operations", unitScope: "garments" },
-  { name: "WASH M/C LOAD PLAN", href: "/wash-mc-plan", icon: WashingMachine, desc: "Wet process garments washing machine load plan & recipes", section: "operations", unitScope: "wash" },
-  { name: "SHIFT REPORT (A/B/C)", href: "/shift-production", icon: ClipboardCheck, desc: "3-Shift (A, B, C) machine-wise washing production report & downtime log", section: "operations", unitScope: "wash" },
-  { name: "WASH REJECTION", href: "/wash-rejection", icon: AlertTriangle, desc: "All buyers Before & After wash rejection size list, % DB, and ERP Recv master", section: "operations", unitScope: "wash" },
-  { name: "CPL FABRIC REPORT", href: "/cpl-report", icon: FileText, desc: "Fabrics status and CPL calculations", section: "operations", unitScope: "textile" },
-  { name: "WORKING MATRIX (TOD)", href: "/hm-tod", icon: ClipboardCheck, desc: "Garment Wash Risk Analysis & TOD working matrix", section: "operations", unitScope: "operations" },
-  { name: "PROACTIVE PLAN", href: "/proactive-plan", icon: Sparkles, desc: "Apparel Master Production Planning Solution (MPS & T&A)", section: "operations", unitScope: "operations" },
-  { name: "IOT TRACKING", href: "/iot-tracking", icon: Activity, desc: "IoT-driven real-time production & critical path tracking", section: "operations", unitScope: "operations" },
-  { name: "ERP TOOLS", href: "/erp-tools", icon: Calculator, desc: "SAM/SMV, AQL, DHU, Marker, Fabric, Cost Sheet, ROI & RMG Guides", section: "operations" },
-  { name: "ERP HUB", href: "/open-erp", icon: Globe, desc: "Odoo, ERPNext, Dolibarr hands-on lab & Oracle APEX Bridge", section: "operations", superAdminOnly: true },
-  { name: "CLOSE ERP ORDER", href: "/close-order", icon: Lock, desc: "Archive completed ERP orders", section: "operations", unitScope: "operations" },
-  { name: "ALL BUYER BANK", href: "/data-bank", icon: Database, desc: "Historic buyer data bank archive", section: "operations", unitScope: "operations" },
+const MODULE_LAUNCHER_ITEMS: Array<{
+  key: PrimaryErpModule;
+  name: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string; size?: number }>;
+  desc: string;
+}> = [
   {
-    name: "HOST & CLOUD ADMIN",
-    href: "/admin",
-    icon: ShieldCheck,
-    desc: "Local PC, Raspberry Pi hosting, Users/Roles & Cloud DB",
-    section: "operations",
-    superAdminOnly: true,
+    key: "core",
+    name: "CORE MODULES",
+    href: "/erp-suite/core",
+    icon: Building2,
+    desc: "Auth, Master Data, HR, Finance, Central Inventory, Purchase & Sales",
+  },
+  {
+    key: "textile",
+    name: "TEXTILE UNIT",
+    href: "/erp-suite/textile",
+    icon: Layers,
+    desc: "Yarn Store, Knitting, Dyeing, Fabric Inspection, Fabric Store & CPL",
+  },
+  {
+    key: "garments",
+    name: "GARMENTS UNIT",
+    href: "/erp-suite/garments",
+    icon: Scissors,
+    desc: "Cutting, Sewing Line, Inline/Endline QC, Finishing, R&D & MPS",
+  },
+  {
+    key: "print-emb",
+    name: "PRINT & EMB UNIT",
+    href: "/erp-suite/print-emb",
+    icon: Palette,
+    desc: "Print CAD, Screen/Digital Print, Embroidery Machine & QC Rejection",
+  },
+  {
+    key: "wash",
+    name: "WASH UNIT",
+    href: "/erp-suite/wash",
+    icon: WashingMachine,
+    desc: "Wash Dashboard, Live Floor TV, M/C Load Plan, Shift & Rejection",
+  },
+  {
+    key: "logistics",
+    name: "LOGISTICS & EXPORT",
+    href: "/erp-suite/logistics",
+    icon: Truck,
+    desc: "Finished Goods Intake, Packing Lists, LC & Container Export",
+  },
+  {
+    key: "shared",
+    name: "SHARED ENGINE",
+    href: "/erp-suite/shared",
+    icon: GitBranch,
+    desc: "Workflow Approvals, Audit Log, Consolidated Reports & Calculators",
   },
 ];
+
+const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
+  core: [
+    { name: "CORE UNIT HUB", href: "/erp-suite/core", icon: Building2, desc: "All Core & Shared Modules workbench", module: "core" },
+    { name: "MASTER DATA", href: "/erp-suite/core?sub=core-master-data", icon: Database, desc: "Company, Branch, Item, Supplier & Customer registry", module: "core" },
+    { name: "HR & PAYROLL", href: "/erp-suite/core?sub=core-hr", icon: Users, desc: "Headcount, attendance & payroll", module: "core" },
+    { name: "ACCOUNTS & FINANCE", href: "/erp-suite/core?sub=core-finance", icon: FileText, desc: "General ledger & Cost Sync", module: "core" },
+    { name: "CENTRAL INVENTORY", href: "/erp-suite/core?sub=core-inventory", icon: Layers, desc: "Central store synced with units", module: "core" },
+    { name: "PURCHASE & PO", href: "/erp-suite/core?sub=core-purchase", icon: ClipboardCheck, desc: "Procurement & supplier purchase orders", module: "core" },
+    { name: "SALES & ORDERS", href: "/erp-suite/core?sub=core-sales", icon: Sparkles, desc: "Buyer contracts & style allocations", module: "core" },
+    { name: "ERP TOOLS", href: "/erp-tools", icon: Calculator, desc: "SAM/SMV, AQL, DHU, Cost Sheet & ROI calculators", module: "core" },
+  ],
+  textile: [
+    { name: "TEXTILE UNIT HUB", href: "/erp-suite/textile", icon: Layers, desc: "Textile operations & fabric handoffs", module: "textile" },
+    { name: "YARN STORE", href: "/erp-suite/textile?sub=textile-yarn-store", icon: Database, desc: "Lot-wise yarn stock ledger", module: "textile" },
+    { name: "KNITTING / WEAVING", href: "/erp-suite/textile?sub=textile-knitting", icon: Activity, desc: "Machine runs & greige roll logs", module: "textile" },
+    { name: "DYEING FLOOR", href: "/erp-suite/textile?sub=textile-dyeing", icon: Palette, desc: "Dye batches & lab-dip approvals", module: "textile" },
+    { name: "FABRIC INSPECTION", href: "/erp-suite/textile?sub=textile-inspection", icon: ClipboardCheck, desc: "4-point inspection & GSM lab", module: "textile" },
+    { name: "FABRIC STORE", href: "/erp-suite/textile?sub=textile-fabric-store", icon: FolderTree, desc: "Finished fabric racks & Cutting issues", module: "textile" },
+    { name: "TEXTILE FINISHING", href: "/erp-suite/textile?sub=textile-finishing", icon: Sparkles, desc: "Stenter, compacting & shrinkage", module: "textile" },
+    { name: "CPL FABRIC REPORT", href: "/cpl-report", icon: FileText, desc: "Fabric status & CPL calculations", module: "textile" },
+  ],
+  garments: [
+    { name: "GARMENTS UNIT HUB", href: "/erp-suite/garments", icon: Scissors, desc: "Garments production workbench", module: "garments" },
+    { name: "CUTTING SECTION", href: "/erp-suite/garments?sub=garments-cutting", icon: Scissors, desc: "Marker efficiency & bundle tickets", module: "garments" },
+    { name: "SEWING LINE", href: "/erp-suite/garments?sub=garments-sewing", icon: Activity, desc: "Hourly sewing output & line balancing", module: "garments" },
+    { name: "INLINE & ENDLINE QC", href: "/erp-suite/garments?sub=garments-qc", icon: ClipboardCheck, desc: "DHU % tracking & AQL pass handoffs", module: "garments" },
+    { name: "FINISHING & PACKING", href: "/erp-suite/garments?sub=garments-finishing", icon: Layers, desc: "Ironing, carton packing & export ready", module: "garments" },
+    { name: "COSTING ENGINE", href: "/erp-suite/garments?sub=garments-costing", icon: Calculator, desc: "Style FOB/CM costing synced with Finance", module: "garments" },
+    { name: "GARMENTS R&D LOG", href: "/daily-update", icon: ClipboardCheck, desc: "Daily received & delivered quantities", module: "garments" },
+    { name: "PROACTIVE PLAN (MPS)", href: "/proactive-plan", icon: Sparkles, desc: "Master Production Planning & T&A", module: "garments" },
+    { name: "IOT TRACKING", href: "/iot-tracking", icon: Activity, desc: "Real-time production critical path tracking", module: "garments" },
+  ],
+  "print-emb": [
+    { name: "PRINT & EMB HUB", href: "/erp-suite/print-emb", icon: Palette, desc: "Print & Embroidery workbench", module: "print-emb" },
+    { name: "PRINT DESIGN & CAD", href: "/erp-suite/print-emb?sub=print-cad", icon: Sparkles, desc: "Color separations & buyer strike-offs", module: "print-emb" },
+    { name: "SCREEN / DIGITAL PRINT", href: "/erp-suite/print-emb?sub=print-screen-digital", icon: Layers, desc: "Carousel print runs & Wash handoffs", module: "print-emb" },
+    { name: "EMBROIDERY MACHINE", href: "/erp-suite/print-emb?sub=print-embroidery", icon: Activity, desc: "Multi-head stitch counts & efficiency", module: "print-emb" },
+    { name: "QC & REJECTION", href: "/erp-suite/print-emb?sub=print-qc", icon: AlertTriangle, desc: "Fastness checks & rejection rework", module: "print-emb" },
+  ],
+  wash: [
+    { name: "WASH UNIT HUB", href: "/erp-suite/wash", icon: WashingMachine, desc: "Wash Recipe, Batch Process, Chemical Store & QC", module: "wash" },
+    { name: "WASH DASHBOARD", href: "/wash-dashboard", icon: LayoutDashboard, desc: "Live wash KPIs, charts & order overview", module: "wash" },
+    { name: "WASH FLOOR LIVE TV", href: "/wash-floor-live", icon: Tv, desc: "Full-screen factory TV live floor monitor", module: "wash" },
+    { name: "NEXT ERP PLAN", href: "/new-plan", icon: PlusCircle, desc: "Import & add new wash production plans", module: "wash" },
+    { name: "WASH M/C LOAD PLAN", href: "/wash-mc-plan", icon: WashingMachine, desc: "Wet process washing machine load plan & recipes", module: "wash" },
+    { name: "SHIFT REPORT (A/B/C)", href: "/shift-production", icon: ClipboardCheck, desc: "3-Shift machine-wise production & downtime log", module: "wash" },
+    { name: "WASH REJECTION", href: "/wash-rejection", icon: AlertTriangle, desc: "Before & After wash rejection DB & size list", module: "wash" },
+    { name: "WORKING MATRIX (TOD)", href: "/hm-tod", icon: FileText, desc: "Garment Wash Risk Analysis & TOD matrix", module: "wash" },
+    { name: "CLOSE ERP ORDER", href: "/close-order", icon: Lock, desc: "Archive completed wash orders", module: "wash" },
+    { name: "ALL BUYER BANK", href: "/data-bank", icon: Database, desc: "Historic buyer data bank archive", module: "wash" },
+  ],
+  logistics: [
+    { name: "LOGISTICS & EXPORT HUB", href: "/erp-suite/logistics", icon: Truck, desc: "Finished Goods Intake, Packing Lists, LC & Containers", module: "logistics" },
+    { name: "ERP TOOLS", href: "/erp-tools", icon: Calculator, desc: "CBM, carton & export engineering calculators", module: "logistics" },
+  ],
+  shared: [
+    { name: "WORKFLOW ENGINE", href: "/erp-suite/shared?sub=shared-workflow", icon: GitBranch, desc: "Cross-unit approval queue", module: "shared" },
+    { name: "AUDIT & NOTIFICATION", href: "/erp-suite/shared?sub=shared-audit", icon: ClipboardCheck, desc: "Immutable Stock, Cost & Handoff audit trail", module: "shared" },
+    { name: "REPORT ENGINE", href: "/erp-suite/shared?sub=shared-reports", icon: FileText, desc: "Consolidated KPI rollup & CSV export", module: "shared" },
+    { name: "ERP TOOLS", href: "/erp-tools", icon: Calculator, desc: "SAM/SMV, AQL, DHU, Cost Sheet & ROI calculators", module: "shared" },
+  ],
+};
+
+function detectModuleFromPath(pathname: string): PrimaryErpModule | "overview" | null {
+  if (pathname.startsWith("/erp-suite/core")) return "core";
+  if (pathname.startsWith("/erp-suite/textile") || pathname === "/cpl-report") return "textile";
+  if (
+    pathname.startsWith("/erp-suite/garments") ||
+    pathname === "/daily-update" ||
+    pathname === "/proactive-plan" ||
+    pathname === "/iot-tracking"
+  ) {
+    return "garments";
+  }
+  if (pathname.startsWith("/erp-suite/print-emb")) return "print-emb";
+  if (
+    pathname.startsWith("/erp-suite/wash") ||
+    pathname === "/wash-dashboard" ||
+    pathname === "/wash-floor-live" ||
+    pathname === "/new-plan" ||
+    pathname === "/wash-mc-plan" ||
+    pathname === "/shift-production" ||
+    pathname === "/wash-rejection" ||
+    pathname === "/hm-tod" ||
+    pathname === "/close-order" ||
+    pathname === "/data-bank"
+  ) {
+    return "wash";
+  }
+  if (pathname.startsWith("/erp-suite/logistics")) return "logistics";
+  if (pathname.startsWith("/erp-suite/shared")) return "shared";
+  if (
+    pathname === "/" ||
+    pathname === "/erp-suite" ||
+    pathname === "/dynamic-routing" ||
+    pathname === "/open-erp" ||
+    pathname === "/admin"
+  ) {
+    return "overview";
+  }
+  return null;
+}
 
 export default function Layout() {
   const location = useLocation();
@@ -96,45 +227,147 @@ export default function Layout() {
     user,
     isAdmin,
     isSuperAdmin,
+    isModuleAdmin,
+    canManageModuleUsers,
     isWashMD,
     isWashManager,
+    isOperator,
+    isReporter,
+    accessibleModules,
+    defaultHomeRoute,
     canAccessUnit,
     canViewFinancialMetrics,
     getRoleDisplayName,
     logout,
   } = useAuth();
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 768 : true
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearchFocused, setIsSidebarFocused] = useState(false);
   const [chatMounted, setChatMounted] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(() => {
+    if (typeof window === "undefined") return false;
+    const saved = localStorage.getItem("erp_theme");
+    if (saved === "dark") {
+      document.documentElement.classList.add("dark-mode");
+      return true;
+    }
     return document.documentElement.classList.contains("dark-mode");
   });
 
-  // Role & Module-Unit filtered navigation
-  const visibleNavItems = navItems.filter((item) => {
-    if (item.superAdminOnly && !isSuperAdmin) {
-      return false;
-    }
-    if (item.unitScope && !canAccessUnit(item.unitScope)) {
-      return false;
-    }
-    return true;
-  });
-
-  const filteredNavItems = visibleNavItems.filter(
-    (item) =>
-      item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.desc.toLowerCase().includes(searchQuery.toLowerCase())
+  // Track active module cleanly:
+  // - Non-super-admin users are locked to their assigned module(s) and NEVER see "overview" or other modules.
+  // - Super Admin can switch between "overview" (Module Selector) and any specific module.
+  const [lastModule, setLastModule] = useState<PrimaryErpModule | "overview">(() =>
+    isSuperAdmin ? "overview" : accessibleModules[0] || "wash"
   );
+
+  const detectedModule = detectModuleFromPath(location.pathname);
+
+  useEffect(() => {
+    if (detectedModule) {
+      if (detectedModule === "overview" && !isSuperAdmin) {
+        setLastModule(accessibleModules[0] || "wash");
+      } else if (detectedModule !== "overview" && !canAccessUnit(detectedModule)) {
+        setLastModule(accessibleModules[0] || "wash");
+      } else {
+        setLastModule(detectedModule);
+      }
+    }
+  }, [detectedModule, isSuperAdmin, accessibleModules, canAccessUnit]);
+
+  const activeModule: PrimaryErpModule | "overview" = useMemo(() => {
+    if (detectedModule) {
+      if (detectedModule === "overview") {
+        return isSuperAdmin ? "overview" : accessibleModules[0] || "wash";
+      }
+      if (canAccessUnit(detectedModule)) {
+        return detectedModule;
+      }
+    }
+    if (!isSuperAdmin && lastModule === "overview") {
+      return accessibleModules[0] || "wash";
+    }
+    return lastModule;
+  }, [detectedModule, isSuperAdmin, canAccessUnit, accessibleModules, lastModule]);
+
+  // All authorized nav items for the top search bar (strictly scoped to permitted modules)
+  const searchableNavItems = useMemo(() => {
+    const list: ModuleNavItem[] = [];
+    for (const mod of accessibleModules) {
+      list.push(...(MODULE_SPECIFIC_NAV[mod] || []));
+    }
+    if (canManageModuleUsers) {
+      list.push({
+        name: isSuperAdmin ? "ALL MODULE USERS" : "MODULE USERS",
+        href: "/module-users",
+        icon: Users,
+        desc: "Create & manage Operator, Reporter & Viewer IDs",
+        module: "overview",
+      });
+    }
+    if (isSuperAdmin) {
+      list.push(
+        { name: "ERP ARCHITECTURE", href: "/erp-suite", icon: FolderTree, desc: "All-in-One Industrial ERP Architecture Map", module: "overview" },
+        { name: "DYNAMIC ROUTING", href: "/dynamic-routing", icon: Workflow, desc: "Super Admin DrawDB Diagram & 13-Case Routing", module: "overview" },
+        { name: "HOST & CLOUD ADMIN", href: "/admin", icon: ShieldCheck, desc: "Hosting, Users/Roles & Cloud DB Control", module: "overview" },
+        { name: "ERP HUB", href: "/open-erp", icon: Globe, desc: "Odoo, ERPNext, Dolibarr & APEX Bridge", module: "overview" }
+      );
+    }
+    return list;
+  }, [accessibleModules, canManageModuleUsers, isSuperAdmin]);
+
+  const filteredSearchItems = useMemo(
+    () =>
+      searchableNavItems.filter(
+        (item) =>
+          item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          item.desc.toLowerCase().includes(searchQuery.toLowerCase())
+      ),
+    [searchableNavItems, searchQuery]
+  );
+
+  // Active module's sidebar items ONLY (zero cross-module clutter!)
+  const activeModuleItems = useMemo(() => {
+    if (activeModule === "overview") return [];
+    return MODULE_SPECIFIC_NAV[activeModule] || [];
+  }, [activeModule]);
+
+  const closeSidebarOnMobile = () => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setIsSidebarOpen(false);
+    }
+  };
+
+  const handleModuleSwitch = (nextValue: string) => {
+    if (nextValue === "overview" && isSuperAdmin) {
+      setLastModule("overview");
+      navigate("/erp-suite");
+      closeSidebarOnMobile();
+      return;
+    }
+    const mod = nextValue as PrimaryErpModule;
+    if (!canAccessUnit(mod)) {
+      toast.error("Access restricted to your assigned module.");
+      return;
+    }
+    setLastModule(mod);
+    const targetDef = PRIMARY_ERP_MODULES.find((m) => m.key === mod);
+    navigate(targetDef ? targetDef.defaultRoute : `/erp-suite/${mod}`);
+    closeSidebarOnMobile();
+  };
 
   const toggleDarkMode = () => {
     setIsDarkMode((prev) => {
       const newMode = !prev;
       if (newMode) {
         document.documentElement.classList.add("dark-mode");
+        localStorage.setItem("erp_theme", "dark");
       } else {
         document.documentElement.classList.remove("dark-mode");
+        localStorage.setItem("erp_theme", "light");
       }
       return newMode;
     });
@@ -153,19 +386,20 @@ export default function Layout() {
 
   const getPageTitle = () => {
     switch (location.pathname) {
-      case "/": return "Dashboard";
+      case "/": return "ERP System — All-in-One Modules";
+      case "/wash-dashboard": return "Wash Unit Dashboard";
       case "/wash-floor-live": return "Wash Floor Live";
       case "/new-plan": return "NEXT ERP Plan";
       case "/cpl-report": return "CPL Report (Fabrics)";
-      case "/daily-update": return "Daily Update";
-      case "/wash-mc-plan": return "Garments Wash M/C Load Plan (Wet Process)";
-      case "/shift-production": return "Daily Production Report — 3 Shift (A, B, C)";
-      case "/wash-rejection": return "All Buyers Wash Rejection Report";
-      case "/hm-tod": return "Working Matrix & Risk Analysis";
+      case "/daily-update": return "Garments R&D Daily Log";
+      case "/wash-mc-plan": return "Wash M/C Load Plan";
+      case "/shift-production": return "Shift Production Report (A/B/C)";
+      case "/wash-rejection": return "Wash Rejection Report";
+      case "/hm-tod": return "Working Matrix (TOD)";
       case "/proactive-plan": return "ProactivePlan (MPS & T&A)";
-      case "/iot-tracking": return "OpenRemote IoT Smart Tracking";
-      case "/erp-tools": return "ERP Tools & Garment Engineering Suite";
-      case "/erp-suite": return "Industrial ERP Architecture";
+      case "/iot-tracking": return "IoT Smart Tracking";
+      case "/erp-tools": return "ERP Tools & Engineering Suite";
+      case "/erp-suite": return "ERP System — All-in-One Modules";
       case "/erp-suite/core": return "Core / Shared Modules";
       case "/erp-suite/textile": return "Textile Unit";
       case "/erp-suite/garments": return "Garments Unit";
@@ -173,31 +407,53 @@ export default function Layout() {
       case "/erp-suite/wash": return "Wash Unit Hub";
       case "/erp-suite/logistics": return "Logistics & Export";
       case "/erp-suite/shared": return "Shared Engine (Workflow & Audit)";
+      case "/module-users": return isSuperAdmin ? "All-Module User Governance" : "Module User Management";
       case "/dynamic-routing": return "Dynamic Routing Engine (Super Admin)";
-      case "/open-erp": return "ERP HUB (ODOO · ERPNEXT · DOLIBARR · APEX)";
+      case "/open-erp": return "ERP Hub (Super Admin)";
       case "/close-order": return "Close ERP Orders";
-      case "/data-bank": return "All Buyer Data";
+      case "/data-bank": return "All Buyer Data Bank";
       case "/admin": return "Host, Users & Cloud Database Admin";
       default: return "ERP SYSTEM";
     }
   };
 
-  const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
+  const isNavItemActive = (href: string) => {
+    const [path, query] = href.split("?");
+    if (query) {
+      return location.pathname === path && location.search === `?${query}`;
+    }
+    return location.pathname === path && !location.search;
+  };
+
+  const toggleSidebar = () => setIsSidebarOpen((prev) => !prev);
+  const canSwitchModules = isSuperAdmin || accessibleModules.length > 1;
 
   return (
-    <div className="flex h-screen bg-slate-50 text-slate-800 font-sans overflow-hidden">
-      {/* Sidebar Navigation */}
+    <div className="flex h-screen bg-slate-50 text-slate-800 font-sans overflow-hidden relative">
+      {/* Mobile Drawer Backdrop */}
+      {isSidebarOpen && (
+        <div
+          onClick={() => setIsSidebarOpen(false)}
+          className="fixed inset-0 bg-slate-950/50 z-40 md:hidden"
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Sidebar Navigation — Context-Aware Module-Isolated */}
       <aside
         className={cn(
-          "bg-slate-900 flex flex-col shadow-2xl shrink-0 h-screen overflow-hidden transition-all duration-300 ease-in-out z-50",
-          isSidebarOpen ? "w-64" : "w-0 md:w-0"
+          "bg-slate-900 flex flex-col shadow-2xl shrink-0 h-screen overflow-hidden transition-all duration-300 ease-in-out z-50 fixed md:static top-0 left-0",
+          isSidebarOpen ? "w-64 translate-x-0" : "w-0 -translate-x-full md:translate-x-0"
         )}
       >
         <div className="p-5 flex items-center justify-between overflow-hidden border-b border-slate-800/60">
-          <Link to="/" className="flex items-center gap-3 group" title="ERP SYSTEM — All-in-One Industrial Suite">
-            <div className="w-10 h-10 rounded-2xl bg-blue-600 flex items-center justify-center shrink-0 transition-colors group-hover:bg-blue-500">
-              <WashingMachine size={22} className="text-white" strokeWidth={2.2} />
-            </div>
+          <Link
+            to={defaultHomeRoute}
+            onClick={closeSidebarOnMobile}
+            className="flex items-center gap-3 group"
+            title="ERP SYSTEM — All-in-One Industrial Suite"
+          >
+            <ErpLogo size="md" className="transition-transform group-hover:scale-105" />
             <div className="flex flex-col">
               <h1 className="text-white font-black text-base tracking-wide leading-none group-hover:text-blue-100 transition-colors">
                 ERP SYSTEM
@@ -208,114 +464,231 @@ export default function Layout() {
             </div>
           </Link>
           <button
+            type="button"
             className="md:hidden text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800"
             onClick={() => setIsSidebarOpen(false)}
+            aria-label="Close sidebar"
           >
             <X size={20} />
           </button>
         </div>
 
-        {/* Quick Business Unit Selector (User Role & Unit Select) */}
-        <div className="px-4 pt-3 pb-2 border-b border-slate-800/60">
+        {/* Active Module Selector (Locked for single-module users; full selector for Super Admin) */}
+        <div className="px-4 pt-3 pb-3 border-b border-slate-800/60">
           <label
-            htmlFor="erp-unit-switcher"
+            htmlFor="erp-module-selector"
             className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5"
           >
-            Business Unit Select
+            {canSwitchModules ? "Active ERP Module" : "Assigned ERP Module"}
           </label>
-          <select
-            id="erp-unit-switcher"
-            value={
-              location.pathname.startsWith("/erp-suite") || location.pathname === "/dynamic-routing"
-                ? location.pathname
-                : "/"
-            }
-            onChange={(e) => navigate(e.target.value)}
-            className="w-full bg-slate-800/90 border border-slate-700 text-slate-100 text-xs font-semibold rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-[#4da2ff] cursor-pointer"
-          >
-            <option value="/">ERP Dashboard (All Live)</option>
-            <option value="/erp-suite">All-in-One Architecture Map</option>
-            {canAccessUnit("core") && <option value="/erp-suite/core">Core / Shared Modules</option>}
-            {canAccessUnit("textile") && <option value="/erp-suite/textile">Textile Unit</option>}
-            {canAccessUnit("garments") && <option value="/erp-suite/garments">Garments Unit</option>}
-            {canAccessUnit("print-emb") && <option value="/erp-suite/print-emb">Print &amp; Emb Unit</option>}
-            {canAccessUnit("wash") && <option value="/erp-suite/wash">Wash Unit</option>}
-            {canAccessUnit("logistics") && <option value="/erp-suite/logistics">Logistics &amp; Export</option>}
-            {canAccessUnit("shared") && <option value="/erp-suite/shared">Shared Workflow &amp; Audit</option>}
-            {isSuperAdmin && (
-              <option value="/dynamic-routing">Dynamic Routing Studio (Super Admin)</option>
-            )}
-          </select>
+          {canSwitchModules ? (
+            <select
+              id="erp-module-selector"
+              value={activeModule}
+              onChange={(e) => handleModuleSwitch(e.target.value)}
+              className="w-full bg-slate-800/90 border border-slate-700 text-slate-100 text-xs font-semibold rounded-lg px-2.5 py-2 focus:outline-none focus:border-[#4da2ff] cursor-pointer"
+            >
+              {isSuperAdmin && (
+                <option value="overview">All Modules (Super Admin)</option>
+              )}
+              {PRIMARY_ERP_MODULES.filter((m) => canAccessUnit(m.key)).map((mod) => (
+                <option key={mod.key} value={mod.key}>
+                  {mod.label}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <div className="w-full bg-slate-800/80 border border-slate-700/80 rounded-lg px-3 py-2 flex items-center justify-between">
+              <span className="text-xs font-bold text-white truncate">
+                {getModuleLabel(activeModule === "overview" ? accessibleModules[0] || "wash" : activeModule)}
+              </span>
+              <Lock size={12} className="text-slate-400 shrink-0" />
+            </div>
+          )}
         </div>
 
-        <nav className="flex-1 px-4 py-3 space-y-1 overflow-y-auto min-w-max">
-          <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            All-in-One Units
-          </div>
-          {visibleNavItems
-            .filter((i) => i.section === "suite")
-            .map((item) => {
-              const isActive = location.pathname === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  to={item.href}
-                  onMouseEnter={() => prefetchRoute(item.href)}
-                  onFocus={() => prefetchRoute(item.href)}
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-200 whitespace-nowrap cursor-pointer border",
-                    isActive
-                      ? "bg-blue-600 border-blue-400/60 text-white font-bold"
-                      : "border-transparent text-slate-300/85 hover:bg-slate-800/90 hover:border-slate-700/70 hover:text-white font-semibold"
-                  )}
-                >
-                  <item.icon
-                    className={cn("flex-shrink-0 h-4 w-4", isActive ? "text-white" : "text-slate-400")}
-                    aria-hidden="true"
-                  />
-                  <span className="text-xs tracking-wide truncate">{item.name}</span>
-                </Link>
-              );
-            })}
+        {/* Dynamic Module-Only Navigation */}
+        <nav className="flex-1 px-3.5 py-3 space-y-1 overflow-y-auto min-w-max">
+          {activeModule === "overview" && isSuperAdmin ? (
+            <>
+              <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Select Module Workspace
+              </div>
+              <Link
+                to="/erp-suite"
+                onClick={closeSidebarOnMobile}
+                onMouseEnter={() => prefetchRoute("/erp-suite")}
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2 rounded-xl transition-all whitespace-nowrap border",
+                  location.pathname === "/erp-suite"
+                    ? "bg-blue-600 border-blue-400/60 text-white font-bold"
+                    : "border-transparent text-slate-300/85 hover:bg-slate-800/90 hover:text-white font-semibold"
+                )}
+              >
+                <FolderTree className="h-4 w-4 shrink-0" />
+                <span className="text-xs tracking-wide">ERP ARCHITECTURE</span>
+              </Link>
 
-          <div className="px-2 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            Floor &amp; Operations
-          </div>
-          {visibleNavItems
-            .filter((i) => i.section === "operations")
-            .map((item) => {
-              const isActive = location.pathname === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  to={item.href}
+              {MODULE_LAUNCHER_ITEMS.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => handleModuleSwitch(item.key)}
                   onMouseEnter={() => prefetchRoute(item.href)}
-                  onFocus={() => prefetchRoute(item.href)}
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-200 whitespace-nowrap cursor-pointer border",
-                    isActive
-                      ? "bg-blue-600 border-blue-400/60 text-white font-bold"
-                      : "border-transparent text-slate-300/85 hover:bg-slate-800/90 hover:border-slate-700/70 hover:text-white font-semibold"
-                  )}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl transition-all whitespace-nowrap border border-transparent text-slate-300/90 hover:bg-slate-800/90 hover:border-slate-700/70 hover:text-white font-semibold cursor-pointer"
                 >
-                  <item.icon
-                    className={cn("flex-shrink-0 h-4 w-4", isActive ? "text-white" : "text-slate-400")}
-                    aria-hidden="true"
-                  />
-                  <span className="text-xs tracking-wide truncate">{item.name}</span>
-                </Link>
-              );
-            })}
+                  <span className="flex items-center gap-3 min-w-0">
+                    <item.icon className="h-4 w-4 text-slate-400 shrink-0" />
+                    <span className="text-xs tracking-wide truncate">{item.name}</span>
+                  </span>
+                  <ChevronRight size={14} className="text-slate-500 shrink-0" />
+                </button>
+              ))}
+
+              <div className="px-2 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-amber-400/80">
+                Super Admin Control
+              </div>
+              {[
+                { name: "DYNAMIC ROUTING", href: "/dynamic-routing", icon: Workflow },
+                { name: "ALL MODULE USERS", href: "/module-users", icon: Users },
+                { name: "HOST & CLOUD ADMIN", href: "/admin", icon: ShieldCheck },
+                { name: "ERP HUB", href: "/open-erp", icon: Globe },
+              ].map((item) => {
+                const isActive = location.pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    to={item.href}
+                    onClick={closeSidebarOnMobile}
+                    onMouseEnter={() => prefetchRoute(item.href)}
+                    className={cn(
+                      "flex items-center gap-3 px-3 py-2 rounded-xl transition-all whitespace-nowrap border",
+                      isActive
+                        ? "bg-blue-600 border-blue-400/60 text-white font-bold"
+                        : "border-transparent text-slate-300/85 hover:bg-slate-800/90 hover:text-white font-semibold"
+                    )}
+                  >
+                    <item.icon className={cn("h-4 w-4 shrink-0", isActive ? "text-white" : "text-slate-400")} />
+                    <span className="text-xs tracking-wide truncate">{item.name}</span>
+                  </Link>
+                );
+              })}
+            </>
+          ) : (
+            <>
+              {/* Back to All Modules button — Super Admin Only */}
+              {isSuperAdmin && (
+                <button
+                  type="button"
+                  onClick={() => handleModuleSwitch("overview")}
+                  className="w-full mb-2 flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800/70 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/70 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  <ArrowLeft size={14} />
+                  <span>All ERP Modules</span>
+                </button>
+              )}
+
+              <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#4da2ff]">
+                {getModuleLabel(activeModule === "overview" ? accessibleModules[0] || "wash" : activeModule)} Menu
+              </div>
+
+              {activeModuleItems.map((item) => {
+                const active = isNavItemActive(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    to={item.href}
+                    onClick={closeSidebarOnMobile}
+                    onMouseEnter={() => prefetchRoute(item.href.split("?")[0])}
+                    className={cn(
+                      "flex items-center gap-3 px-3 py-2 rounded-xl transition-all whitespace-nowrap border",
+                      active
+                        ? "bg-blue-600 border-blue-400/60 text-white font-bold"
+                        : "border-transparent text-slate-300/85 hover:bg-slate-800/90 hover:border-slate-700/70 hover:text-white font-semibold"
+                    )}
+                  >
+                    <item.icon
+                      className={cn("h-4 w-4 shrink-0", active ? "text-white" : "text-slate-400")}
+                      aria-hidden="true"
+                    />
+                    <span className="text-xs tracking-wide truncate">{item.name}</span>
+                  </Link>
+                );
+              })}
+
+              {/* Module User Governance (Module Admin + Super Admin) */}
+              {canManageModuleUsers && (
+                <>
+                  <div className="px-2 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    Access &amp; Roles
+                  </div>
+                  <Link
+                    to="/module-users"
+                    onClick={closeSidebarOnMobile}
+                    className={cn(
+                      "flex items-center gap-3 px-3 py-2 rounded-xl transition-all whitespace-nowrap border",
+                      location.pathname === "/module-users"
+                        ? "bg-blue-600 border-blue-400/60 text-white font-bold"
+                        : "border-transparent text-slate-300/85 hover:bg-slate-800/90 hover:text-white font-semibold"
+                    )}
+                  >
+                    <Users className={cn("h-4 w-4 shrink-0", location.pathname === "/module-users" ? "text-white" : "text-indigo-400")} />
+                    <span className="text-xs tracking-wide truncate">
+                      {isSuperAdmin ? "ALL MODULE USERS" : "MODULE USERS"}
+                    </span>
+                  </Link>
+                </>
+              )}
+
+              {/* Super Admin quick governance shortcuts */}
+              {isSuperAdmin && (
+                <>
+                  <div className="px-2 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-amber-400/80">
+                    Super Admin
+                  </div>
+                  <Link
+                    to="/dynamic-routing"
+                    onClick={closeSidebarOnMobile}
+                    className={cn(
+                      "flex items-center gap-3 px-3 py-2 rounded-xl transition-all whitespace-nowrap border",
+                      location.pathname === "/dynamic-routing"
+                        ? "bg-blue-600 border-blue-400/60 text-white font-bold"
+                        : "border-transparent text-slate-300/85 hover:bg-slate-800/90 hover:text-white font-semibold"
+                    )}
+                  >
+                    <Workflow className="h-4 w-4 shrink-0 text-amber-400" />
+                    <span className="text-xs tracking-wide">DYNAMIC ROUTING</span>
+                  </Link>
+                  <Link
+                    to="/admin"
+                    onClick={closeSidebarOnMobile}
+                    className={cn(
+                      "flex items-center gap-3 px-3 py-2 rounded-xl transition-all whitespace-nowrap border",
+                      location.pathname === "/admin"
+                        ? "bg-blue-600 border-blue-400/60 text-white font-bold"
+                        : "border-transparent text-slate-300/85 hover:bg-slate-800/90 hover:text-white font-semibold"
+                    )}
+                  >
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-amber-400" />
+                    <span className="text-xs tracking-wide">HOST &amp; CLOUD ADMIN</span>
+                  </Link>
+                </>
+              )}
+            </>
+          )}
         </nav>
 
+        {/* User Profile & Logout */}
         <div className="p-4 border-t border-slate-800 bg-slate-900/50 min-w-max">
           <div className="flex items-center gap-3 px-2 mb-4">
             <div
               className={cn(
-                "w-10 h-10 rounded-full flex items-center justify-center text-slate-300",
+                "w-10 h-10 rounded-full flex items-center justify-center text-slate-300 shrink-0",
                 isSuperAdmin
                   ? "bg-amber-500/20 text-amber-400 border border-amber-500/40"
-                  : "bg-slate-700"
+                  : isModuleAdmin
+                    ? "bg-indigo-500/20 text-indigo-300 border border-indigo-500/40"
+                    : "bg-slate-700"
               )}
             >
               <UserIcon size={20} />
@@ -328,13 +701,19 @@ export default function Layout() {
                   className={cn(
                     isSuperAdmin
                       ? "text-amber-400"
-                      : isWashMD
-                        ? "text-emerald-400"
-                        : isWashManager
-                          ? "text-teal-400"
-                          : isAdmin
-                            ? "text-red-400"
-                            : "text-blue-400"
+                      : isModuleAdmin
+                        ? "text-indigo-400"
+                        : isWashMD
+                          ? "text-emerald-400"
+                          : isWashManager
+                            ? "text-teal-400"
+                            : isReporter
+                              ? "text-teal-300"
+                              : isOperator
+                                ? "text-purple-400"
+                                : isAdmin
+                                  ? "text-red-400"
+                                  : "text-blue-400"
                   )}
                 />
                 <div className="flex flex-col">
@@ -343,15 +722,19 @@ export default function Layout() {
                       "text-[10px] uppercase font-bold tracking-wider truncate max-w-[165px]",
                       isSuperAdmin
                         ? "text-amber-400 font-black"
-                        : isWashMD
-                          ? "text-emerald-400 font-black"
-                          : isWashManager
-                            ? "text-teal-400 font-black"
-                            : user?.role === "operator"
-                              ? "text-purple-400"
-                              : isAdmin
-                                ? "text-red-400"
-                                : "text-slate-400"
+                        : isModuleAdmin
+                          ? "text-indigo-300 font-black"
+                          : isWashMD
+                            ? "text-emerald-400 font-black"
+                            : isWashManager
+                              ? "text-teal-400 font-black"
+                              : isReporter
+                                ? "text-teal-300"
+                                : isOperator
+                                  ? "text-purple-400"
+                                  : isAdmin
+                                    ? "text-red-400"
+                                    : "text-slate-400"
                     )}
                   >
                     {getRoleDisplayName()}
@@ -378,23 +761,14 @@ export default function Layout() {
         </div>
       </aside>
 
-      {/* Sidebar Overlay (Mobile Only) */}
-      {!isSidebarOpen && (
-        <button
-          onClick={() => setIsSidebarOpen(true)}
-          className="fixed bottom-6 right-6 md:hidden z-50 w-14 h-14 bg-blue-600 text-white rounded-full shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-transform"
-        >
-          <Menu size={28} />
-        </button>
-      )}
-
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden w-full relative z-10">
         <header className="h-16 bg-white border-b border-slate-200 px-4 md:px-8 flex items-center justify-between shrink-0 gap-4 shadow-sm">
-          <div className="flex items-center gap-3 md:gap-4 font-sans focus-within:ring-0 shrink-0">
+          <div className="flex items-center gap-3 md:gap-4 font-sans focus-within:ring-0 shrink-0 min-w-0">
             <button
+              type="button"
               onClick={toggleSidebar}
-              className="p-2 -ml-2 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-md transition-colors"
+              className="p-2 -ml-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-md transition-colors cursor-pointer shrink-0"
               aria-label="Toggle sidebar"
             >
               <Menu size={24} />
@@ -408,7 +782,7 @@ export default function Layout() {
             </span>
           </div>
 
-          {/* Desk Awesome Search Bar (Desktop Only) */}
+          {/* Module-Scoped Search Bar (Desktop Only) */}
           <div className="relative flex-1 max-w-md hidden md:block">
             <div className="relative flex items-center">
               <Search size={16} className="absolute left-3 text-slate-400 pointer-events-none" />
@@ -418,7 +792,7 @@ export default function Layout() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onFocus={() => setIsSidebarFocused(true)}
                 onBlur={() => setTimeout(() => setIsSidebarFocused(false), 200)}
-                placeholder="Search module, order, buyer, style..."
+                placeholder="Search authorized module tools..."
                 className="w-full pl-9 pr-4 py-1.5 bg-slate-50 hover:bg-slate-100 focus:bg-white text-xs text-slate-700 rounded-lg border border-slate-200 focus:border-blue-500 focus:outline-none transition-all placeholder:text-slate-400 font-medium shadow-inner"
               />
             </div>
@@ -426,16 +800,15 @@ export default function Layout() {
             {isSearchFocused && searchQuery.trim() !== "" && (
               <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-200 rounded-xl shadow-lg z-50 overflow-hidden divide-y divide-slate-100">
                 <div className="p-2 bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                  Authorized ERP Modules
+                  Authorized Module Routes
                 </div>
                 <div className="max-h-60 overflow-y-auto py-1">
-                  {filteredNavItems.length > 0 ? (
-                    filteredNavItems.map((item) => (
+                  {filteredSearchItems.length > 0 ? (
+                    filteredSearchItems.map((item) => (
                       <Link
                         key={item.href}
                         to={item.href}
-                        onMouseEnter={() => prefetchRoute(item.href)}
-                        onFocus={() => prefetchRoute(item.href)}
+                        onMouseEnter={() => prefetchRoute(item.href.split("?")[0])}
                         onClick={() => setSearchQuery("")}
                         className="flex items-center gap-3 px-3 py-2 hover:bg-slate-100 transition-colors group"
                       >
@@ -458,12 +831,13 @@ export default function Layout() {
 
           <div className="flex items-center gap-2 md:gap-4 shrink-0">
             <button
+              type="button"
               onClick={toggleDarkMode}
-              className="p-2 text-slate-400 hover:text-blue-500 hover:bg-slate-100 rounded-full transition-colors focus:outline-none"
-              aria-label="Toggle dark mode"
-              title="High Contrast Dark Mode"
+              className="p-2 text-slate-400 hover:text-blue-500 hover:bg-slate-100 rounded-full transition-colors focus:outline-none cursor-pointer"
+              aria-label="Toggle Super AMOLED Night Mode"
+              title={isDarkMode ? "Switch to Colorful Light Mode" : "Switch to Super AMOLED Pure Black Night Mode"}
             >
-              {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
+              {isDarkMode ? <Sun size={20} className="text-amber-400" /> : <Moon size={20} />}
             </button>
             <div className="flex flex-col items-end hidden sm:flex">
               <p className="text-xs text-slate-400">Real Time</p>
@@ -485,7 +859,7 @@ export default function Layout() {
           <span className="text-slate-400 font-mono text-[10px]">ERP SYSTEM</span>
         </footer>
 
-        {/* On-Demand Lazy-Loaded ERP Support Widget (zero initial bundle overhead) */}
+        {/* On-Demand Lazy-Loaded ERP Support Widget (Cleanly positioned without any overlapping FAB) */}
         {chatMounted ? (
           <Suspense fallback={null}>
             <ErpAiChatWidget />

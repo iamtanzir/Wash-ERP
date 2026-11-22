@@ -299,7 +299,7 @@ export default function WashFloorLive() {
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <Link
-            to="/"
+            to="/wash-dashboard"
             onMouseEnter={() => prefetchRoute("/")}
             className="btn-neon-glass btn-neon-glass--dark btn-neon-glass--cyan gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0"
           >

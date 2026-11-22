@@ -183,20 +183,285 @@ h1, h2, h3, h4, h5, h6 {
   --neon-rgb: 99, 102, 241;
 }
 
-/* Dark Mode Toggle Filter */
+/* ============================================================================
+   TRUE SUPER AMOLED PURE BLACK (#000000) NIGHT MODE
+   Light mode remains 100% untouched & colorful.
+   Zero filter: invert() negative artifacts — real OLED surfaces & vivid accents.
+   ============================================================================ */
 html.dark-mode {
-  filter: invert(1) hue-rotate(180deg);
-  background-color: #111;
+  color-scheme: dark;
+  background-color: #000000 !important;
+  color: #f8fafc !important;
 }
 
-html.dark-mode img,
-html.dark-mode video,
-html.dark-mode iframe {
-  filter: invert(1) hue-rotate(180deg);
+html.dark-mode body {
+  background-color: #000000 !important;
+  color: #f8fafc !important;
 }
 
-html.dark-mode .dark-mode-ignore {
-  filter: invert(1) hue-rotate(180deg);
+/* Pure #000000 AMOLED canvas & sidebar */
+html.dark-mode .bg-slate-50,
+html.dark-mode .bg-gray-50,
+html.dark-mode .bg-zinc-50,
+html.dark-mode .bg-neutral-50 {
+  background-color: #000000 !important;
+}
+
+html.dark-mode aside.bg-slate-900 {
+  background-color: #000000 !important;
+  border-right: 1px solid #1c1c22 !important;
+}
+
+html.dark-mode aside .bg-slate-900\/50 {
+  background-color: #050507 !important;
+}
+
+html.dark-mode aside .bg-slate-800\/90,
+html.dark-mode aside .bg-slate-800\/80,
+html.dark-mode aside .bg-slate-800\/70 {
+  background-color: #0e0e12 !important;
+  border-color: #24242b !important;
+}
+
+/* Elevated obsidian AMOLED cards, headers, modals & footers */
+html.dark-mode header.bg-white,
+html.dark-mode footer.bg-slate-50 {
+  background-color: #000000 !important;
+  border-color: #1c1c22 !important;
+}
+
+html.dark-mode .bg-white,
+html.dark-mode .bg-white\/95,
+html.dark-mode .bg-white\/90,
+html.dark-mode .bg-white\/80 {
+  background-color: #09090b !important;
+}
+
+html.dark-mode .bg-slate-100,
+html.dark-mode .bg-slate-100\/70,
+html.dark-mode .bg-slate-100\/80,
+html.dark-mode .bg-slate-50\/70,
+html.dark-mode .bg-slate-50\/50,
+html.dark-mode .bg-gray-100,
+html.dark-mode .bg-zinc-100 {
+  background-color: #121216 !important;
+}
+
+html.dark-mode .bg-slate-200 {
+  background-color: #1c1c22 !important;
+}
+
+/* Keep dark action buttons clearly elevated on obsidian cards */
+html.dark-mode main .bg-slate-900,
+html.dark-mode .bg-slate-900.text-white {
+  background-color: #18181f !important;
+  border: 1px solid #2e2e3a !important;
+  color: #ffffff !important;
+}
+
+html.dark-mode main .bg-slate-900:hover,
+html.dark-mode .bg-slate-900.text-white:hover {
+  background-color: #23232e !important;
+}
+
+/* Crisp AMOLED hairline borders & dividers */
+html.dark-mode .border-slate-200,
+html.dark-mode .border-slate-200\/80,
+html.dark-mode .border-gray-200,
+html.dark-mode .border-zinc-200 {
+  border-color: #222229 !important;
+}
+
+html.dark-mode .border-slate-100,
+html.dark-mode .border-gray-100,
+html.dark-mode .border-slate-800,
+html.dark-mode .border-slate-800\/60 {
+  border-color: #18181e !important;
+}
+
+html.dark-mode .border-slate-300 {
+  border-color: #2f2f38 !important;
+}
+
+html.dark-mode .divide-slate-100 > :not(:first-child),
+html.dark-mode .divide-slate-200 > :not(:first-child) {
+  border-color: #1a1a21 !important;
+}
+
+/* High-contrast pure white & neutral typography on AMOLED black */
+html.dark-mode .text-slate-900,
+html.dark-mode .text-gray-900,
+html.dark-mode .text-zinc-900,
+html.dark-mode .text-black {
+  color: #ffffff !important;
+}
+
+html.dark-mode .text-slate-800,
+html.dark-mode .text-gray-800 {
+  color: #f1f5f9 !important;
+}
+
+html.dark-mode .text-slate-700,
+html.dark-mode .text-gray-700 {
+  color: #e2e8f0 !important;
+}
+
+html.dark-mode .text-slate-600,
+html.dark-mode .text-gray-600 {
+  color: #cbd5e1 !important;
+}
+
+html.dark-mode .text-slate-500,
+html.dark-mode .text-gray-500 {
+  color: #94a3b8 !important;
+}
+
+/* Vivid translucent jewel tints for colorful badges & callouts on pure black */
+html.dark-mode .bg-blue-50,
+html.dark-mode .bg-blue-100,
+html.dark-mode .bg-sky-50,
+html.dark-mode .bg-sky-100 {
+  background-color: rgba(37, 99, 235, 0.16) !important;
+  border-color: rgba(59, 130, 246, 0.35) !important;
+}
+
+html.dark-mode .bg-indigo-50,
+html.dark-mode .bg-indigo-100 {
+  background-color: rgba(99, 102, 241, 0.16) !important;
+  border-color: rgba(129, 140, 248, 0.35) !important;
+}
+
+html.dark-mode .bg-cyan-50,
+html.dark-mode .bg-cyan-100 {
+  background-color: rgba(6, 182, 212, 0.16) !important;
+  border-color: rgba(34, 211, 238, 0.35) !important;
+}
+
+html.dark-mode .bg-emerald-50,
+html.dark-mode .bg-emerald-100,
+html.dark-mode .bg-green-50,
+html.dark-mode .bg-green-100,
+html.dark-mode .bg-teal-50,
+html.dark-mode .bg-teal-100 {
+  background-color: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(52, 211, 153, 0.35) !important;
+}
+
+html.dark-mode .bg-amber-50,
+html.dark-mode .bg-amber-100,
+html.dark-mode .bg-yellow-50,
+html.dark-mode .bg-orange-50 {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+  border-color: rgba(251, 191, 36, 0.35) !important;
+}
+
+html.dark-mode .bg-rose-50,
+html.dark-mode .bg-rose-100,
+html.dark-mode .bg-red-50,
+html.dark-mode .bg-red-100 {
+  background-color: rgba(244, 63, 94, 0.16) !important;
+  border-color: rgba(251, 113, 133, 0.35) !important;
+}
+
+html.dark-mode .bg-purple-50,
+html.dark-mode .bg-purple-100,
+html.dark-mode .bg-violet-50,
+html.dark-mode .bg-violet-100 {
+  background-color: rgba(168, 85, 247, 0.16) !important;
+  border-color: rgba(192, 132, 252, 0.35) !important;
+}
+
+/* Luminous colored text accents in AMOLED Night Mode */
+html.dark-mode .text-blue-700,
+html.dark-mode .text-blue-800,
+html.dark-mode .text-blue-600 {
+  color: #60a5fa !important;
+}
+
+html.dark-mode .text-indigo-700,
+html.dark-mode .text-indigo-800,
+html.dark-mode .text-indigo-600 {
+  color: #818cf8 !important;
+}
+
+html.dark-mode .text-cyan-700,
+html.dark-mode .text-cyan-800 {
+  color: #22d3ee !important;
+}
+
+html.dark-mode .text-emerald-700,
+html.dark-mode .text-emerald-800,
+html.dark-mode .text-green-700,
+html.dark-mode .text-green-800,
+html.dark-mode .text-teal-700,
+html.dark-mode .text-teal-800 {
+  color: #34d399 !important;
+}
+
+html.dark-mode .text-amber-700,
+html.dark-mode .text-amber-800,
+html.dark-mode .text-orange-700 {
+  color: #fbbf24 !important;
+}
+
+html.dark-mode .text-rose-700,
+html.dark-mode .text-rose-800,
+html.dark-mode .text-red-700,
+html.dark-mode .text-red-600 {
+  color: #fb7185 !important;
+}
+
+html.dark-mode .text-purple-700,
+html.dark-mode .text-violet-700,
+html.dark-mode .text-violet-800 {
+  color: #c084fc !important;
+}
+
+/* Inputs, selects, textareas & hover states on AMOLED */
+html.dark-mode input:not([type="checkbox"]):not([type="radio"]),
+html.dark-mode select,
+html.dark-mode textarea {
+  background-color: #050507 !important;
+  color: #f8fafc !important;
+  border-color: #27272f !important;
+}
+
+html.dark-mode input::placeholder,
+html.dark-mode textarea::placeholder {
+  color: #64748b !important;
+}
+
+html.dark-mode option {
+  background-color: #09090b;
+  color: #f8fafc;
+}
+
+html.dark-mode .hover\:bg-slate-50:hover,
+html.dark-mode .hover\:bg-slate-50\/70:hover,
+html.dark-mode .hover\:bg-slate-50\/50:hover,
+html.dark-mode .hover\:bg-slate-100:hover,
+html.dark-mode .hover\:bg-slate-200:hover {
+  background-color: #16161c !important;
+}
+
+/* Recharts & Tables on AMOLED Pure Black */
+html.dark-mode .recharts-cartesian-grid line {
+  stroke: #222229 !important;
+}
+
+html.dark-mode .recharts-text {
+  fill: #94a3b8 !important;
+}
+
+html.dark-mode .recharts-default-tooltip {
+  background-color: #09090b !important;
+  border-color: #27272f !important;
+  color: #f8fafc !important;
+}
+
+/* Scrollbar styling for AMOLED */
+html.dark-mode * {
+  scrollbar-color: #2a2a35 #000000;
 }
 
 @media (prefers-reduced-motion: reduce) {

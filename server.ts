@@ -83,11 +83,14 @@ import {
 import type { DiagramPresetId } from "./src/erp-root/routingTypes.js";
 import {
     ASSIGNABLE_ROLES,
+    MODULE_ADMIN_CREATABLE_ROLES,
+    areUnitsSubset,
     canAccessUnitScope,
     getRoleMeta,
     normalizeAllowedUnits,
     normalizeRole,
-    type ErpUnitScope
+    type ErpUnitScope,
+    type PrimaryErpModule
 } from "./src/lib/rbac.js";
 
 let db = getDatabase();
@@ -257,7 +260,9 @@ const authorize = (roles: string[]) => {
         const hasAccess =
             roles.includes(effectiveRole) ||
             (roles.includes("admin") && meta.isAdminLevel) ||
+            (roles.includes("module_admin") && meta.canManageModuleUsers) ||
             (roles.includes("editor") && meta.canEdit) ||
+            (roles.includes("deleter") && meta.canDeleteRecords) ||
             (roles.includes("approver") && meta.canApprove);
 
         if (!hasAccess) {
@@ -2009,29 +2014,46 @@ app.post("/api/apex/sql-query", authenticate, async (req, res) => {
     }
 });
 
-app.get("/api/admin/users", authenticate, authorize(["admin"]), async (req, res) => {
+app.get("/api/admin/users", authenticate, authorize(["module_admin"]), async (req, res) => {
     try {
+        const currentUser = (req as any).user;
+        const isSuperAdmin = isSuperAdminUser(currentUser);
+        const callerRole = normalizeRole(currentUser?.role, currentUser?.username);
+        const callerUnits = normalizeAllowedUnits(currentUser?.allowed_units, callerRole);
+
         const users = await db.getDocs("users");
-        const sanitizedUsers = users.map(user => {
-            const { password_hash, ...rest } = user;
-            const role = normalizeRole(rest.role, rest.username);
-            return {
-                ...rest,
-                role,
-                allowed_units: normalizeAllowedUnits(rest.allowed_units, role)
-            };
-        });
+        const sanitizedUsers = users
+            .map(user => {
+                const { password_hash, ...rest } = user;
+                const role = normalizeRole(rest.role, rest.username);
+                return {
+                    ...rest,
+                    role,
+                    allowed_units: normalizeAllowedUnits(rest.allowed_units, role)
+                };
+            })
+            .filter(user => {
+                if (isSuperAdmin) return true;
+                // Module Admins NEVER see Super Admin or System Admin accounts, nor users outside their own module(s)
+                if (user.role === "super_admin" || user.role === "admin") return false;
+                if (user.id.toLowerCase() === String(currentUser.id || "").toLowerCase()) return true;
+                return areUnitsSubset(user.allowed_units, callerUnits);
+            });
         res.json(sanitizedUsers);
     } catch (error) {
         res.status(500).json({ error: "Failed to fetch users" });
     }
 });
 
-app.post("/api/admin/users", authenticate, authorize(["admin"]), async (req, res) => {
+app.post("/api/admin/users", authenticate, authorize(["module_admin"]), async (req, res) => {
     const { username, password, role, allowed_units } = req.body || {};
     const normalizedUsername = String(username || "").trim().toLowerCase();
     const rawRole = String(role || "").trim().toLowerCase();
     if (!normalizedUsername || !password || !rawRole) return res.status(400).json({ error: "Missing fields" });
+
+    if (!/^[a-z0-9._-]{3,32}$/.test(normalizedUsername)) {
+        return res.status(400).json({ error: "User ID must be 3-32 characters (letters, numbers, ., _, -)." });
+    }
 
     if (String(password).length < 6) {
         return res.status(400).json({ error: "Password must be at least 6 characters." });
@@ -2039,6 +2061,8 @@ app.post("/api/admin/users", authenticate, authorize(["admin"]), async (req, res
 
     const currentUser = (req as any).user;
     const isSuperAdmin = isSuperAdminUser(currentUser);
+    const callerRole = normalizeRole(currentUser?.role, currentUser?.username);
+    const callerUnits = normalizeAllowedUnits(currentUser?.allowed_units, callerRole);
 
     if (rawRole === "super_admin") {
         return res.status(403).json({ error: "Super User (super_admin) role is reserved strictly for first-time initial setup." });
@@ -2048,13 +2072,25 @@ app.post("/api/admin/users", authenticate, authorize(["admin"]), async (req, res
         return res.status(400).json({ error: `Invalid ERP role: ${rawRole}` });
     }
 
-    // Only Super User can create other System Admin accounts
-    if (rawRole === "admin" && !isSuperAdmin) {
-        return res.status(403).json({ error: "Only the Super User (super_admin) can create Admin accounts." });
+    // Module Admins can ONLY create Operator, Reporter, or Viewer accounts strictly within their own module(s)
+    if (!isSuperAdmin && !MODULE_ADMIN_CREATABLE_ROLES.includes(rawRole as any)) {
+        return res.status(403).json({
+            error: "Module Admins can only create Operator (Data Entry), Reporter (Report Editor), or Viewer (Read Only) accounts."
+        });
     }
 
     const normalizedRole = normalizeRole(rawRole, normalizedUsername);
-    const normalizedUnits = normalizeAllowedUnits(allowed_units, normalizedRole);
+    const requestedUnits = normalizeAllowedUnits(allowed_units, normalizedRole);
+
+    if (!isSuperAdmin && !areUnitsSubset(requestedUnits, callerUnits)) {
+        return res.status(403).json({
+            error: "Module Admins can only assign users to their own authorized module(s)."
+        });
+    }
+
+    const finalUnits: PrimaryErpModule[] | ["all"] = isSuperAdmin
+        ? requestedUnits
+        : (requestedUnits[0] === "all" ? (callerUnits as PrimaryErpModule[]) : (requestedUnits as PrimaryErpModule[]));
 
     try {
         const existingUser = await db.getDoc("users", normalizedUsername);
@@ -2066,7 +2102,7 @@ app.post("/api/admin/users", authenticate, authorize(["admin"]), async (req, res
             username: normalizedUsername,
             password_hash: hashedPassword,
             role: normalizedRole,
-            allowed_units: normalizedUnits,
+            allowed_units: finalUnits,
             status: "active",
             created_by: currentUser.id,
             created_at: new Date().toISOString(),
@@ -2078,17 +2114,23 @@ app.post("/api/admin/users", authenticate, authorize(["admin"]), async (req, res
     }
 });
 
-app.patch("/api/admin/users/:id", authenticate, authorize(["admin"]), async (req, res) => {
+app.patch("/api/admin/users/:id", authenticate, authorize(["module_admin"]), async (req, res) => {
     const { id } = req.params;
     const { role, status, password, allowed_units } = req.body || {};
     
     const currentUser = (req as any).user;
     const isSuperAdmin = isSuperAdminUser(currentUser);
+    const callerRole = normalizeRole(currentUser?.role, currentUser?.username);
+    const callerUnits = normalizeAllowedUnits(currentUser?.allowed_units, callerRole);
     const targetUserId = id.toLowerCase();
     const rawRole = role ? String(role).trim().toLowerCase() : undefined;
 
     if (password !== undefined && String(password).length < 6) {
         return res.status(400).json({ error: "Password must be at least 6 characters." });
+    }
+
+    if (status !== undefined && status !== "active" && status !== "inactive") {
+        return res.status(400).json({ error: "Invalid status value." });
     }
 
     try {
@@ -2110,23 +2152,33 @@ app.patch("/api/admin/users/:id", authenticate, authorize(["admin"]), async (req
             return res.status(400).json({ error: `Invalid ERP role: ${rawRole}` });
         }
 
-        // 2. Only Super User can modify other Admin accounts
-        if (targetUser.role === "admin" && !isSuperAdmin) {
-            return res.status(403).json({ error: "Only the Super User (super_admin) can modify Admin accounts." });
-        }
+        const targetRole = normalizeRole(targetUser.role, targetUser.username);
+        const targetUnits = normalizeAllowedUnits(targetUser.allowed_units, targetRole);
 
-        // 3. Only Super User can promote someone to Admin
-        if (rawRole === "admin" && !isSuperAdmin) {
-            return res.status(403).json({ error: "Only the Super User (super_admin) can promote users to Admin." });
+        // 2. Module Admin boundaries: can only modify Operator/Reporter/Viewer accounts strictly inside their own module(s)
+        if (!isSuperAdmin) {
+            if (!MODULE_ADMIN_CREATABLE_ROLES.includes(targetRole)) {
+                return res.status(403).json({ error: "Only Super Admin can modify Admin or Module Admin accounts." });
+            }
+            if (!areUnitsSubset(targetUnits, callerUnits)) {
+                return res.status(403).json({ error: "Forbidden: You cannot modify users belonging to another module." });
+            }
+            if (rawRole && !MODULE_ADMIN_CREATABLE_ROLES.includes(rawRole as any)) {
+                return res.status(403).json({ error: "Module Admins can only assign Operator, Reporter, or Viewer roles." });
+            }
         }
 
         const effectiveRole = normalizeRole(rawRole || targetUser.role, targetUser.username);
         const nextAllowedUnits =
             allowed_units !== undefined
                 ? normalizeAllowedUnits(allowed_units, effectiveRole)
-                : rawRole
-                    ? normalizeAllowedUnits(undefined, effectiveRole)
+                : rawRole && isSuperAdmin
+                    ? normalizeAllowedUnits(targetUser.allowed_units, effectiveRole)
                     : undefined;
+
+        if (!isSuperAdmin && nextAllowedUnits && !areUnitsSubset(nextAllowedUnits, callerUnits)) {
+            return res.status(403).json({ error: "Forbidden: Cannot assign a user outside your own module(s)." });
+        }
 
         const passwordHash = password ? await bcrypt.hash(String(password), 10) : undefined;
 
@@ -2143,11 +2195,13 @@ app.patch("/api/admin/users/:id", authenticate, authorize(["admin"]), async (req
     }
 });
 
-app.delete("/api/admin/users/:id", authenticate, authorize(["admin"]), async (req, res) => {
+app.delete("/api/admin/users/:id", authenticate, authorize(["module_admin"]), async (req, res) => {
     const { id } = req.params;
     
     const currentUser = (req as any).user;
     const isSuperAdmin = isSuperAdminUser(currentUser);
+    const callerRole = normalizeRole(currentUser?.role, currentUser?.username);
+    const callerUnits = normalizeAllowedUnits(currentUser?.allowed_units, callerRole);
     const targetUserId = id.toLowerCase();
 
     try {
@@ -2161,9 +2215,17 @@ app.delete("/api/admin/users/:id", authenticate, authorize(["admin"]), async (re
             return res.status(403).json({ error: "Super User (super_admin) cannot be deleted." });
         }
 
-        // 2. Only Super User can delete Admin accounts
-        if (targetUser.role === "admin" && !isSuperAdmin) {
-            return res.status(403).json({ error: "Only the Super User (super_admin) can delete Admin accounts." });
+        const targetRole = normalizeRole(targetUser.role, targetUser.username);
+        const targetUnits = normalizeAllowedUnits(targetUser.allowed_units, targetRole);
+
+        // 2. Module Admin boundaries: strictly own module + Operator/Reporter/Viewer only
+        if (!isSuperAdmin) {
+            if (!MODULE_ADMIN_CREATABLE_ROLES.includes(targetRole)) {
+                return res.status(403).json({ error: "Only Super Admin can delete Admin or Module Admin accounts." });
+            }
+            if (!areUnitsSubset(targetUnits, callerUnits)) {
+                return res.status(403).json({ error: "Forbidden: You cannot delete users belonging to another module." });
+            }
         }
 
         await db.deleteDoc("users", targetUserId);
@@ -2994,10 +3056,44 @@ app.post("/api/db/batch/:collection", authenticate, async (req, res) => {
 // ============================================================================
 // INDUSTRIAL ERP SYSTEM (ALL-IN-ONE) API GATEWAY (/api/erp-suite/*)
 // ============================================================================
-app.get("/api/erp-suite/state", authenticate, async (req, res) => {
+app.get("/api/erp-suite/state", authenticate, async (req: any, res) => {
     try {
         const state = await getIndustrialErpState(db);
-        res.json(state);
+        if (isSuperAdminUser(req.user)) {
+            return res.json(state);
+        }
+        const userRole = normalizeRole(req.user?.role, req.user?.username);
+        const units = req.user?.allowed_units;
+
+        // Strict server-side module isolation: non-Super-Admin users ONLY receive data for their assigned module(s)
+        const filteredRecords = (state.records || []).filter((r: any) =>
+            canAccessUnitScope(userRole, units, String(r.unit || "core").toLowerCase() as ErpUnitScope)
+        );
+        const filteredWorkflows = (state.workflows || []).filter((w: any) =>
+            canAccessUnitScope(userRole, units, "shared") ||
+            canAccessUnitScope(userRole, units, String(w.sourceUnit || "").toLowerCase() as ErpUnitScope) ||
+            canAccessUnitScope(userRole, units, String(w.targetUnit || "").toLowerCase() as ErpUnitScope)
+        );
+        const filteredAuditLogs = (state.auditLogs || []).filter((a: any) => {
+            if (canAccessUnitScope(userRole, units, "shared")) return true;
+            const pathLower = String(a.modulePath || "").toLowerCase();
+            return (["core", "textile", "garments", "print-emb", "wash", "logistics"] as ErpUnitScope[]).some(
+                (u) => pathLower.includes(u) && canAccessUnitScope(userRole, units, u)
+            );
+        });
+
+        const unitCounts: Record<string, number> = {};
+        for (const r of filteredRecords) {
+            unitCounts[r.unit] = (unitCounts[r.unit] || 0) + 1;
+        }
+
+        res.json({
+            ...state,
+            records: filteredRecords,
+            workflows: filteredWorkflows,
+            auditLogs: filteredAuditLogs,
+            unitCounts
+        });
     } catch (error: any) {
         res.status(500).json({ error: error.message || "Failed to load Industrial ERP state" });
     }
@@ -3008,7 +3104,7 @@ app.post("/api/erp-suite/records", authenticate, authorize(["editor"]), async (r
         const targetUnit = String(req.body?.unit || "core").toLowerCase() as ErpUnitScope;
         const userRole = normalizeRole(req.user?.role, req.user?.username);
         if (!canAccessUnitScope(userRole, req.user?.allowed_units, targetUnit)) {
-            return res.status(403).json({ error: `Forbidden: Your role cannot write to the '${targetUnit}' unit.` });
+            return res.status(403).json({ error: `Forbidden: Your role cannot write to the '${targetUnit}' module.` });
         }
         const actor = req.user?.username || "operator";
         const created = await createIndustrialErpRecord(db, req.body || {}, actor);
@@ -3020,10 +3116,18 @@ app.post("/api/erp-suite/records", authenticate, authorize(["editor"]), async (r
 
 app.patch("/api/erp-suite/records/:id", authenticate, authorize(["editor"]), async (req: any, res) => {
     try {
-        const targetUnit = req.body?.unit ? (String(req.body.unit).toLowerCase() as ErpUnitScope) : null;
         const userRole = normalizeRole(req.user?.role, req.user?.username);
+        const existingRecord: any = await db.getDoc("erp_suite_records", req.params.id).catch(() => null);
+        if (!existingRecord) {
+            return res.status(404).json({ error: "Record not found" });
+        }
+        const existingUnit = String(existingRecord.unit || "core").toLowerCase() as ErpUnitScope;
+        if (!canAccessUnitScope(userRole, req.user?.allowed_units, existingUnit)) {
+            return res.status(403).json({ error: `Forbidden: Your role cannot edit records in '${existingUnit}'.` });
+        }
+        const targetUnit = req.body?.unit ? (String(req.body.unit).toLowerCase() as ErpUnitScope) : null;
         if (targetUnit && !canAccessUnitScope(userRole, req.user?.allowed_units, targetUnit)) {
-            return res.status(403).json({ error: `Forbidden: Your role cannot edit records in '${targetUnit}'.` });
+            return res.status(403).json({ error: `Forbidden: Your role cannot move records to '${targetUnit}'.` });
         }
         const actor = req.user?.username || "operator";
         const updated = await updateIndustrialErpRecord(db, req.params.id, req.body || {}, actor);
@@ -3033,8 +3137,17 @@ app.patch("/api/erp-suite/records/:id", authenticate, authorize(["editor"]), asy
     }
 });
 
-app.delete("/api/erp-suite/records/:id", authenticate, authorize(["approver"]), async (req: any, res) => {
+app.delete("/api/erp-suite/records/:id", authenticate, authorize(["deleter"]), async (req: any, res) => {
     try {
+        const userRole = normalizeRole(req.user?.role, req.user?.username);
+        const existingRecord: any = await db.getDoc("erp_suite_records", req.params.id).catch(() => null);
+        if (!existingRecord) {
+            return res.status(404).json({ error: "Record not found" });
+        }
+        const existingUnit = String(existingRecord.unit || "core").toLowerCase() as ErpUnitScope;
+        if (!canAccessUnitScope(userRole, req.user?.allowed_units, existingUnit)) {
+            return res.status(403).json({ error: `Forbidden: Your role cannot delete records in '${existingUnit}'.` });
+        }
         const actor = req.user?.username || "admin";
         await deleteIndustrialErpRecord(db, req.params.id, actor);
         res.json({ success: true });
@@ -3049,6 +3162,15 @@ app.post("/api/erp-suite/handoff", authenticate, authorize(["editor"]), async (r
         if (!sourceRecordId || !handoffType) {
             return res.status(400).json({ error: "sourceRecordId and handoffType are required" });
         }
+        const userRole = normalizeRole(req.user?.role, req.user?.username);
+        const sourceRecord: any = await db.getDoc("erp_suite_records", String(sourceRecordId)).catch(() => null);
+        if (!sourceRecord) {
+            return res.status(404).json({ error: "Source record not found" });
+        }
+        const sourceUnit = String(sourceRecord.unit || "core").toLowerCase() as ErpUnitScope;
+        if (!canAccessUnitScope(userRole, req.user?.allowed_units, sourceUnit)) {
+            return res.status(403).json({ error: `Forbidden: Your role cannot handoff records from '${sourceUnit}'.` });
+        }
         const actor = req.user?.username || "operator";
         const result = await executeCrossUnitHandoff(db, String(sourceRecordId), handoffType, actor);
         res.status(201).json(result);
@@ -3059,6 +3181,18 @@ app.post("/api/erp-suite/handoff", authenticate, authorize(["editor"]), async (r
 
 app.post("/api/erp-suite/workflow/:id/decide", authenticate, authorize(["approver"]), async (req: any, res) => {
     try {
+        const userRole = normalizeRole(req.user?.role, req.user?.username);
+        const workflowItem: any = await db.getDoc("erp_suite_workflows", req.params.id).catch(() => null);
+        if (!workflowItem) {
+            return res.status(404).json({ error: "Workflow item not found" });
+        }
+        const allowedForWorkflow =
+            canAccessUnitScope(userRole, req.user?.allowed_units, "shared") ||
+            canAccessUnitScope(userRole, req.user?.allowed_units, String(workflowItem.sourceUnit || "").toLowerCase() as ErpUnitScope) ||
+            canAccessUnitScope(userRole, req.user?.allowed_units, String(workflowItem.targetUnit || "").toLowerCase() as ErpUnitScope);
+        if (!allowedForWorkflow) {
+            return res.status(403).json({ error: "Forbidden: Your role cannot approve workflows outside your module." });
+        }
         const decision = req.body?.decision === "Rejected" ? "Rejected" : "Approved";
         const actor = req.user?.username || "admin";
         const updated = await decideWorkflowItem(db, req.params.id, decision, actor);

@@ -2,11 +2,14 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { toast } from "sonner";
 import {
   canAccessUnitScope,
+  getAccessibleModules,
+  getDefaultRouteForUser,
   getRoleMeta,
   normalizeAllowedUnits,
   normalizeRole,
   type ErpUnitScope,
   type ErpUserRole,
+  type PrimaryErpModule,
   type RoleMetadata,
 } from "../lib/rbac";
 
@@ -16,7 +19,7 @@ export interface AuthUser {
   id: string;
   username: string;
   role: UserRole | string;
-  allowed_units?: ErpUnitScope[] | ["all"];
+  allowed_units?: PrimaryErpModule[] | ["all"];
   title?: string;
   department?: string;
 }
@@ -26,15 +29,23 @@ export interface AuthContextType {
   loading: boolean;
   normalizedRole: ErpUserRole;
   roleMeta: RoleMetadata;
-  allowedUnits: ErpUnitScope[] | ["all"];
+  allowedUnits: PrimaryErpModule[] | ["all"];
+  accessibleModules: PrimaryErpModule[];
+  defaultHomeRoute: string;
   canAccessUnit: (unit: ErpUnitScope) => boolean;
   isAdmin: boolean;
   isSuperAdmin: boolean;
+  isModuleAdmin: boolean;
+  canManageModuleUsers: boolean;
   isEditor: boolean;
+  canEnterData: boolean;
+  canEditReports: boolean;
+  canDeleteRecords: boolean;
   canApproveWorkflows: boolean;
   isWashMD: boolean;
   isWashManager: boolean;
   isOperator: boolean;
+  isReporter: boolean;
   isViewer: boolean;
   canViewFinancialMetrics: boolean;
   getRoleDisplayName: () => string;
@@ -49,15 +60,23 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   normalizedRole: "viewer",
   roleMeta: DEFAULT_ROLE_META,
-  allowedUnits: ["all"],
+  allowedUnits: ["wash"],
+  accessibleModules: ["wash"],
+  defaultHomeRoute: "/erp-suite/wash",
   canAccessUnit: () => false,
   isAdmin: false,
   isSuperAdmin: false,
+  isModuleAdmin: false,
+  canManageModuleUsers: false,
   isEditor: false,
+  canEnterData: false,
+  canEditReports: false,
+  canDeleteRecords: false,
   canApproveWorkflows: false,
   isWashMD: false,
   isWashManager: false,
   isOperator: false,
+  isReporter: false,
   isViewer: true,
   canViewFinancialMetrics: false,
   getRoleDisplayName: () => "Viewer (Read Only)",
@@ -115,11 +134,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [user?.role, user?.username]
   );
 
-  const roleMeta = useMemo(() => getRoleMeta(user?.role, user?.username), [user?.role, user?.username]);
+  const roleMeta = useMemo(
+    () => getRoleMeta(user?.role, user?.username),
+    [user?.role, user?.username]
+  );
 
   const allowedUnits = useMemo(
     () => normalizeAllowedUnits(user?.allowed_units, normalizedRole),
     [user?.allowed_units, normalizedRole]
+  );
+
+  const accessibleModules = useMemo(
+    () => getAccessibleModules(normalizedRole, allowedUnits),
+    [normalizedRole, allowedUnits]
+  );
+
+  const defaultHomeRoute = useMemo(
+    () => getDefaultRouteForUser(normalizedRole, allowedUnits),
+    [normalizedRole, allowedUnits]
   );
 
   const canAccessUnit = useCallback(
@@ -128,12 +160,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const isSuperAdmin = normalizedRole === "super_admin";
+  const isModuleAdmin = normalizedRole === "module_admin";
   const isWashMD = isSuperAdmin || normalizedRole === "wash_md";
   const isWashManager = normalizedRole === "wash_manager";
   const isOperator = normalizedRole === "operator";
+  const isReporter = normalizedRole === "reporter";
   const isViewer = normalizedRole === "viewer";
   const isAdmin = roleMeta.isAdminLevel;
+  const canManageModuleUsers = roleMeta.canManageModuleUsers;
   const isEditor = roleMeta.canEdit;
+  const canEnterData = roleMeta.canEnterData;
+  const canEditReports = roleMeta.canEditReports;
+  const canDeleteRecords = roleMeta.canDeleteRecords;
   const canApproveWorkflows = roleMeta.canApprove;
   const canViewFinancialMetrics = roleMeta.canViewFinancials;
 
@@ -146,14 +184,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       normalizedRole,
       roleMeta,
       allowedUnits,
+      accessibleModules,
+      defaultHomeRoute,
       canAccessUnit,
       isAdmin,
       isSuperAdmin,
+      isModuleAdmin,
+      canManageModuleUsers,
       isEditor,
+      canEnterData,
+      canEditReports,
+      canDeleteRecords,
       canApproveWorkflows,
       isWashMD,
       isWashManager,
       isOperator,
+      isReporter,
       isViewer,
       canViewFinancialMetrics,
       getRoleDisplayName,
@@ -166,14 +212,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       normalizedRole,
       roleMeta,
       allowedUnits,
+      accessibleModules,
+      defaultHomeRoute,
       canAccessUnit,
       isAdmin,
       isSuperAdmin,
+      isModuleAdmin,
+      canManageModuleUsers,
       isEditor,
+      canEnterData,
+      canEditReports,
+      canDeleteRecords,
       canApproveWorkflows,
       isWashMD,
       isWashManager,
       isOperator,
+      isReporter,
       isViewer,
       canViewFinancialMetrics,
       getRoleDisplayName,

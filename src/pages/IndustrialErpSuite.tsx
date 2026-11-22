@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Loader2, Lock, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../contexts/AuthContext";
@@ -16,17 +16,28 @@ function normalizeUnitParam(param?: string): BusinessUnitKey {
 
 export default function IndustrialErpSuite() {
   const { unitKey } = useParams<{ unitKey?: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { isEditor, canApproveWorkflows, canAccessUnit, getRoleDisplayName } = useAuth();
+  const {
+    isSuperAdmin,
+    isEditor,
+    canDeleteRecords,
+    canApproveWorkflows,
+    canAccessUnit,
+    defaultHomeRoute,
+    getRoleDisplayName,
+  } = useAuth();
 
   const activeUnit = normalizeUnitParam(unitKey);
+  const subParam = searchParams.get("sub") as ErpSubModuleKey | null;
+
   const [activeSubModule, setActiveSubModule] = useState<ErpSubModuleKey>("core-master-data");
   const [state, setState] = useState<ErpSuiteState | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const accessibleUnits = BUSINESS_UNITS.filter((u) => canAccessUnit(u.key));
-  const isUnitAuthorized = activeUnit === "all" || canAccessUnit(activeUnit);
+  const isUnitAuthorized = activeUnit === "all" ? isSuperAdmin : canAccessUnit(activeUnit);
 
   const loadState = useCallback(async (silent = false) => {
     if (silent) setRefreshing(true);
@@ -58,70 +69,95 @@ export default function IndustrialErpSuite() {
   useEffect(() => {
     if (activeUnit !== "all") {
       const subs = getSubModulesForUnit(activeUnit);
-      if (subs.length > 0 && !subs.some((s) => s.key === activeSubModule)) {
+      if (subParam && subs.some((s) => s.key === subParam)) {
+        setActiveSubModule(subParam);
+      } else if (subs.length > 0 && !subs.some((s) => s.key === activeSubModule)) {
         setActiveSubModule(subs[0].key);
       }
     }
-  }, [activeUnit, activeSubModule]);
+  }, [activeUnit, subParam, activeSubModule]);
+
+  // Non-Super-Admin users visiting /erp-suite (overview) are redirected straight into their own authorized module
+  if (activeUnit === "all" && !isSuperAdmin) {
+    return <Navigate to={defaultHomeRoute} replace />;
+  }
 
   const handleSelectUnit = (unit: BusinessUnitKey, sub?: ErpSubModuleKey) => {
-    if (unit !== "all" && !canAccessUnit(unit)) {
-      toast.error("Your role does not have access to this Business Unit.");
+    if (unit === "all" && !isSuperAdmin) {
+      navigate(defaultHomeRoute);
       return;
     }
-    if (sub) setActiveSubModule(sub);
-    else if (unit !== "all") {
+    if (unit !== "all" && !canAccessUnit(unit)) {
+      toast.error("Access restricted: you cannot view or open another module.");
+      return;
+    }
+    if (sub) {
+      setActiveSubModule(sub);
+    } else if (unit !== "all") {
       const firstSub = getSubModulesForUnit(unit)[0];
       if (firstSub) setActiveSubModule(firstSub.key);
     }
     if (unit === "all") {
       navigate("/erp-suite");
     } else {
-      navigate(`/erp-suite/${unit}`);
+      navigate(sub ? `/erp-suite/${unit}?sub=${sub}` : `/erp-suite/${unit}`);
     }
+  };
+
+  const handleSelectSubModule = (sub: ErpSubModuleKey) => {
+    setActiveSubModule(sub);
+    setSearchParams({ sub }, { replace: true });
   };
 
   return (
     <div className="space-y-5 max-w-[1440px] mx-auto">
-      {/* Top Unit Selector Bar (User Role & Unit Select) */}
+      {/* Top Bar — Super Admin gets unit tabs; single-module users see ONLY their own clean module header */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div>
           <h1 className="text-lg font-bold text-slate-900">
-            ERP SYSTEM — All-in-One Industrial Architecture
+            {activeUnit === "all"
+              ? "ERP SYSTEM — All-in-One Industrial Architecture"
+              : `${BUSINESS_UNITS.find((u) => u.key === activeUnit)?.label || "ERP Module"} Workspace`}
           </h1>
           <p className="text-xs text-slate-500">
-            Select an authorized domain to manage Core Modules, Pluggable Business Units, and Cross-Unit Handoffs.
+            {isSuperAdmin
+              ? "Super Admin Full Control — Select any module to open its dedicated workspace."
+              : `Module-Isolated Workspace · Signed in as ${getRoleDisplayName()}`}
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto">
-            <button
-              type="button"
-              onClick={() => handleSelectUnit("all")}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                activeUnit === "all"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Architecture Map
-            </button>
-            {accessibleUnits.map((u) => (
-              <button
-                key={u.key}
-                type="button"
-                onClick={() => handleSelectUnit(u.key)}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  activeUnit === u.key
-                    ? "bg-white text-blue-700 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                {u.shortLabel}
-              </button>
-            ))}
-          </div>
+          {(isSuperAdmin || accessibleUnits.length > 1) && (
+            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto">
+              {isSuperAdmin && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectUnit("all")}
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    activeUnit === "all"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Architecture Map
+                </button>
+              )}
+              {accessibleUnits.map((u) => (
+                <button
+                  key={u.key}
+                  type="button"
+                  onClick={() => handleSelectUnit(u.key)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    activeUnit === u.key
+                      ? "bg-white text-blue-700 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {u.shortLabel}
+                </button>
+              ))}
+            </div>
+          )}
 
           <button
             type="button"
@@ -142,22 +178,22 @@ export default function IndustrialErpSuite() {
           <div className="w-12 h-12 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto">
             <Lock size={22} />
           </div>
-          <h2 className="text-base font-bold text-slate-900">Business Unit Access Restricted</h2>
+          <h2 className="text-base font-bold text-slate-900">Module Access Restricted</h2>
           <p className="text-xs text-slate-600">
-            Your assigned role (<span className="font-semibold text-slate-900">{getRoleDisplayName()}</span>) does not include access to the <span className="font-mono font-semibold">{activeUnit}</span> module. Ask your Super Admin to enable this unit in User Management.
+            Your assigned role (<span className="font-semibold text-slate-900">{getRoleDisplayName()}</span>) does not include access to the <span className="font-mono font-semibold">{activeUnit}</span> module. Users of one module cannot view or access another module.
           </p>
           <button
             type="button"
-            onClick={() => navigate("/erp-suite")}
+            onClick={() => navigate(defaultHomeRoute)}
             className="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer"
           >
-            Back to Architecture Map
+            Return to Your Authorized Module
           </button>
         </div>
       ) : loading || !state ? (
         <div className="bg-white border border-slate-200 rounded-xl py-20 flex flex-col items-center justify-center gap-2">
           <Loader2 className="w-7 h-7 animate-spin text-blue-600" />
-          <p className="text-xs font-semibold text-slate-500">Loading ERP SYSTEM modules...</p>
+          <p className="text-xs font-semibold text-slate-500">Loading ERP SYSTEM module...</p>
         </div>
       ) : activeUnit === "all" ? (
         <ArchitectureMap
@@ -169,9 +205,10 @@ export default function IndustrialErpSuite() {
         <UnitModuleWorkbench
           unit={activeUnit}
           activeSubModule={activeSubModule}
-          onSelectSubModule={setActiveSubModule}
+          onSelectSubModule={handleSelectSubModule}
           state={state}
           canEdit={isEditor && canAccessUnit(activeUnit)}
+          canDelete={canDeleteRecords && canAccessUnit(activeUnit)}
           canApprove={canApproveWorkflows && canAccessUnit(activeUnit)}
           onRefresh={() => loadState(true)}
           onJumpToUnit={(u, sub) => handleSelectUnit(u, sub)}

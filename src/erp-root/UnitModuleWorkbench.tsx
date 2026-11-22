@@ -26,6 +26,7 @@ interface UnitModuleWorkbenchProps {
   onSelectSubModule: (sub: ErpSubModuleKey) => void;
   state: ErpSuiteState;
   canEdit: boolean;
+  canDelete?: boolean;
   canApprove?: boolean;
   onRefresh: () => Promise<void>;
   onJumpToUnit: (unit: Exclude<BusinessUnitKey, "all">, sub?: ErpSubModuleKey) => void;
@@ -45,6 +46,7 @@ export default function UnitModuleWorkbench({
   onSelectSubModule,
   state,
   canEdit,
+  canDelete,
   canApprove,
   onRefresh,
   onJumpToUnit,
@@ -852,7 +854,7 @@ export default function UnitModuleWorkbench({
                                 <ArrowRight size={11} />
                               </button>
                             ))}
-                          {canEdit && (
+                          {(canDelete ?? canEdit) && (
                             <button
                               type="button"
                               disabled={busyId === rec.id}
