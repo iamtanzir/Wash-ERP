@@ -346,7 +346,15 @@ export default function Login() {
 
           <div className="p-3.5 space-y-2 text-[10px] leading-relaxed">
             <div className="font-bold text-amber-400">
-              Developer &amp; Owner: <span className="text-white">Tanzir Ahmed</span>
+              Developer &amp; Owner:{" "}
+              <a
+                href="https://iamtanzir.github.io/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-white hover:text-cyan-400 underline-offset-2 hover:underline transition-colors duration-200 cursor-pointer"
+              >
+                Tanzir Ahmed
+              </a>
             </div>
 
             <p className="text-slate-200 leading-normal font-medium">
