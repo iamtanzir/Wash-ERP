@@ -20,7 +20,8 @@ import {
   Activity,
   Tv,
   AlertTriangle,
-  Globe
+  Globe,
+  Calculator
 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { useAuth } from "../contexts/AuthContext";
@@ -49,6 +50,7 @@ const navItems: NavItem[] = [
   { name: "WORKING MATRIX (TOD)", href: "/hm-tod", icon: ClipboardCheck, desc: "Garment Wash Risk Analysis & TOD working matrix" },
   { name: "PROACTIVE PLAN", href: "/proactive-plan", icon: Sparkles, desc: "AI Powered Cloud-Based Apparel Planning Solution (MPS & T&A)" },
   { name: "IOT TRACKING", href: "/iot-tracking", icon: Activity, desc: "IoT-driven real-time production & critical path tracking" },
+  { name: "ERP TOOLS", href: "/erp-tools", icon: Calculator, desc: "SAM/SMV, AQL, DHU, Marker, Fabric, Cost Sheet, ROI & RMG Guides" },
   { name: "ERP HUB", href: "/open-erp", icon: Globe, desc: "Odoo, ERPNext, Dolibarr hands-on lab & Oracle APEX Bridge", superAdminOnly: true },
   { name: "CLOSE ERP ORDER", href: "/close-order", icon: Lock, desc: "Archive completed ERP orders" },
   { name: "ALL BUYER BANK", href: "/data-bank", icon: Database, desc: "Historic buyer data bank archive" },
@@ -121,6 +123,7 @@ export default function Layout() {
       case '/hm-tod': return 'Working Matrix & Risk Analysis';
       case '/proactive-plan': return 'ProactivePlan (Zero-Setup FLM Free AI)';
       case '/iot-tracking': return 'OpenRemote IoT Smart Tracking';
+      case '/erp-tools': return 'ERP Tools & Garment Engineering Suite';
       case '/open-erp': return 'ERP HUB (ODOO · ERPNEXT · DOLIBARR · APEX)';
       case '/close-order': return 'Close ERP Orders';
       case '/data-bank': return 'All Buyer Data';
