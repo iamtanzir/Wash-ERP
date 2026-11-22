@@ -21,7 +21,14 @@ import {
   Tv,
   AlertTriangle,
   Globe,
-  Calculator
+  Calculator,
+  Building2,
+  Layers,
+  Scissors,
+  Palette,
+  Truck,
+  FolderTree,
+  GitBranch
 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { useAuth } from "../contexts/AuthContext";
@@ -35,30 +42,43 @@ interface NavItem {
   href: string;
   icon: React.ComponentType<{ className?: string; size?: number }>;
   desc: string;
+  section: "suite" | "operations";
   superAdminOnly?: boolean;
 }
 
 const navItems: NavItem[] = [
-  { name: "WASH DASHBOARD", href: "/", icon: LayoutDashboard, desc: "Overview, charts and live metrics" },
-  { name: "WASH FLOOR LIVE", href: "/wash-floor-live", icon: Tv, desc: "Full-screen factory TV live floor & target monitor" },
-  { name: "NEXT ERP PLAN", href: "/new-plan", icon: PlusCircle, desc: "Import and add new ERP plans" },
-  { name: "GARMENTS R&D LOG", href: "/daily-update", icon: ClipboardCheck, desc: "Log daily received and delivered quantities" },
-  { name: "WASH M/C LOAD PLAN", href: "/wash-mc-plan", icon: WashingMachine, desc: "Wet process garments washing machine load plan & recipes" },
-  { name: "SHIFT REPORT (A/B/C)", href: "/shift-production", icon: ClipboardCheck, desc: "3-Shift (A, B, C) machine-wise washing production report & downtime log" },
-  { name: "WASH REJECTION", href: "/wash-rejection", icon: AlertTriangle, desc: "All buyers Before & After wash rejection size list, % DB, and ERP Recv master" },
-  { name: "CPL FABRIC REPORT", href: "/cpl-report", icon: FileText, desc: "Fabrics status and CPL calculations" },
-  { name: "WORKING MATRIX (TOD)", href: "/hm-tod", icon: ClipboardCheck, desc: "Garment Wash Risk Analysis & TOD working matrix" },
-  { name: "PROACTIVE PLAN", href: "/proactive-plan", icon: Sparkles, desc: "AI Powered Cloud-Based Apparel Planning Solution (MPS & T&A)" },
-  { name: "IOT TRACKING", href: "/iot-tracking", icon: Activity, desc: "IoT-driven real-time production & critical path tracking" },
-  { name: "ERP TOOLS", href: "/erp-tools", icon: Calculator, desc: "SAM/SMV, AQL, DHU, Marker, Fabric, Cost Sheet, ROI & RMG Guides" },
-  { name: "ERP HUB", href: "/open-erp", icon: Globe, desc: "Odoo, ERPNext, Dolibarr hands-on lab & Oracle APEX Bridge", superAdminOnly: true },
-  { name: "CLOSE ERP ORDER", href: "/close-order", icon: Lock, desc: "Archive completed ERP orders" },
-  { name: "ALL BUYER BANK", href: "/data-bank", icon: Database, desc: "Historic buyer data bank archive" },
+  // All-in-One Industrial ERP Architecture (/erp-root)
+  { name: "ERP ARCHITECTURE", href: "/erp-suite", icon: FolderTree, desc: "All-in-One Industrial ERP Flow & /erp-root map", section: "suite" },
+  { name: "CORE MODULES", href: "/erp-suite/core", icon: Building2, desc: "Auth, Master Data, HR, Finance, Central Inventory, Purchase & Sales", section: "suite" },
+  { name: "TEXTILE UNIT", href: "/erp-suite/textile", icon: Layers, desc: "Yarn Store, Knitting, Dyeing, Fabric Inspection & Fabric Store", section: "suite" },
+  { name: "GARMENTS UNIT", href: "/erp-suite/garments", icon: Scissors, desc: "Cutting, Sewing Line, Inline/Endline QC, Finishing & Costing", section: "suite" },
+  { name: "PRINT & EMB UNIT", href: "/erp-suite/print-emb", icon: Palette, desc: "Print CAD, Screen/Digital Print, Embroidery & QC Rejection", section: "suite" },
+  { name: "WASH UNIT HUB", href: "/erp-suite/wash", icon: WashingMachine, desc: "Wash Recipe, Wash Batch Process, Chemical Store & Wash QC", section: "suite" },
+  { name: "LOGISTICS & EXPORT", href: "/erp-suite/logistics", icon: Truck, desc: "Finished Goods Intake, Packing Lists, LC & Container Export", section: "suite" },
+  { name: "SHARED ENGINE", href: "/erp-suite/shared", icon: GitBranch, desc: "Workflow Approvals, Audit Log & Consolidated Report Engine", section: "suite" },
+
+  // Live Production Floor & ERP Operations
+  { name: "ERP DASHBOARD", href: "/", icon: LayoutDashboard, desc: "Overview, charts and live metrics", section: "operations" },
+  { name: "WASH FLOOR LIVE", href: "/wash-floor-live", icon: Tv, desc: "Full-screen factory TV live floor & target monitor", section: "operations" },
+  { name: "NEXT ERP PLAN", href: "/new-plan", icon: PlusCircle, desc: "Import and add new ERP plans", section: "operations" },
+  { name: "GARMENTS R&D LOG", href: "/daily-update", icon: ClipboardCheck, desc: "Log daily received and delivered quantities", section: "operations" },
+  { name: "WASH M/C LOAD PLAN", href: "/wash-mc-plan", icon: WashingMachine, desc: "Wet process garments washing machine load plan & recipes", section: "operations" },
+  { name: "SHIFT REPORT (A/B/C)", href: "/shift-production", icon: ClipboardCheck, desc: "3-Shift (A, B, C) machine-wise washing production report & downtime log", section: "operations" },
+  { name: "WASH REJECTION", href: "/wash-rejection", icon: AlertTriangle, desc: "All buyers Before & After wash rejection size list, % DB, and ERP Recv master", section: "operations" },
+  { name: "CPL FABRIC REPORT", href: "/cpl-report", icon: FileText, desc: "Fabrics status and CPL calculations", section: "operations" },
+  { name: "WORKING MATRIX (TOD)", href: "/hm-tod", icon: ClipboardCheck, desc: "Garment Wash Risk Analysis & TOD working matrix", section: "operations" },
+  { name: "PROACTIVE PLAN", href: "/proactive-plan", icon: Sparkles, desc: "AI Powered Cloud-Based Apparel Planning Solution (MPS & T&A)", section: "operations" },
+  { name: "IOT TRACKING", href: "/iot-tracking", icon: Activity, desc: "IoT-driven real-time production & critical path tracking", section: "operations" },
+  { name: "ERP TOOLS", href: "/erp-tools", icon: Calculator, desc: "SAM/SMV, AQL, DHU, Marker, Fabric, Cost Sheet, ROI & RMG Guides", section: "operations" },
+  { name: "ERP HUB", href: "/open-erp", icon: Globe, desc: "Odoo, ERPNext, Dolibarr hands-on lab & Oracle APEX Bridge", section: "operations", superAdminOnly: true },
+  { name: "CLOSE ERP ORDER", href: "/close-order", icon: Lock, desc: "Archive completed ERP orders", section: "operations" },
+  { name: "ALL BUYER BANK", href: "/data-bank", icon: Database, desc: "Historic buyer data bank archive", section: "operations" },
   { 
     name: "HOST & CLOUD ADMIN", 
     href: "/admin", 
     icon: ShieldCheck, 
     desc: "Local PC, Raspberry Pi hosting & Google Drive 15GB Cloud DB",
+    section: "operations",
     superAdminOnly: true 
   },
 ];
@@ -124,11 +144,19 @@ export default function Layout() {
       case '/proactive-plan': return 'ProactivePlan (Zero-Setup FLM Free AI)';
       case '/iot-tracking': return 'OpenRemote IoT Smart Tracking';
       case '/erp-tools': return 'ERP Tools & Garment Engineering Suite';
+      case '/erp-suite': return 'Industrial ERP Architecture';
+      case '/erp-suite/core': return 'Core / Shared Modules';
+      case '/erp-suite/textile': return 'Textile Unit';
+      case '/erp-suite/garments': return 'Garments Unit';
+      case '/erp-suite/print-emb': return 'Print & Emb Unit';
+      case '/erp-suite/wash': return 'Wash Unit Hub';
+      case '/erp-suite/logistics': return 'Logistics & Export';
+      case '/erp-suite/shared': return 'Shared Engine (Workflow & Audit)';
       case '/open-erp': return 'ERP HUB (ODOO · ERPNEXT · DOLIBARR · APEX)';
       case '/close-order': return 'Close ERP Orders';
       case '/data-bank': return 'All Buyer Data';
       case '/admin': return 'Host & Cloud Database (PC, RPi, Google Drive)';
-      default: return 'Wash ERP';
+      default: return 'ERP SYSTEM';
     }
   };
 
@@ -142,13 +170,13 @@ export default function Layout() {
         isSidebarOpen ? "w-64" : "w-0 md:w-0"
       )}>
         <div className="p-5 flex items-center justify-between overflow-hidden border-b border-slate-800/60">
-          <Link to="/" className="flex items-center gap-3 group" title="Industrial Garment ERP">
+          <Link to="/" className="flex items-center gap-3 group" title="ERP SYSTEM — All-in-One Industrial Suite">
             <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 via-blue-500 to-indigo-500 flex items-center justify-center shadow-[0_0_15px_rgba(59,130,246,0.4)] shrink-0 group-hover:shadow-[0_0_20px_rgba(59,130,246,0.6)] transition-all">
               <WashingMachine size={22} className="text-white" strokeWidth={2.2} />
             </div>
             <div className="flex flex-col">
-              <h1 className="text-white font-black text-xl tracking-wide leading-none group-hover:text-blue-100 transition-colors">WASH</h1>
-              <span className="text-[#4da2ff] font-bold text-[10px] tracking-[0.2em] leading-none mt-1">ERP SYSTEM</span>
+              <h1 className="text-white font-black text-base tracking-wide leading-none group-hover:text-blue-100 transition-colors">ERP SYSTEM</h1>
+              <span className="text-[#4da2ff] font-bold text-[10px] tracking-[0.18em] leading-none mt-1">INDUSTRIAL SUITE</span>
             </div>
           </Link>
           <button 
@@ -158,31 +186,84 @@ export default function Layout() {
             <X size={20} />
           </button>
         </div>
+
+        {/* Quick Business Unit Selector (User Role & Unit Select) */}
+        <div className="px-4 pt-3 pb-2 border-b border-slate-800/60">
+          <label htmlFor="erp-unit-switcher" className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+            Business Unit Select
+          </label>
+          <select
+            id="erp-unit-switcher"
+            value={location.pathname.startsWith("/erp-suite") ? location.pathname : "/"}
+            onChange={(e) => navigate(e.target.value)}
+            className="w-full bg-slate-800/90 border border-slate-700 text-slate-100 text-xs font-semibold rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-[#4da2ff] cursor-pointer"
+          >
+            <option value="/">ERP Dashboard (All Live)</option>
+            <option value="/erp-suite">All-in-One Architecture Map</option>
+            <option value="/erp-suite/core">Core / Shared Modules</option>
+            <option value="/erp-suite/textile">Textile Unit</option>
+            <option value="/erp-suite/garments">Garments Unit</option>
+            <option value="/erp-suite/print-emb">Print &amp; Emb Unit</option>
+            <option value="/erp-suite/wash">Wash Unit</option>
+            <option value="/erp-suite/logistics">Logistics &amp; Export</option>
+            <option value="/erp-suite/shared">Shared Workflow &amp; Audit</option>
+          </select>
+        </div>
         
-        <nav className="flex-1 px-4 py-4 space-y-1 overflow-y-auto min-w-max">
-            {visibleNavItems.map((item) => {
-                const isActive = location.pathname === item.href;
-                return (
-                  <Link
-                    key={item.href}
-                    to={item.href}
-                    onMouseEnter={() => prefetchRoute(item.href)}
-                    onFocus={() => prefetchRoute(item.href)}
-                    className={cn(
-                      "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 whitespace-nowrap cursor-pointer border",
-                      isActive
-                        ? "bg-gradient-to-r from-blue-600 to-indigo-600 border-blue-400/60 text-white shadow-[0_4px_16px_rgba(37,99,235,0.45)] font-bold"
-                        : "border-transparent text-slate-300/85 hover:bg-slate-800/90 hover:border-slate-700/70 hover:text-white font-semibold"
-                    )}
-                  >
-                    <item.icon
-                      className={cn("flex-shrink-0 h-5 w-5", isActive ? "text-white" : "text-slate-400")}
-                      aria-hidden="true"
-                    />
-                    <span className="text-sm tracking-wide truncate">{item.name}</span>
-                  </Link>
-                );
-              })}
+        <nav className="flex-1 px-4 py-3 space-y-1 overflow-y-auto min-w-max">
+          <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            All-in-One Units
+          </div>
+          {visibleNavItems.filter(i => i.section === "suite").map((item) => {
+            const isActive = location.pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                to={item.href}
+                onMouseEnter={() => prefetchRoute(item.href)}
+                onFocus={() => prefetchRoute(item.href)}
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-200 whitespace-nowrap cursor-pointer border",
+                  isActive
+                    ? "bg-gradient-to-r from-blue-600 to-indigo-600 border-blue-400/60 text-white shadow-[0_4px_16px_rgba(37,99,235,0.45)] font-bold"
+                    : "border-transparent text-slate-300/85 hover:bg-slate-800/90 hover:border-slate-700/70 hover:text-white font-semibold"
+                )}
+              >
+                <item.icon
+                  className={cn("flex-shrink-0 h-4 w-4", isActive ? "text-white" : "text-slate-400")}
+                  aria-hidden="true"
+                />
+                <span className="text-xs tracking-wide truncate">{item.name}</span>
+              </Link>
+            );
+          })}
+
+          <div className="px-2 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            Floor &amp; Operations
+          </div>
+          {visibleNavItems.filter(i => i.section === "operations").map((item) => {
+            const isActive = location.pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                to={item.href}
+                onMouseEnter={() => prefetchRoute(item.href)}
+                onFocus={() => prefetchRoute(item.href)}
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-200 whitespace-nowrap cursor-pointer border",
+                  isActive
+                    ? "bg-gradient-to-r from-blue-600 to-indigo-600 border-blue-400/60 text-white shadow-[0_4px_16px_rgba(37,99,235,0.45)] font-bold"
+                    : "border-transparent text-slate-300/85 hover:bg-slate-800/90 hover:border-slate-700/70 hover:text-white font-semibold"
+                )}
+              >
+                <item.icon
+                  className={cn("flex-shrink-0 h-4 w-4", isActive ? "text-white" : "text-slate-400")}
+                  aria-hidden="true"
+                />
+                <span className="text-xs tracking-wide truncate">{item.name}</span>
+              </Link>
+            );
+          })}
         </nav>
         
         <div className="p-4 border-t border-slate-800 bg-slate-900/50 min-w-max">
@@ -340,7 +421,7 @@ export default function Layout() {
           <span className="text-emerald-600 font-semibold">
             Cloud Sync Active
           </span>
-          <span className="text-slate-400 font-mono text-[10px]">WASH ERP</span>
+          <span className="text-slate-400 font-mono text-[10px]">ERP SYSTEM</span>
         </footer>
         {/* Zero-Setup Built-In FLM Free AI Chat */}
         <ErpAiChatWidget />

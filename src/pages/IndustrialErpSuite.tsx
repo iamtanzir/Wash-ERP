@@ -1,0 +1,157 @@
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Loader2, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "../contexts/AuthContext";
+import type { BusinessUnitKey, ErpSubModuleKey, ErpSuiteState } from "../erp-root/types";
+import { BUSINESS_UNITS, getSubModulesForUnit } from "../erp-root/moduleRegistry";
+import ArchitectureMap from "../erp-root/ArchitectureMap";
+import UnitModuleWorkbench from "../erp-root/UnitModuleWorkbench";
+
+function normalizeUnitParam(param?: string): BusinessUnitKey {
+  if (!param || param === "overview" || param === "all") return "all";
+  const match = BUSINESS_UNITS.find((u) => u.key === param);
+  return match ? match.key : "all";
+}
+
+export default function IndustrialErpSuite() {
+  const { unitKey } = useParams<{ unitKey?: string }>();
+  const navigate = useNavigate();
+  const { isEditor, getRoleDisplayName } = useAuth();
+
+  const activeUnit = normalizeUnitParam(unitKey);
+  const [activeSubModule, setActiveSubModule] = useState<ErpSubModuleKey>("core-master-data");
+  const [state, setState] = useState<ErpSuiteState | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadState = useCallback(async (silent = false) => {
+    if (silent) setRefreshing(true);
+    else setLoading(true);
+    try {
+      const token = typeof window !== "undefined" ? localStorage.getItem("erp_token") : null;
+      const res = await fetch("/api/erp-suite/state", {
+        credentials: "include",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to load ERP SYSTEM state");
+      }
+      const data: ErpSuiteState = await res.json();
+      setState(data);
+    } catch (err: any) {
+      toast.error(err.message || "Unable to load ERP SYSTEM suite");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadState(false);
+  }, [loadState]);
+
+  useEffect(() => {
+    if (activeUnit !== "all") {
+      const subs = getSubModulesForUnit(activeUnit);
+      if (subs.length > 0 && !subs.some((s) => s.key === activeSubModule)) {
+        setActiveSubModule(subs[0].key);
+      }
+    }
+  }, [activeUnit, activeSubModule]);
+
+  const handleSelectUnit = (unit: BusinessUnitKey, sub?: ErpSubModuleKey) => {
+    if (sub) setActiveSubModule(sub);
+    else if (unit !== "all") {
+      const firstSub = getSubModulesForUnit(unit)[0];
+      if (firstSub) setActiveSubModule(firstSub.key);
+    }
+    if (unit === "all") {
+      navigate("/erp-suite");
+    } else {
+      navigate(`/erp-suite/${unit}`);
+    }
+  };
+
+  return (
+    <div className="space-y-5 max-w-[1440px] mx-auto">
+      {/* Top Unit Selector Bar (User Role & Unit Select) */}
+      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-bold text-slate-900">
+            ERP SYSTEM — All-in-One Industrial Architecture
+          </h1>
+          <p className="text-xs text-slate-500">
+            Select a domain to manage Core Modules, Pluggable Business Units, and Cross-Unit Handoffs.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto">
+            <button
+              type="button"
+              onClick={() => handleSelectUnit("all")}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                activeUnit === "all"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Architecture Map
+            </button>
+            {BUSINESS_UNITS.map((u) => (
+              <button
+                key={u.key}
+                type="button"
+                onClick={() => handleSelectUnit(u.key)}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  activeUnit === u.key
+                    ? "bg-white text-blue-700 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {u.shortLabel}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => loadState(true)}
+            disabled={refreshing}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer shrink-0"
+            title="Sync latest data"
+          >
+            <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
+            <span>Sync</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      {loading || !state ? (
+        <div className="bg-white border border-slate-200 rounded-xl py-20 flex flex-col items-center justify-center gap-2">
+          <Loader2 className="w-7 h-7 animate-spin text-blue-600" />
+          <p className="text-xs font-semibold text-slate-500">Loading ERP SYSTEM modules...</p>
+        </div>
+      ) : activeUnit === "all" ? (
+        <ArchitectureMap
+          state={state}
+          userRoleLabel={getRoleDisplayName()}
+          onSelectUnit={(u, sub) => handleSelectUnit(u, sub)}
+        />
+      ) : (
+        <UnitModuleWorkbench
+          unit={activeUnit}
+          activeSubModule={activeSubModule}
+          onSelectSubModule={setActiveSubModule}
+          state={state}
+          canEdit={isEditor}
+          onRefresh={() => loadState(true)}
+          onJumpToUnit={(u, sub) => handleSelectUnit(u, sub)}
+        />
+      )}
+    </div>
+  );
+}

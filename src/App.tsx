@@ -29,6 +29,7 @@ const WashRejectionReport = lazy(() => import('./pages/WashRejectionReport'));
 const WashFloorLive = lazy(() => import('./pages/WashFloorLive'));
 const OpenSourceErpHub = lazy(() => import('./pages/OpenSourceErpHub'));
 const ErpTools = lazy(() => import('./pages/ErpTools'));
+const IndustrialErpSuite = lazy(() => import('./pages/IndustrialErpSuite'));
 const Admin = lazy(() => import('./pages/Admin'));
 
 function PageFallback() {
@@ -66,6 +67,8 @@ export default function App() {
                   <Route path="wash-rejection" element={<WashRejectionReport />} />
                   <Route path="open-erp" element={<OpenSourceErpHub />} />
                   <Route path="erp-tools" element={<ErpTools />} />
+                  <Route path="erp-suite" element={<IndustrialErpSuite />} />
+                  <Route path="erp-suite/:unitKey" element={<IndustrialErpSuite />} />
                   <Route path="close-order" element={<CloseOrder />} />
                   <Route path="data-bank" element={<DataBank />} />
                   

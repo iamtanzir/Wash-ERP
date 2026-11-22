@@ -64,6 +64,14 @@ import {
     executeLocalWashSqlQuery,
     type OracleFreeSqlConfig
 } from "./src/server/oracleFreeSql.js";
+import {
+    getIndustrialErpState,
+    createIndustrialErpRecord,
+    updateIndustrialErpRecord,
+    deleteIndustrialErpRecord,
+    executeCrossUnitHandoff,
+    decideWorkflowItem
+} from "./src/server/industrialErpEngine.js";
 
 let db = getDatabase();
 const app = express();
@@ -667,7 +675,7 @@ app.get("/api/backup/export", authenticate, async (req: any, res) => {
         ]);
 
         const backupPayload = {
-            app: "INCTL Wash ERP",
+            app: "ERP SYSTEM",
             version: "2.5.0",
             exported_at: new Date().toISOString(),
             exported_by: req.user.username,
@@ -718,7 +726,7 @@ app.get("/api/backup/export-sql", authenticate, async (req: any, res) => {
 
         const lines: string[] = [
             `-- ========================================================`,
-            `-- INCTL Wash ERP - Complete MySQL Database Dump`,
+            `-- ERP SYSTEM - Complete MySQL Database Dump`,
             `-- Target: XAMPP / Laragon (PC) & Oracle Cloud Ubuntu MySQL`,
             `-- Generated at: ${new Date().toISOString()}`,
             `-- Exported by: ${req.user.username}`,
@@ -934,7 +942,7 @@ app.post("/api/backup/gdrive/sync", authenticate, async (req: any, res) => {
         const filePath = path.join(backupDir, filename);
 
         const snapshot = {
-            app: "INCTL Wash ERP",
+            app: "ERP SYSTEM",
             version: "2.5.0",
             target: "Google Drive Cloud 15GB Backup",
             timestamp: new Date().toISOString(),
@@ -1727,7 +1735,7 @@ app.post("/api/open-erp/apex/import-rows", authenticate, requireSuperAdmin, asyn
         res.json({
             success: true,
             importedCount: imported,
-            message: `Imported ${imported} Oracle APEX order rows into Wash ERP.`,
+            message: `Imported ${imported} Oracle APEX order rows into ERP SYSTEM.`,
         });
     } catch (error: any) {
         res.status(500).json({ error: error.message || "Failed to import Oracle APEX rows" });
@@ -2912,6 +2920,73 @@ app.post("/api/db/batch/:collection", authenticate, async (req, res) => {
         res.json({ success: true });
     } catch (error: any) {
         res.status(500).json({ error: error.message });
+    }
+});
+
+// ============================================================================
+// INDUSTRIAL ERP SYSTEM (ALL-IN-ONE) API GATEWAY (/api/erp-suite/*)
+// ============================================================================
+app.get("/api/erp-suite/state", authenticate, async (req, res) => {
+    try {
+        const state = await getIndustrialErpState(db);
+        res.json(state);
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to load Industrial ERP state" });
+    }
+});
+
+app.post("/api/erp-suite/records", authenticate, async (req: any, res) => {
+    try {
+        const actor = req.user?.username || "operator";
+        const created = await createIndustrialErpRecord(db, req.body || {}, actor);
+        res.status(201).json(created);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to create ERP record" });
+    }
+});
+
+app.patch("/api/erp-suite/records/:id", authenticate, async (req: any, res) => {
+    try {
+        const actor = req.user?.username || "operator";
+        const updated = await updateIndustrialErpRecord(db, req.params.id, req.body || {}, actor);
+        res.json(updated);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to update ERP record" });
+    }
+});
+
+app.delete("/api/erp-suite/records/:id", authenticate, async (req: any, res) => {
+    try {
+        const actor = req.user?.username || "operator";
+        await deleteIndustrialErpRecord(db, req.params.id, actor);
+        res.json({ success: true });
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to delete ERP record" });
+    }
+});
+
+app.post("/api/erp-suite/handoff", authenticate, async (req: any, res) => {
+    try {
+        const { sourceRecordId, handoffType } = req.body || {};
+        if (!sourceRecordId || !handoffType) {
+            return res.status(400).json({ error: "sourceRecordId and handoffType are required" });
+        }
+        const actor = req.user?.username || "operator";
+        const result = await executeCrossUnitHandoff(db, String(sourceRecordId), handoffType, actor);
+        res.status(201).json(result);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Cross-unit handoff failed" });
+    }
+});
+
+app.post("/api/erp-suite/workflow/:id/decide", authenticate, async (req: any, res) => {
+    try {
+        const decision = req.body?.decision === "Rejected" ? "Rejected" : "Approved";
+        const actor = req.user?.username || "admin";
+        const updated = await decideWorkflowItem(db, req.params.id, decision, actor);
+        res.json(updated);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Workflow decision failed" });
     }
 });
 
