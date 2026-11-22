@@ -3309,12 +3309,30 @@ async function startServer() {
     const distIndexExists = fs.existsSync(path.join(distPath, "index.html"));
 
     if ((isProd || isCompiledStart) && distIndexExists) {
-        console.log("[SERVER] Mode: Production static bundle");
-        app.use(express.static(distPath));
+        console.log("[SERVER] Mode: Production static bundle (immutable content-hash caching)");
+        app.use(
+            "/assets",
+            express.static(path.join(distPath, "assets"), {
+                maxAge: "1y",
+                immutable: true,
+                etag: true,
+            })
+        );
+        app.use(
+            express.static(distPath, {
+                maxAge: "1h",
+                setHeaders(res, filePath) {
+                    if (filePath.endsWith(".html")) {
+                        res.setHeader("Cache-Control", "no-cache");
+                    }
+                },
+            })
+        );
         app.get("*", (req, res) => {
             if (req.originalUrl.startsWith("/api/")) {
                 return res.status(404).json({ error: "API endpoint not found" });
             }
+            res.setHeader("Cache-Control", "no-cache");
             res.sendFile(path.join(distPath, "index.html"));
         });
     } else {

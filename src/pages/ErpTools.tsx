@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Loader2 } from "lucide-react";
 import { cn } from "../lib/utils";
 import {
   SamSmvCalculator,
@@ -14,11 +14,14 @@ import {
   GuidesLibrarySection,
 } from "../components/ErpToolsRoiAndSuites";
 
+const ErpCoffeeScriptEngine = lazy(() => import("../components/ErpCoffeeScriptEngine"));
+
 type ToolsTab =
   | "overview"
   | "sam-smv"
   | "quality"
   | "fabric-cost"
+  | "coffeescript"
   | "roi-compare"
   | "bangladesh-mes"
   | "guides";
@@ -37,6 +40,7 @@ export default function ErpTools() {
     { id: "sam-smv", label: "SAM / SMV & Balance", sub: "Single-Op & 31-Op Builder" },
     { id: "quality", label: "AQL & DHU Quality", sub: "ISO 2859-1 & Defect Rate" },
     { id: "fabric-cost", label: "Marker, Fabric & Cost", sub: "GSM, Waste & FOB Sheet" },
+    { id: "coffeescript", label: "CoffeeScript Studio", sub: "Live ERP Formula Engine" },
     { id: "roi-compare", label: "Factory ROI & Compare", sub: "Savings & Free ERP Matrix" },
     { id: "bangladesh-mes", label: "Bangladesh RMG & MES", sub: "2026 CMT, Hubs & Post-LDC" },
     { id: "guides", label: "Guides & Blog (126)", sub: "Formulas & Raw Blog Data" },
@@ -77,7 +81,7 @@ export default function ErpTools() {
       </div>
 
       {/* Segmented Navigation Bar */}
-      <div className="bg-slate-100 p-1 rounded-xl grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1">
+      <div className="bg-slate-100 p-1 rounded-xl grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1">
         {navTabs.map((t) => {
           const active = activeTab === t.id;
           return (
@@ -220,6 +224,13 @@ export default function ErpTools() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => setActiveTab("coffeescript")}
+                    className="text-left text-slate-700 hover:text-blue-700 font-medium py-0.5 cursor-pointer"
+                  >
+                    CoffeeScript Live ERP Formula &amp; Rule Studio
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setActiveTab("bangladesh-mes")}
                     className="text-left text-slate-700 hover:text-blue-700 font-medium py-0.5 cursor-pointer"
                   >
@@ -294,6 +305,19 @@ export default function ErpTools() {
       {activeTab === "quality" && <AqlAndDhuCalculators />}
 
       {activeTab === "fabric-cost" && <FabricMarkerAndCostCalculators />}
+
+      {activeTab === "coffeescript" && (
+        <Suspense
+          fallback={
+            <div className="bg-white border border-slate-200 rounded-xl py-16 flex items-center justify-center gap-2 text-xs font-semibold text-slate-500">
+              <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
+              Loading CoffeeScript Formula Compiler...
+            </div>
+          }
+        >
+          <ErpCoffeeScriptEngine />
+        </Suspense>
+      )}
 
       {activeTab === "roi-compare" && (
         <div className="space-y-8">

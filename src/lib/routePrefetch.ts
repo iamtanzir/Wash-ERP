@@ -1,4 +1,4 @@
-// Instant route chunk preloading on hover/focus (Hugo-style zero-latency navigation)
+// Zero-config instant route chunk preloading (Parcel-inspired idle warming + hover prefetch)
 const prefetchedRoutes = new Set<string>();
 
 const routeImporters: Record<string, () => Promise<unknown>> = {
@@ -32,11 +32,35 @@ const routeImporters: Record<string, () => Promise<unknown>> = {
 };
 
 export function prefetchRoute(path: string): void {
-  if (prefetchedRoutes.has(path)) return;
-  const loader = routeImporters[path];
+  const cleanPath = path.split("?")[0];
+  if (prefetchedRoutes.has(cleanPath)) return;
+  const loader = routeImporters[cleanPath];
   if (!loader) return;
-  prefetchedRoutes.add(path);
+  prefetchedRoutes.add(cleanPath);
   loader().catch(() => {
-    prefetchedRoutes.delete(path);
+    prefetchedRoutes.delete(cleanPath);
   });
+}
+
+/**
+ * Parcel-style idle chunk warming: quietly prefetches a small set of authorized
+ * routes when the browser main thread is idle, respecting Save-Data preferences.
+ */
+export function scheduleIdleRoutePrefetch(routes: string[]): void {
+  if (typeof window === "undefined") return;
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  if (conn?.saveData || conn?.effectiveType === "slow-2g" || conn?.effectiveType === "2g") {
+    return;
+  }
+  const unique = Array.from(new Set(routes.map((r) => r.split("?")[0]))).slice(0, 4);
+  const run = () => {
+    unique.forEach((route, idx) => {
+      window.setTimeout(() => prefetchRoute(route), idx * 350);
+    });
+  };
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(run, { timeout: 2500 });
+  } else {
+    globalThis.setTimeout(run, 1500);
+  }
 }

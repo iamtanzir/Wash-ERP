@@ -39,7 +39,7 @@ import { cn } from "../lib/utils";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
 import { useRealTimeClock, formatDhakaTime } from "../hooks/useRealTime";
-import { prefetchRoute } from "../lib/routePrefetch";
+import { prefetchRoute, scheduleIdleRoutePrefetch } from "../lib/routePrefetch";
 import {
   PRIMARY_ERP_MODULES,
   getModuleLabel,
@@ -334,6 +334,15 @@ export default function Layout() {
     if (activeModule === "overview") return [];
     return MODULE_SPECIFIC_NAV[activeModule] || [];
   }, [activeModule]);
+
+  // Parcel-style idle route prefetching for instant module switching
+  useEffect(() => {
+    const routesToWarm =
+      activeModule === "overview"
+        ? ["/erp-suite", "/dynamic-routing", "/module-users"]
+        : activeModuleItems.map((i) => i.href);
+    scheduleIdleRoutePrefetch(routesToWarm);
+  }, [activeModule, activeModuleItems]);
 
   const closeSidebarOnMobile = () => {
     if (typeof window !== "undefined" && window.innerWidth < 768) {

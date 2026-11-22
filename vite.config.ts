@@ -1,7 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import {defineConfig} from 'vite';
+import { defineConfig } from 'vite';
 
 export default defineConfig(() => {
   const isHmrDisabled = process.env.DISABLE_HMR === 'true';
@@ -17,13 +17,17 @@ export default defineConfig(() => {
       hmr: isHmrDisabled ? { overlay: false } : true,
       watch: {
         ignored: isHmrDisabled ? ['**/*'] : undefined,
-      }
+      },
     },
     build: {
       target: 'es2022',
       chunkSizeWarningLimit: 600,
+      // Parcel-style automatic small-asset inlining (< 4 KB) & lean module preload
+      assetsInlineLimit: 4096,
+      modulePreload: { polyfill: false },
+      // Lightning CSS (Rust-powered CSS transformer & ultra-fast minifier)
       cssCodeSplit: true,
-      cssMinify: true,
+      cssMinify: 'lightningcss',
       minify: 'esbuild',
       reportCompressedSize: true,
       rollupOptions: {
@@ -36,13 +40,17 @@ export default defineConfig(() => {
           experimentalMinChunkSize: 10000,
           manualChunks(id) {
             if (id.includes('node_modules')) {
-              // Core React runtime (long-term cached independently)
+              // Core React runtime (long-term content-hashed cache)
               if (
                 id.includes('/react/') ||
                 id.includes('/react-dom/') ||
                 id.includes('/scheduler/')
               ) {
                 return 'vendor-react';
+              }
+              // CoffeeScript compiler (100% lazy-loaded on demand, 0 KB initial load)
+              if (id.includes('coffeescript')) {
+                return 'vendor-coffeescript';
               }
               // Heavy Sheet & CSV parsing (isolated and dynamically imported on click)
               if (id.includes('xlsx') || id.includes('papaparse')) {
