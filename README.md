@@ -1,11 +1,11 @@
-# Industrial Garment ERP
+# Industrial Garment ERP System (All-in-One)
 
 <p align="center">
   <img src="public/banner.png" width="100%" alt="Industrial Garment ERP Banner" style="border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.15);" />
 </p>
 
 <p align="center">
-  <b>A High-Performance Enterprise ERP System for Garment Washing Plants, Industrial Dyeing, Fabric Tracking (CPL), and Buyer Order Analytics with Multi-Adapter SQL/NoSQL Storage and 100% Free Lifetime Self-Hosted & Cloud Architecture.</b>
+  <b>A High-Performance Enterprise ERP System for Sewing Garment, Washing Plants, Industrial Dyeing, Fabric Tracking (CPL), and Buyer Order Analytics with Multi-Adapter SQL/NoSQL Storage and 100% Free Lifetime Self-Hosted & Cloud Architecture.</b>
 </p>
 
 [![Open in Google AI Studio](https://img.shields.io/badge/Open%20in-Google%20AI%20Studio-blue?logo=google&logoColor=white)](https://ai.studio/build)
