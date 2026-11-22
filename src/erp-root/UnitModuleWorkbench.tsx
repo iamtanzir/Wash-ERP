@@ -26,6 +26,7 @@ interface UnitModuleWorkbenchProps {
   onSelectSubModule: (sub: ErpSubModuleKey) => void;
   state: ErpSuiteState;
   canEdit: boolean;
+  canApprove?: boolean;
   onRefresh: () => Promise<void>;
   onJumpToUnit: (unit: Exclude<BusinessUnitKey, "all">, sub?: ErpSubModuleKey) => void;
 }
@@ -44,6 +45,7 @@ export default function UnitModuleWorkbench({
   onSelectSubModule,
   state,
   canEdit,
+  canApprove,
   onRefresh,
   onJumpToUnit,
 }: UnitModuleWorkbenchProps) {
@@ -581,7 +583,7 @@ export default function UnitModuleWorkbench({
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      {wf.status === "Pending" && canEdit ? (
+                      {wf.status === "Pending" && (canApprove ?? canEdit) ? (
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"

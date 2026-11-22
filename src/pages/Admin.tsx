@@ -11,16 +11,22 @@ import {
 import { toast } from "sonner";
 import { cn } from "../lib/utils";
 import { useAuth } from "../contexts/AuthContext";
-import { 
-  syncKpisToPuterKv, 
-  testPuterServerlessKV, 
-  generatePuterDeploySnippet 
-} from "../lib/puter";
+import {
+  ALL_ERP_UNIT_SCOPES,
+  ASSIGNABLE_ROLES,
+  ERP_ROLE_CATALOG,
+  getRoleMeta,
+  normalizeAllowedUnits,
+  normalizeRole,
+  type ErpUnitScope,
+  type ErpUserRole,
+} from "../lib/rbac";
 
 interface UserRecord {
   id: string;
   username: string;
-  role: "admin" | "wash_md" | "wash_manager" | "editor" | "viewer" | "operator" | string;
+  role: ErpUserRole | string;
+  allowed_units?: ErpUnitScope[] | ["all"];
   status: "active" | "inactive";
   created_at?: any;
 }
@@ -67,7 +73,17 @@ export default function Admin() {
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [newUser, setNewUser] = useState<{ username: string; password: string; role: string }>({ username: "", password: "", role: "viewer" });
+  const [newUser, setNewUser] = useState<{
+    username: string;
+    password: string;
+    role: ErpUserRole;
+    allowed_units: ErpUnitScope[] | ["all"];
+  }>({
+    username: "",
+    password: "",
+    role: "viewer",
+    allowed_units: ["all"],
+  });
   const [showNewUserPassword, setShowNewUserPassword] = useState(false);
   const [passwordModalUser, setPasswordModalUser] = useState<{ id: string; username: string } | null>(null);
   const [resetPasswordValue, setResetPasswordValue] = useState("");
@@ -85,16 +101,10 @@ export default function Admin() {
   const [savingPublicUrl, setSavingPublicUrl] = useState(false);
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string>("");
   const [guideLang, setGuideLang] = useState<"bn" | "en">("bn");
-  const [activeOnlineGuide, setActiveOnlineGuide] = useState<"tunnel" | "puter" | "turso" | "vercel" | "gdrive" | "mobile">("puter");
+  const [activeOnlineGuide, setActiveOnlineGuide] = useState<"tunnel" | "turso" | "vercel" | "gdrive" | "mobile">("tunnel");
   const [checkingOnline, setCheckingOnline] = useState(false);
   const [, setOnlineStatus] = useState<{ checked: boolean; isOnline: boolean; isTurso: boolean } | null>(null);
   const [copiedPublicUrl, setCopiedPublicUrl] = useState(false);
-
-  // Puter.com Serverless Technology State
-  const [puterSyncingKv, setPuterSyncingKv] = useState(false);
-  const [puterTestingKv, setPuterTestingKv] = useState(false);
-  const [puterKvTestResult, setPuterKvTestResult] = useState<{ status: string; latencyMs: number; success: boolean } | null>(null);
-  const [copiedPuterDeploy, setCopiedPuterDeploy] = useState(false);
 
   // Google Drive & Backup State
   const [backups, setBackups] = useState<BackupItem[]>([]);
@@ -124,52 +134,6 @@ export default function Admin() {
     } catch (err) {
       console.error("QR generation error:", err);
     }
-  };
-
-  const handlePuterSyncKv = async () => {
-    setPuterSyncingKv(true);
-    try {
-      const res = await syncKpisToPuterKv({
-        factory: "Industrial Garment ERP",
-        orders: hostInfo?.totalOrders || 0,
-        syncTime: new Date().toISOString(),
-        status: "Active & Synced"
-      });
-      if (res.success) {
-        toast.success(`Live KPIs saved to Puter Serverless KV store (${res.latencyMs}ms)!`);
-      } else {
-        toast.error("Could not write to Puter Serverless KV store");
-      }
-    } catch (err: any) {
-      toast.error(`Puter KV sync failed: ${err?.message || err}`);
-    } finally {
-      setPuterSyncingKv(false);
-    }
-  };
-
-  const handleTestPuterKv = async () => {
-    setPuterTestingKv(true);
-    try {
-      const res = await testPuterServerlessKV();
-      setPuterKvTestResult(res);
-      if (res.success) {
-        toast.success(res.status);
-      } else {
-        toast.error(res.status);
-      }
-    } catch (err: any) {
-      toast.error(`Test failed: ${err?.message || err}`);
-    } finally {
-      setPuterTestingKv(false);
-    }
-  };
-
-  const handleCopyPuterDeploy = () => {
-    const snippet = generatePuterDeploySnippet("inctl-wash-erp");
-    navigator.clipboard.writeText(snippet);
-    setCopiedPuterDeploy(true);
-    toast.success("Puter serverless hosting deployment script copied!");
-    setTimeout(() => setCopiedPuterDeploy(false), 2000);
   };
 
   const getAuthHeaders = (extra?: Record<string, string>) => {
@@ -226,7 +190,10 @@ export default function Admin() {
   const fetchBackups = async () => {
     setLoadingBackups(true);
     try {
-      const res = await fetch("/api/backup/list");
+      const res = await fetch("/api/backup/list", {
+        credentials: "include",
+        headers: getAuthHeaders()
+      });
       if (res.ok) {
         const data = await res.json();
         setBackups(data.backups || []);
@@ -332,7 +299,7 @@ export default function Admin() {
 
       toast.success("User whitelisted successfully");
       setShowAddModal(false);
-      setNewUser({ username: "", password: "", role: "viewer" });
+      setNewUser({ username: "", password: "", role: "viewer", allowed_units: ["all"] });
       setShowNewUserPassword(false);
       fetchUsers();
     } catch (error: any) {
@@ -342,17 +309,53 @@ export default function Admin() {
 
   const handleUpdateRole = async (userId: string, newRole: string) => {
     try {
+      const normalized = normalizeRole(newRole);
+      const defaultUnits = ERP_ROLE_CATALOG[normalized].defaultUnits;
       const res = await fetch(`/api/admin/users/${userId}`, {
           method: "PATCH",
           credentials: "include",
           headers: getAuthHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify({ role: newRole })
+          body: JSON.stringify({ role: normalized, allowed_units: defaultUnits })
       });
       if (!res.ok) {
           const data = await res.json();
           throw new Error(data.error || "Failed to update role");
       }
-      toast.success("Role updated");
+      toast.success(`Role updated to ${ERP_ROLE_CATALOG[normalized].shortLabel}`);
+      fetchUsers();
+    } catch (error: any) {
+      toast.error(error.message);
+    }
+  };
+
+  const handleToggleUserUnit = async (user: UserRecord, unitKey: ErpUnitScope | "all") => {
+    const role = normalizeRole(user.role, user.username);
+    if (role === "super_admin" || role === "admin" || role === "wash_md") return;
+    const current = normalizeAllowedUnits(user.allowed_units, role);
+    let nextUnits: ErpUnitScope[] | ["all"];
+    if (unitKey === "all") {
+      nextUnits = ["all"];
+    } else if (current[0] === "all") {
+      nextUnits = [unitKey];
+    } else {
+      const list = current as ErpUnitScope[];
+      const exists = list.includes(unitKey);
+      const updated = exists ? list.filter((u) => u !== unitKey) : [...list, unitKey];
+      nextUnits = updated.length > 0 ? updated : ERP_ROLE_CATALOG[role].defaultUnits;
+    }
+
+    try {
+      const res = await fetch(`/api/admin/users/${user.id}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ allowed_units: nextUnits })
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Failed to update module access");
+      }
+      toast.success("Module access updated");
       fetchUsers();
     } catch (error: any) {
       toast.error(error.message);
@@ -997,47 +1000,19 @@ export default function Admin() {
             </div>
           </div>
 
-          {/* 5 Zero-Cost Deployment Models Cards */}
+          {/* 4 Zero-Cost Deployment Models Cards */}
           <div className="space-y-4">
             <div>
               <h3 className="text-lg font-black text-slate-900 tracking-tight flex items-center gap-2">
                 <Sparkles size={18} className="text-emerald-600" />
-                ৫টি সম্পূর্ণ ফ্রি ক্লাউড ও হোস্টিং পদ্ধতি (Choose Your 100% Free Cloud Setup)
+                ৪টি সম্পূর্ণ ফ্রি ক্লাউড ও হোস্টিং পদ্ধতি (Choose Your 100% Free Cloud Setup)
               </h3>
               <p className="text-xs text-slate-500">
                 আপনার ফ্যাক্টরির সুবিধানুযায়ী যেকোনো একটি বা একাধিক পদ্ধতি বিনামূল্যে ব্যবহার করুন। কোনোটাতে ১ টাকাও খরচ হবে না।
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
-              {/* Card 0: Puter.com 100% Free Cloud OS */}
-              <div 
-                onClick={() => setActiveOnlineGuide("puter")}
-                className={cn(
-                  "p-5 rounded-2xl border-2 transition-all cursor-pointer relative bg-white flex flex-col justify-between",
-                  activeOnlineGuide === "puter" 
-                    ? "border-amber-500 shadow-md ring-2 ring-amber-500/20" 
-                    : "border-slate-200 hover:border-slate-300"
-                )}
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-2xl">⚡</span>
-                    <span className="bg-amber-100 text-amber-900 text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
-                      Pure Serverless
-                    </span>
-                  </div>
-                  <h4 className="font-bold text-slate-900 text-sm">Puter Serverless</h4>
-                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                    developer.puter.com - ১০০% ফ্রি সার্ভারলেস Key-Value ডাটাবেজ (puter.kv) ও গ্লোবাল এজ স্ট্যাটিক হোস্টিং।
-                  </p>
-                </div>
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-amber-700">
-                  <span>Live Tools & Guide</span>
-                  <ArrowRight size={14} />
-                </div>
-              </div>
-
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
               {/* Card 1: Cloudflare Tunnel */}
               <div 
                 onClick={() => setActiveOnlineGuide("tunnel")}
@@ -1170,15 +1145,6 @@ export default function Admin() {
               {/* Guide Selector Sub-tabs */}
               <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
                 <button
-                  onClick={() => setActiveOnlineGuide("puter")}
-                  className={cn(
-                    "px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5",
-                    activeOnlineGuide === "puter" ? "bg-amber-500 text-slate-950 font-black shadow-sm" : "text-slate-600 hover:text-slate-900"
-                  )}
-                >
-                  <span>⚡</span> Puter Serverless (KV & Host)
-                </button>
-                <button
                   onClick={() => setActiveOnlineGuide("tunnel")}
                   className={cn(
                     "px-3 py-1.5 rounded-lg text-xs font-bold transition-all",
@@ -1225,204 +1191,6 @@ export default function Admin() {
                 </button>
               </div>
             </div>
-
-            {/* Guide 0: Puter Serverless Technology (Zero Server / Pure Serverless) */}
-            {activeOnlineGuide === "puter" && (
-              <div className="space-y-6">
-                <div className="p-4 bg-amber-50/80 border border-amber-200/90 rounded-2xl">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                    <div>
-                      <h4 className="font-bold text-amber-950 text-sm flex items-center gap-2">
-                        <Globe size={18} className="text-amber-600" />
-                        {guideLang === "bn" 
-                          ? "Puter Serverless Technology: ১০০% ফ্রি সার্ভারলেস ক্লাউড ও এজ ডাটাবেজ"
-                          : "Puter Serverless Technology: 100% Free Serverless Cloud & Edge KV"}
-                      </h4>
-                      <p className="text-xs text-amber-900 mt-1 leading-relaxed">
-                        {guideLang === "bn"
-                          ? "https://developer.puter.com/ - কোনো প্রকার ক্রেডিট কার্ড, ব্যাকএন্ড সার্ভার বা ক্লাউড ফি ছাড়া সম্পূর্ণ সার্ভারলেস Key-Value ডাটাবেজ (puter.kv) এবং গ্লোবাল এজ স্ট্যাটিক হোস্টিং (puter.hosting)।"
-                          : "Serverless key-value persistence (puter.kv) and global edge static hosting (puter.hosting) with zero backend setup."}
-                      </p>
-                    </div>
-
-                    <a 
-                      href="https://developer.puter.com/" 
-                      target="_blank" 
-                      rel="noreferrer"
-                      className="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shrink-0 shadow-sm transition-all"
-                    >
-                      <span>Visit developer.puter.com</span>
-                      <ExternalLink size={13} />
-                    </a>
-                  </div>
-                </div>
-
-                {/* Live Puter Serverless Control Panel */}
-                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-white space-y-6 shadow-md">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-5">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-600 to-amber-400 flex items-center justify-center font-black text-slate-950 text-lg shadow">
-                        ⚡
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h5 className="font-bold text-sm tracking-wide text-white">Puter Serverless Architecture</h5>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                            Pure Serverless Engine
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          Zero-backend clientless edge computing powered by Puter Serverless Technology
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={handleTestPuterKv}
-                        disabled={puterTestingKv}
-                        className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 rounded-xl text-xs font-bold border border-slate-700 transition-all flex items-center gap-2"
-                      >
-                        {puterTestingKv ? <RefreshCw size={13} className="animate-spin text-amber-400" /> : <Zap size={13} className="text-amber-400" />}
-                        {puterTestingKv ? "Testing Latency..." : "Test Serverless KV Ping"}
-                      </button>
-                      <button
-                        onClick={handleCopyPuterDeploy}
-                        className="px-3.5 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black rounded-xl text-xs shadow-md transition-all flex items-center gap-1.5"
-                      >
-                        {copiedPuterDeploy ? <Check size={13} /> : <Copy size={13} />}
-                        {copiedPuterDeploy ? "Copied Script!" : "Copy Hosting Script"}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* 2 Focused Serverless Technology Modules */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    {/* Module 1: Serverless Key-Value (puter.kv) */}
-                    <div className="bg-slate-800/80 border border-slate-700/80 rounded-xl p-5 flex flex-col justify-between space-y-4">
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between text-emerald-400">
-                          <span className="font-bold text-xs uppercase tracking-wider flex items-center gap-1.5">
-                            <Database size={15} /> Serverless Key-Value DB
-                          </span>
-                          <span className="text-[10px] font-mono bg-emerald-950/80 border border-emerald-700/50 text-emerald-300 px-2 py-0.5 rounded">
-                            puter.kv
-                          </span>
-                        </div>
-                        <h6 className="font-bold text-sm text-slate-100">Zero-Config Serverless Storage</h6>
-                        <p className="text-xs text-slate-400 leading-relaxed">
-                          ডাটাবেজ কানেকশন স্ট্রিং, ইউজার পাসওয়ার্ড বা ক্লাউড বিল ছাড়াই সরাসরি ব্রাউজার থেকে সুরক্ষিত Key-Value পেয়ার স্টোর ও রিট্রিভ করুন।
-                        </p>
-                      </div>
-
-                      <div className="space-y-2.5">
-                        <div className="p-3 bg-slate-950/60 border border-slate-800 rounded-lg text-xs font-mono text-slate-300 space-y-1">
-                          <div className="text-slate-400 text-[11px] font-sans flex items-center justify-between">
-                            <span>KV Status:</span>
-                            <span className="text-emerald-400 font-bold">Active / Serverless</span>
-                          </div>
-                          <div className="text-amber-300/90 truncate">
-                            // puter.kv.set('inctl_serverless_kpi', payload)
-                          </div>
-                          {puterKvTestResult && (
-                            <div className="pt-1.5 border-t border-slate-800 text-[11px] text-slate-300">
-                              <span className="text-slate-400">Response: </span>
-                              <span className={puterKvTestResult.success ? "text-emerald-400" : "text-rose-400"}>
-                                {puterKvTestResult.status} ({puterKvTestResult.latencyMs}ms)
-                              </span>
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={handlePuterSyncKv}
-                            disabled={puterSyncingKv}
-                            className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow"
-                          >
-                            {puterSyncingKv ? <RefreshCw size={14} className="animate-spin" /> : <Zap size={14} />}
-                            {puterSyncingKv ? "Syncing..." : "Sync Live KPIs to Serverless KV"}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Module 2: Serverless Static Edge Hosting (puter.hosting) */}
-                    <div className="bg-slate-800/80 border border-slate-700/80 rounded-xl p-5 flex flex-col justify-between space-y-4">
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between text-cyan-400">
-                          <span className="font-bold text-xs uppercase tracking-wider flex items-center gap-1.5">
-                            <Globe size={15} /> Serverless Edge Hosting
-                          </span>
-                          <span className="text-[10px] font-mono bg-cyan-950/80 border border-cyan-700/50 text-cyan-300 px-2 py-0.5 rounded">
-                            *.puter.site
-                          </span>
-                        </div>
-                        <h6 className="font-bold text-sm text-slate-100">Global Edge CDN Deployment</h6>
-                        <p className="text-xs text-slate-400 leading-relaxed">
-                          Rollup দ্বারা অপটিমাইজ করা লাইটওয়েট ফ্রন্টএন্ড বান্ডেল কোনো মাসিক হোস্টিং ফি ছাড়া সরাসরি Puter গ্লোবাল এজ নেটওয়ার্কে হোস্ট করুন।
-                        </p>
-                      </div>
-
-                      <div className="space-y-2.5">
-                        <pre className="p-3 bg-slate-950/60 border border-slate-800 rounded-lg text-[11px] font-mono text-cyan-300 overflow-x-auto leading-relaxed">
-                          puter.hosting.create("inctl-wash-erp", "dist/")
-                        </pre>
-
-                        <div className="flex items-center justify-between p-2.5 bg-slate-800/60 rounded-lg border border-slate-700 text-xs text-slate-300">
-                          <span className="text-slate-400">Free Subdomain:</span>
-                          <span className="font-mono text-cyan-400 font-bold">inctl-wash-erp.puter.site</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Step-by-Step Architecture Details */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {/* Card A: Serverless Technology Benefits */}
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-4">
-                    <h5 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                      <Layers size={16} className="text-amber-600" />
-                      {guideLang === "bn" ? "Puter Serverless প্রযুক্তির সুবিধা" : "Puter Serverless Technology Benefits"}
-                    </h5>
-                    <ol className="text-xs text-slate-600 space-y-2 list-decimal list-inside leading-relaxed">
-                      <li><strong>Zero Infrastructure Cost:</strong> কোনো ক্লাউড সার্ভার বা মাসিক বিল ছাড়া ১০০% সার্ভারলেস সমাধান।</li>
-                      <li><strong>No Credentials Exposure:</strong> কোনো ডাটাবেজ সিক্রেট কি বা পাসওয়ার্ড ফ্রন্টএন্ডে এক্সপোজ হয় না।</li>
-                      <li><strong>Serverless Key-Value (puter.kv):</strong> লাইটওয়েট স্টেট ও মেট্রিক্স সরাসরি ব্রাউজার থেকে এজ স্টোরেজে সিঙ্ক।</li>
-                      <li><strong>On-Demand Dynamic Loading:</strong> অপটিমাইজড Rollup আর্কিটেকচার দ্বারা পুটার SDK শুধুমাত্র প্রয়োজনের সময় অন-ডিমান্ড লোড হয়, মূল অ্যাপের গতি অক্ষুণ্ণ রাখে।</li>
-                    </ol>
-                  </div>
-
-                  {/* Card B: Build & Deploy CLI Snippet */}
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-4">
-                    <div className="flex items-center justify-between">
-                      <h5 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                        <Terminal size={16} className="text-slate-800" />
-                        {guideLang === "bn" ? "সার্ভারলেস ডেপ্লয়মেন্ট কমান্ড" : "Serverless Deployment CLI"}
-                      </h5>
-                      <button
-                        onClick={handleCopyPuterDeploy}
-                        className="text-[11px] font-bold text-amber-700 hover:text-amber-900 flex items-center gap-1"
-                      >
-                        {copiedPuterDeploy ? <Check size={12} /> : <Copy size={12} />}
-                        {copiedPuterDeploy ? "Copied" : "Copy"}
-                      </button>
-                    </div>
-                    <pre className="bg-slate-900 text-amber-300 p-3 rounded-lg text-[11px] font-mono overflow-x-auto leading-relaxed">
-# 1. Build ultra-light Rollup bundle
-npm run build
-
-# 2. Deploy to Puter Serverless Edge CDN
-puter.hosting.create("inctl-wash-erp", "dist/")
-                    </pre>
-                    <p className="text-[11px] text-slate-500">
-                      আপনার অ্যাপটি গ্লোবাল এজ নেটওয়ার্ক থেকে কয়েক মিলি-সেকেন্ডে লোড হবে।
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
 
             {/* Guide 1: Cloudflare Tunnel */}
             {activeOnlineGuide === "tunnel" && (
@@ -1816,6 +1584,7 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
                   <tr>
                     <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">User Details</th>
                     <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Access Role</th>
+                    <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Allowed ERP Modules</th>
                     <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest">Status</th>
                     <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-widest text-right">Actions</th>
                   </tr>
@@ -1823,23 +1592,27 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
                 <tbody className="divide-y divide-slate-100">
                   {loadingUsers ? (
                     <tr>
-                      <td colSpan={4} className="px-6 py-12 text-center text-slate-400">Loading directory...</td>
+                      <td colSpan={5} className="px-6 py-12 text-center text-slate-400">Loading directory...</td>
                     </tr>
                   ) : users.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="px-6 py-12 text-center text-slate-400 font-medium italic">No users registered yet</td>
+                      <td colSpan={5} className="px-6 py-12 text-center text-slate-400 font-medium italic">No users registered yet</td>
                     </tr>
                   ) : (
                     users.map(user => {
-                      const isRowSuperAdmin = user.username.toLowerCase() === "tanzirerp" || user.role === "super_admin";
-                      const canModifyRow = isAdmin && !isRowSuperAdmin && (isSuperAdmin || user.role !== "admin");
+                      const normRole = normalizeRole(user.role, user.username);
+                      const roleMeta = getRoleMeta(normRole, user.username);
+                      const isRowSuperAdmin = normRole === "super_admin";
+                      const isAllUnitRole = normRole === "super_admin" || normRole === "admin" || normRole === "wash_md";
+                      const canModifyRow = isAdmin && !isRowSuperAdmin && (isSuperAdmin || normRole !== "admin");
+                      const userUnits = normalizeAllowedUnits(user.allowed_units, normRole);
                       
                       return (
                         <tr key={user.id} className="hover:bg-slate-50/50 transition-colors">
                           <td className="px-6 py-4">
                             <div className="flex items-center gap-3">
                               <div className={cn(
-                                "w-9 h-9 rounded-full flex items-center justify-center font-bold uppercase",
+                                "w-9 h-9 rounded-full flex items-center justify-center font-bold uppercase shrink-0",
                                 isRowSuperAdmin ? "bg-amber-100 text-amber-800 border-2 border-amber-300" : "bg-slate-200 text-slate-600"
                               )}>
                                 {user.username.charAt(0)}
@@ -1849,12 +1622,7 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
                                   <p className="font-bold text-slate-900 uppercase tracking-tight">{user.username}</p>
                                   {isRowSuperAdmin && (
                                     <span className="bg-amber-100 text-amber-800 text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider border border-amber-200">
-                                      Super Admin 👑
-                                    </span>
-                                  )}
-                                  {user.username.toLowerCase() === "admin" && (
-                                    <span className="bg-slate-100 text-slate-800 text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider border border-slate-200">
-                                      System Admin
+                                      Super Admin
                                     </span>
                                   )}
                                 </div>
@@ -1865,41 +1633,71 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
                           <td className="px-6 py-4">
                             {canModifyRow ? (
                               <select 
-                                value={user.role}
+                                value={normRole}
                                 onChange={(e) => handleUpdateRole(user.id, e.target.value)}
                                 className={cn(
-                                  "text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest border-2 transition-all cursor-pointer hover:shadow-sm",
-                                  user.role === 'wash_md' ? "bg-emerald-50 text-emerald-700 border-emerald-300" :
-                                  user.role === 'wash_manager' ? "bg-teal-50 text-teal-700 border-teal-300" :
-                                  user.role === 'admin' ? "bg-red-50 text-red-700 border-red-200" :
-                                  user.role === 'editor' ? "bg-amber-50 text-amber-700 border-amber-200" :
-                                  user.role === 'operator' ? "bg-purple-50 text-purple-700 border-purple-200" :
-                                  "bg-blue-50 text-blue-700 border-blue-200"
+                                  "text-[10px] font-black px-3 py-1.5 rounded-lg uppercase tracking-wider border transition-all cursor-pointer",
+                                  roleMeta.badgeClass
                                 )}
                               >
-                                {isSuperAdmin && <option value="admin">System Admin</option>}
-                                {user.role === 'admin' && !isSuperAdmin && <option value="admin">System Admin</option>}
-                                <option value="wash_md">Wash MD (Financial Access)</option>
-                                <option value="wash_manager">Wash Manager (Financial Access)</option>
-                                <option value="editor">Editor (Normal User)</option>
-                                <option value="operator">Data Entry Operator</option>
-                                <option value="viewer">Viewer (Normal User)</option>
+                                {ASSIGNABLE_ROLES.filter((r) => isSuperAdmin || r !== "admin" || normRole === "admin").map((r) => (
+                                  <option key={r} value={r}>
+                                    {ERP_ROLE_CATALOG[r].label}
+                                  </option>
+                                ))}
                               </select>
                             ) : (
                               <span className={cn(
-                                "text-[10px] font-black px-3 py-1.5 rounded-full uppercase tracking-widest border-2 inline-block opacity-80",
-                                user.role === 'wash_md' ? "bg-emerald-50 text-emerald-700 border-emerald-300" :
-                                user.role === 'wash_manager' ? "bg-teal-50 text-teal-700 border-teal-300" :
-                                user.role === 'admin' ? "bg-red-50 text-red-700 border-red-200" :
-                                user.role === 'editor' ? "bg-amber-50 text-amber-700 border-amber-200" :
-                                user.role === 'operator' ? "bg-purple-50 text-purple-700 border-purple-200" :
-                                "bg-blue-50 text-blue-700 border-blue-200"
+                                "text-[10px] font-black px-3 py-1.5 rounded-lg uppercase tracking-wider border inline-block opacity-85",
+                                roleMeta.badgeClass
                               )}>
-                                {user.role === 'wash_md' ? 'WASH MD' :
-                                 user.role === 'wash_manager' ? 'WASH MANAGER' :
-                                 user.role === 'operator' ? 'DATA ENTRY OPERATOR' :
-                                 user.role}
+                                {roleMeta.shortLabel}
                               </span>
+                            )}
+                          </td>
+                          <td className="px-6 py-4">
+                            {isAllUnitRole ? (
+                              <span className="text-[10px] font-mono font-bold px-2 py-1 rounded bg-slate-900 text-white">
+                                ALL MODULES
+                              </span>
+                            ) : (
+                              <div className="flex flex-wrap gap-1 max-w-xs">
+                                <button
+                                  type="button"
+                                  disabled={!canModifyRow}
+                                  onClick={() => handleToggleUserUnit(user, "all")}
+                                  className={cn(
+                                    "text-[10px] font-bold px-2 py-0.5 rounded border transition-colors",
+                                    userUnits[0] === "all"
+                                      ? "bg-slate-900 text-white border-slate-900"
+                                      : "bg-white text-slate-500 border-slate-200 hover:border-slate-400",
+                                    canModifyRow ? "cursor-pointer" : "opacity-60 cursor-default"
+                                  )}
+                                >
+                                  All
+                                </button>
+                                {ALL_ERP_UNIT_SCOPES.map((scope) => {
+                                  const active = userUnits[0] !== "all" && (userUnits as ErpUnitScope[]).includes(scope.key);
+                                  return (
+                                    <button
+                                      key={scope.key}
+                                      type="button"
+                                      disabled={!canModifyRow}
+                                      onClick={() => handleToggleUserUnit(user, scope.key)}
+                                      className={cn(
+                                        "text-[10px] font-semibold px-2 py-0.5 rounded border transition-colors",
+                                        active
+                                          ? "bg-blue-600 text-white border-blue-600"
+                                          : "bg-white text-slate-500 border-slate-200 hover:border-blue-300",
+                                        canModifyRow ? "cursor-pointer" : "opacity-60 cursor-default"
+                                      )}
+                                      title={scope.label}
+                                    >
+                                      {scope.shortLabel}
+                                    </button>
+                                  );
+                                })}
+                              </div>
                             )}
                           </td>
                           <td className="px-6 py-4">
@@ -2687,29 +2485,88 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Primary Role</label>
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">Primary ERP Role</label>
                   <select 
                     value={newUser.role}
-                    onChange={e => setNewUser({...newUser, role: e.target.value as any})}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none font-bold"
+                    onChange={e => {
+                      const selectedRole = e.target.value as ErpUserRole;
+                      setNewUser({
+                        ...newUser,
+                        role: selectedRole,
+                        allowed_units: ERP_ROLE_CATALOG[selectedRole].defaultUnits,
+                      });
+                    }}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none font-bold text-sm"
                   >
-                    {isSuperAdmin && <option value="admin">Administrator (Full Access)</option>}
-                    <option value="wash_md">Wash MD (Managing Director - Financial Metrics Access)</option>
-                    <option value="wash_manager">Wash Manager (Operations & Financial Access)</option>
-                    <option value="editor">Editor (Normal User - No Financial Access)</option>
-                    <option value="operator">Data Entry Operator (Daily Logs - No Financial Access)</option>
-                    <option value="viewer">Viewer (Normal User - Read Only)</option>
+                    {ASSIGNABLE_ROLES.filter((r) => isSuperAdmin || r !== "admin").map((r) => (
+                      <option key={r} value={r}>
+                        {ERP_ROLE_CATALOG[r].label}
+                      </option>
+                    ))}
                   </select>
-                  {!isSuperAdmin && (
-                    <p className="text-[10px] text-slate-400 mt-1">
-                      * Only the Super User (<strong>super_admin</strong>) can whitelist another Administrator.
-                    </p>
-                  )}
+                  <p className="text-[11px] text-slate-500 leading-snug">
+                    {ERP_ROLE_CATALOG[newUser.role]?.description}
+                  </p>
                 </div>
+
+                {newUser.role !== "admin" && newUser.role !== "wash_md" && (
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                      Allowed ERP Modules
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setNewUser({ ...newUser, allowed_units: ["all"] })}
+                        className={cn(
+                          "px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer",
+                          newUser.allowed_units[0] === "all"
+                            ? "bg-slate-900 text-white border-slate-900"
+                            : "bg-slate-50 text-slate-600 border-slate-200"
+                        )}
+                      >
+                        All Units
+                      </button>
+                      {ALL_ERP_UNIT_SCOPES.map((scope) => {
+                        const active =
+                          newUser.allowed_units[0] !== "all" &&
+                          (newUser.allowed_units as ErpUnitScope[]).includes(scope.key);
+                        return (
+                          <button
+                            key={scope.key}
+                            type="button"
+                            onClick={() => {
+                              if (newUser.allowed_units[0] === "all") {
+                                setNewUser({ ...newUser, allowed_units: [scope.key] });
+                              } else {
+                                const list = newUser.allowed_units as ErpUnitScope[];
+                                const next = list.includes(scope.key)
+                                  ? list.filter((u) => u !== scope.key)
+                                  : [...list, scope.key];
+                                setNewUser({
+                                  ...newUser,
+                                  allowed_units: next.length > 0 ? next : ["all"],
+                                });
+                              }
+                            }}
+                            className={cn(
+                              "px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer",
+                              active
+                                ? "bg-blue-600 text-white border-blue-600"
+                                : "bg-slate-50 text-slate-600 border-slate-200 hover:border-blue-300"
+                            )}
+                          >
+                            {scope.shortLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex items-center gap-2 p-3 bg-blue-50 rounded-lg text-[10px] text-blue-700 font-medium italic">
                   <ShieldAlert size={14} className="shrink-0" />
-                  User will be whitelisted immediately on the active database engine.
+                  User role and module scopes will be enforced immediately across UI and API routes.
                 </div>
 
                 <div className="flex gap-3 pt-4">

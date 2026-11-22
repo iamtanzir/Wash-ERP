@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Loader2, RefreshCw } from "lucide-react";
+import { Loader2, Lock, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../contexts/AuthContext";
 import type { BusinessUnitKey, ErpSubModuleKey, ErpSuiteState } from "../erp-root/types";
@@ -17,13 +17,16 @@ function normalizeUnitParam(param?: string): BusinessUnitKey {
 export default function IndustrialErpSuite() {
   const { unitKey } = useParams<{ unitKey?: string }>();
   const navigate = useNavigate();
-  const { isEditor, getRoleDisplayName } = useAuth();
+  const { isEditor, canApproveWorkflows, canAccessUnit, getRoleDisplayName } = useAuth();
 
   const activeUnit = normalizeUnitParam(unitKey);
   const [activeSubModule, setActiveSubModule] = useState<ErpSubModuleKey>("core-master-data");
   const [state, setState] = useState<ErpSuiteState | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  const accessibleUnits = BUSINESS_UNITS.filter((u) => canAccessUnit(u.key));
+  const isUnitAuthorized = activeUnit === "all" || canAccessUnit(activeUnit);
 
   const loadState = useCallback(async (silent = false) => {
     if (silent) setRefreshing(true);
@@ -62,6 +65,10 @@ export default function IndustrialErpSuite() {
   }, [activeUnit, activeSubModule]);
 
   const handleSelectUnit = (unit: BusinessUnitKey, sub?: ErpSubModuleKey) => {
+    if (unit !== "all" && !canAccessUnit(unit)) {
+      toast.error("Your role does not have access to this Business Unit.");
+      return;
+    }
     if (sub) setActiveSubModule(sub);
     else if (unit !== "all") {
       const firstSub = getSubModulesForUnit(unit)[0];
@@ -83,7 +90,7 @@ export default function IndustrialErpSuite() {
             ERP SYSTEM — All-in-One Industrial Architecture
           </h1>
           <p className="text-xs text-slate-500">
-            Select a domain to manage Core Modules, Pluggable Business Units, and Cross-Unit Handoffs.
+            Select an authorized domain to manage Core Modules, Pluggable Business Units, and Cross-Unit Handoffs.
           </p>
         </div>
 
@@ -100,7 +107,7 @@ export default function IndustrialErpSuite() {
             >
               Architecture Map
             </button>
-            {BUSINESS_UNITS.map((u) => (
+            {accessibleUnits.map((u) => (
               <button
                 key={u.key}
                 type="button"
@@ -130,7 +137,24 @@ export default function IndustrialErpSuite() {
       </div>
 
       {/* Main Content */}
-      {loading || !state ? (
+      {!isUnitAuthorized ? (
+        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3 max-w-lg mx-auto">
+          <div className="w-12 h-12 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto">
+            <Lock size={22} />
+          </div>
+          <h2 className="text-base font-bold text-slate-900">Business Unit Access Restricted</h2>
+          <p className="text-xs text-slate-600">
+            Your assigned role (<span className="font-semibold text-slate-900">{getRoleDisplayName()}</span>) does not include access to the <span className="font-mono font-semibold">{activeUnit}</span> module. Ask your Super Admin to enable this unit in User Management.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate("/erp-suite")}
+            className="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer"
+          >
+            Back to Architecture Map
+          </button>
+        </div>
+      ) : loading || !state ? (
         <div className="bg-white border border-slate-200 rounded-xl py-20 flex flex-col items-center justify-center gap-2">
           <Loader2 className="w-7 h-7 animate-spin text-blue-600" />
           <p className="text-xs font-semibold text-slate-500">Loading ERP SYSTEM modules...</p>
@@ -147,7 +171,8 @@ export default function IndustrialErpSuite() {
           activeSubModule={activeSubModule}
           onSelectSubModule={setActiveSubModule}
           state={state}
-          canEdit={isEditor}
+          canEdit={isEditor && canAccessUnit(activeUnit)}
+          canApprove={canApproveWorkflows && canAccessUnit(activeUnit)}
           onRefresh={() => loadState(true)}
           onJumpToUnit={(u, sub) => handleSelectUnit(u, sub)}
         />

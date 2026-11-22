@@ -1,12 +1,22 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
 import { toast } from "sonner";
+import {
+  canAccessUnitScope,
+  getRoleMeta,
+  normalizeAllowedUnits,
+  normalizeRole,
+  type ErpUnitScope,
+  type ErpUserRole,
+  type RoleMetadata,
+} from "../lib/rbac";
 
-export type UserRole = "super_admin" | "admin" | "wash_md" | "wash_manager" | "editor" | "viewer" | "operator";
+export type UserRole = ErpUserRole;
 
 export interface AuthUser {
   id: string;
   username: string;
   role: UserRole | string;
+  allowed_units?: ErpUnitScope[] | ["all"];
   title?: string;
   department?: string;
 }
@@ -14,9 +24,14 @@ export interface AuthUser {
 export interface AuthContextType {
   user: AuthUser | null;
   loading: boolean;
+  normalizedRole: ErpUserRole;
+  roleMeta: RoleMetadata;
+  allowedUnits: ErpUnitScope[] | ["all"];
+  canAccessUnit: (unit: ErpUnitScope) => boolean;
   isAdmin: boolean;
   isSuperAdmin: boolean;
   isEditor: boolean;
+  canApproveWorkflows: boolean;
   isWashMD: boolean;
   isWashManager: boolean;
   isOperator: boolean;
@@ -27,130 +42,145 @@ export interface AuthContextType {
   refreshUser: () => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextType>({ 
-    user: null, 
-    loading: true, 
-    isAdmin: false, 
-    isSuperAdmin: false,
-    isEditor: false,
-    isWashMD: false,
-    isWashManager: false,
-    isOperator: false,
-    isViewer: false,
-    canViewFinancialMetrics: false,
-    getRoleDisplayName: () => "Viewer",
-    logout: async () => {},
-    refreshUser: async () => {} 
+const DEFAULT_ROLE_META = getRoleMeta("viewer");
+
+const AuthContext = createContext<AuthContextType>({
+  user: null,
+  loading: true,
+  normalizedRole: "viewer",
+  roleMeta: DEFAULT_ROLE_META,
+  allowedUnits: ["all"],
+  canAccessUnit: () => false,
+  isAdmin: false,
+  isSuperAdmin: false,
+  isEditor: false,
+  canApproveWorkflows: false,
+  isWashMD: false,
+  isWashManager: false,
+  isOperator: false,
+  isViewer: true,
+  canViewFinancialMetrics: false,
+  getRoleDisplayName: () => "Viewer (Read Only)",
+  logout: async () => {},
+  refreshUser: async () => {},
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchUser = async () => {
+  const fetchUser = useCallback(async () => {
     try {
-      console.log("Fetching user...");
-      const token = typeof window !== 'undefined' ? localStorage.getItem("erp_token") : null;
+      const token = typeof window !== "undefined" ? localStorage.getItem("erp_token") : null;
       const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-      
+
       const res = await fetch("/api/me", {
-        credentials: 'include',
-        headers
+        credentials: "include",
+        headers,
       });
       if (res.ok) {
         const data = await res.json();
-        console.log("User fetched successfully:", data.user);
-        setUser(data.user);
+        setUser(data.user || null);
       } else {
-        console.warn("User fetch failed with status:", res.status);
-        if (res.status === 401) {
+        if (res.status === 401 || res.status === 403) {
           localStorage.removeItem("erp_token");
         }
         setUser(null);
       }
-    } catch (error) {
-      console.error("User fetch error:", error);
+    } catch {
       setUser(null);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchUser();
-  }, []);
+  }, [fetchUser]);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       localStorage.removeItem("erp_token");
       await fetch("/api/logout", { method: "POST", credentials: "include" });
-    } catch (e) {
-      console.warn("Logout request failed:", e);
+    } catch {
+      // Ignore network errors during logout cleanup
     } finally {
       setUser(null);
       toast.success("Logged out");
     }
-  };
+  }, []);
 
-  const usernameLower = user?.username?.trim().toLowerCase() || "";
-  const roleLower = (user?.role || "").trim().toLowerCase();
-  const isSuperAdmin = roleLower === "super_admin" || usernameLower === "tanzirerp";
+  const normalizedRole = useMemo(
+    () => normalizeRole(user?.role, user?.username),
+    [user?.role, user?.username]
+  );
 
-  // Wash MD Role (Managing Director)
-  const isWashMD = 
-    isSuperAdmin || 
-    roleLower === "wash_md" || 
-    (roleLower === "admin" && !usernameLower.includes("operator") && !usernameLower.includes("viewer")) ||
-    usernameLower.includes("washmd") ||
-    usernameLower === "md";
+  const roleMeta = useMemo(() => getRoleMeta(user?.role, user?.username), [user?.role, user?.username]);
 
-  // Wash Manager Role
-  const isWashManager = 
-    roleLower === "wash_manager" || 
-    usernameLower.includes("manager") || 
-    usernameLower.includes("washmanager");
+  const allowedUnits = useMemo(
+    () => normalizeAllowedUnits(user?.allowed_units, normalizedRole),
+    [user?.allowed_units, normalizedRole]
+  );
 
-  // Data Entry Operator
-  const isOperator = roleLower === "operator" || usernameLower.includes("operator");
+  const canAccessUnit = useCallback(
+    (unit: ErpUnitScope) => canAccessUnitScope(normalizedRole, allowedUnits, unit),
+    [normalizedRole, allowedUnits]
+  );
 
-  // Normal Viewer / Normal User
-  const isViewer = roleLower === "viewer" || usernameLower.includes("viewer");
+  const isSuperAdmin = normalizedRole === "super_admin";
+  const isWashMD = isSuperAdmin || normalizedRole === "wash_md";
+  const isWashManager = normalizedRole === "wash_manager";
+  const isOperator = normalizedRole === "operator";
+  const isViewer = normalizedRole === "viewer";
+  const isAdmin = roleMeta.isAdminLevel;
+  const isEditor = roleMeta.canEdit;
+  const canApproveWorkflows = roleMeta.canApprove;
+  const canViewFinancialMetrics = roleMeta.canViewFinancials;
 
-  // Normal User / Data Entry Operators check
-  const isNormalUserOrOperator = isOperator || isViewer || (roleLower === "editor" && !isWashMD && !isWashManager);
+  const getRoleDisplayName = useCallback(() => roleMeta.label, [roleMeta.label]);
 
-  // Financial Metrics access rule:
-  // ONLY shown for Wash MD or Wash Manager. Normal users and data entry operators DO NOT have access.
-  const canViewFinancialMetrics = !isNormalUserOrOperator && (isWashMD || isWashManager || isSuperAdmin);
-
-  const isAdmin = user?.role === "admin" || isWashMD || isSuperAdmin;
-  const isEditor = isAdmin || isWashManager || user?.role === "editor";
-
-  const getRoleDisplayName = () => {
-    if (isSuperAdmin) return "Super User (Owner)";
-    if (roleLower === "wash_md" || usernameLower.includes("washmd") || usernameLower === "md") return "Wash MD (Managing Director)";
-    if (roleLower === "wash_manager" || usernameLower.includes("manager")) return "Wash Manager";
-    if (roleLower === "admin") return "System Admin";
-    if (roleLower === "operator" || usernameLower.includes("operator")) return "Data Entry Operator";
-    if (roleLower === "editor") return "Editor (Normal User)";
-    return "Viewer (Normal User)";
-  };
-
-  const value = {
-    user,
-    loading,
-    isAdmin,
-    isSuperAdmin,
-    isEditor,
-    isWashMD,
-    isWashManager,
-    isOperator,
-    isViewer,
-    canViewFinancialMetrics,
-    getRoleDisplayName,
-    logout,
-    refreshUser: fetchUser
-  };
+  const value = useMemo<AuthContextType>(
+    () => ({
+      user,
+      loading,
+      normalizedRole,
+      roleMeta,
+      allowedUnits,
+      canAccessUnit,
+      isAdmin,
+      isSuperAdmin,
+      isEditor,
+      canApproveWorkflows,
+      isWashMD,
+      isWashManager,
+      isOperator,
+      isViewer,
+      canViewFinancialMetrics,
+      getRoleDisplayName,
+      logout,
+      refreshUser: fetchUser,
+    }),
+    [
+      user,
+      loading,
+      normalizedRole,
+      roleMeta,
+      allowedUnits,
+      canAccessUnit,
+      isAdmin,
+      isSuperAdmin,
+      isEditor,
+      canApproveWorkflows,
+      isWashMD,
+      isWashManager,
+      isOperator,
+      isViewer,
+      canViewFinancialMetrics,
+      getRoleDisplayName,
+      logout,
+      fetchUser,
+    ]
+  );
 
   return <AuthContext.Provider value={value}>{!loading && children}</AuthContext.Provider>;
 }

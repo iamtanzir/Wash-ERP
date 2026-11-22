@@ -10,7 +10,6 @@ import ProtectedRoute from './components/ProtectedRoute';
 import { AuthProvider } from './contexts/AuthContext';
 import { Toaster } from 'sonner';
 import { Loader2 } from 'lucide-react';
-import { MotionConfig } from 'motion/react';
 
 // Code-splitting with Rollup dynamic imports
 const Login = lazy(() => import('./pages/Login'));
@@ -46,9 +45,8 @@ function PageFallback() {
 
 export default function App() {
   return (
-    <MotionConfig reducedMotion="user">
-      <AuthProvider>
-        <BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
           <Toaster position="top-right" richColors />
           <Suspense fallback={<PageFallback />}>
             <Routes>
@@ -85,8 +83,7 @@ export default function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
-        </BrowserRouter>
-      </AuthProvider>
-    </MotionConfig>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }

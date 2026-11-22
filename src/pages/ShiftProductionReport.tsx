@@ -14,7 +14,6 @@ import {
   Layers,
   Calendar
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
 import { api, Order } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
@@ -361,7 +360,8 @@ export default function ShiftProductionReport() {
     }
   };
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
+    const XLSX = await import('xlsx');
     if (selectedShift === 'ALL') {
       const sheetRows = consolidatedDaySummary.perShift.map(s => ({
         Shift: s.label,

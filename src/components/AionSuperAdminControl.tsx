@@ -92,15 +92,15 @@ export default function AionSuperAdminControl() {
     },
     {
       id: 'node-cloud-relay',
-      name: 'Puter Serverless Global Relay',
-      location: 'US-East / Global Edge',
+      name: 'Cloudflare Tunnel Global Relay',
+      location: 'Asia-Southeast / Global Edge',
       type: 'Cloud Relay',
-      ipAddress: 'https://inctl-wash-erp.puter.site',
+      ipAddress: 'https://erp.factory-tunnel.trycloudflare.com',
       status: 'online',
-      latencyMs: 85,
+      latencyMs: 42,
       cpuUsagePct: 11,
       activeUsers: 32,
-      dbEngine: 'Puter.KV'
+      dbEngine: 'Turso Cloud LibSQL'
     }
   ]);
 
@@ -277,7 +277,7 @@ export default function AionSuperAdminControl() {
               Connected Global Factory Nodes ({nodes.length})
             </h3>
             <p className="text-xs text-slate-500">
-              Real-time Tailscale mesh node metrics across Dhaka HQ, Gazipur Wash Plant, Chittagong Port, and Puter Cloud Relay.
+              Real-time Tailscale mesh node metrics across Dhaka HQ, Gazipur Wash Plant, Chittagong Port, and Cloudflare Cloud Relay.
             </p>
           </div>
           <button

@@ -16,7 +16,6 @@ import {
   RotateCcw,
   Calendar
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
 import { api } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
@@ -842,7 +841,8 @@ export default function WashRejectionReport() {
   };
 
   // Export Multi-Sheet Excel: preserves 3 core sheets + adds Stage Summary & Defect Pareto sheets
-  const handleExportWorkbook = () => {
+  const handleExportWorkbook = async () => {
+    const XLSX = await import('xlsx');
     const wb = XLSX.utils.book_new();
     const titlePrefix = selectedBuyer === 'ALL' ? 'ALL BUYERS' : selectedBuyer.toUpperCase();
     const exportSizeCols = activeTableSizeColumns;
@@ -997,6 +997,7 @@ export default function WashRejectionReport() {
     const file = e.target.files?.[0];
     if (!file || !canEdit) return;
     try {
+      const XLSX = await import('xlsx');
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf, { type: 'array' });
       const ws = wb.Sheets[wb.SheetNames[0]];

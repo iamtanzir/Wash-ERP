@@ -19,7 +19,6 @@ import {
   BookOpen,
   Lock
 } from "lucide-react";
-import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { cn } from "../lib/utils";
@@ -271,8 +270,9 @@ export default function OpenSourceErpHub() {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (ev) => {
+    reader.onload = async (ev) => {
       try {
+        const XLSX = await import("xlsx");
         const data = new Uint8Array(ev.target?.result as ArrayBuffer);
         const wb = XLSX.read(data, { type: "array" });
         const sheet = wb.Sheets[wb.SheetNames[0]];
@@ -533,8 +533,9 @@ export default function OpenSourceErpHub() {
     }
   };
 
-  const handleExportFreeSqlExcel = () => {
+  const handleExportFreeSqlExcel = async () => {
     if (!freeSqlResult?.rows?.length) return toast.error("No result rows to export.");
+    const XLSX = await import("xlsx");
     const ws = XLSX.utils.json_to_sheet(freeSqlResult.rows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "FreeSQL_Result");

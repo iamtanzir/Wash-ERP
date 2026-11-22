@@ -81,6 +81,14 @@ import {
     resolveDynamicRoute
 } from "./src/server/dynamicRoutingEngine.js";
 import type { DiagramPresetId } from "./src/erp-root/routingTypes.js";
+import {
+    ASSIGNABLE_ROLES,
+    canAccessUnitScope,
+    getRoleMeta,
+    normalizeAllowedUnits,
+    normalizeRole,
+    type ErpUnitScope
+} from "./src/lib/rbac.js";
 
 let db = getDatabase();
 const app = express();
@@ -195,6 +203,7 @@ app.get(["/api/health", "/health"], (req, res) => {
 app.use(ensureDb);
 
 // Middleware: Auth Check supporting both secure iframe cookies and Bearer headers
+// Hydrates fresh role, status, and allowed_units from DB so revocations & role edits take effect immediately.
 const authenticate = async (req: any, res: any, next: any) => {
     let token = req.cookies?.auth_token;
     
@@ -211,7 +220,24 @@ const authenticate = async (req: any, res: any, next: any) => {
 
     try {
         const { payload } = await jwtVerify(token, JWT_SECRET);
-        req.user = payload;
+        const userId = String(payload.id || payload.username || "").trim().toLowerCase();
+        let dbUser: any = null;
+        if (userId) {
+            dbUser = await db.getDoc("users", userId).catch(() => null);
+        }
+        if (dbUser && dbUser.status && dbUser.status !== "active") {
+            return res.status(403).json({ error: "Account deactivated" });
+        }
+        const effectiveRole = normalizeRole(dbUser?.role || (payload.role as string), dbUser?.username || (payload.username as string));
+        const effectiveUnits = normalizeAllowedUnits(dbUser?.allowed_units ?? payload.allowed_units, effectiveRole);
+
+        req.user = {
+            id: dbUser?.id || payload.id,
+            username: dbUser?.username || payload.username,
+            role: effectiveRole,
+            allowed_units: effectiveUnits,
+            status: dbUser?.status || "active"
+        };
         next();
     } catch (error) {
         res.status(401).json({ error: "Invalid session" });
@@ -226,11 +252,13 @@ const authorize = (roles: string[]) => {
         if (isSuperAdminUser(req.user)) {
             return next();
         }
-        const userRole = (req.user.role || "").toLowerCase();
-        const hasAccess = 
-            roles.includes(userRole) || 
-            (roles.includes("admin") && (userRole === "admin" || userRole === "wash_md")) ||
-            (roles.includes("editor") && (userRole === "admin" || userRole === "wash_md" || userRole === "wash_manager"));
+        const effectiveRole = normalizeRole(req.user.role, req.user.username);
+        const meta = getRoleMeta(effectiveRole, req.user.username);
+        const hasAccess =
+            roles.includes(effectiveRole) ||
+            (roles.includes("admin") && meta.isAdminLevel) ||
+            (roles.includes("editor") && meta.canEdit) ||
+            (roles.includes("approver") && meta.canApprove);
 
         if (!hasAccess) {
             return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
@@ -384,11 +412,15 @@ const handleLogin = async (req: any, res: any) => {
 
         console.log(`[AUTH] Login successful: ${username}`);
 
+        const effectiveRole = normalizeRole(userData.role, userData.username);
+        const allowedUnits = normalizeAllowedUnits(userData.allowed_units, effectiveRole);
+
         // Create JWT token
         const token = await new SignJWT({
             id: userData.id,
             username: userData.username,
-            role: userData.role
+            role: effectiveRole,
+            allowed_units: allowedUnits
         })
         .setProtectedHeader({ alg: "HS256" })
         .setIssuedAt()
@@ -416,7 +448,8 @@ const handleLogin = async (req: any, res: any) => {
             user: {
                 id: userData.id,
                 username: userData.username,
-                role: userData.role
+                role: effectiveRole,
+                allowed_units: allowedUnits
             }
         });
 
@@ -1981,7 +2014,12 @@ app.get("/api/admin/users", authenticate, authorize(["admin"]), async (req, res)
         const users = await db.getDocs("users");
         const sanitizedUsers = users.map(user => {
             const { password_hash, ...rest } = user;
-            return rest;
+            const role = normalizeRole(rest.role, rest.username);
+            return {
+                ...rest,
+                role,
+                allowed_units: normalizeAllowedUnits(rest.allowed_units, role)
+            };
         });
         res.json(sanitizedUsers);
     } catch (error) {
@@ -1990,10 +2028,10 @@ app.get("/api/admin/users", authenticate, authorize(["admin"]), async (req, res)
 });
 
 app.post("/api/admin/users", authenticate, authorize(["admin"]), async (req, res) => {
-    const { username, password, role } = req.body || {};
+    const { username, password, role, allowed_units } = req.body || {};
     const normalizedUsername = String(username || "").trim().toLowerCase();
-    const normalizedRole = String(role || "").trim().toLowerCase();
-    if (!normalizedUsername || !password || !normalizedRole) return res.status(400).json({ error: "Missing fields" });
+    const rawRole = String(role || "").trim().toLowerCase();
+    if (!normalizedUsername || !password || !rawRole) return res.status(400).json({ error: "Missing fields" });
 
     if (String(password).length < 6) {
         return res.status(400).json({ error: "Password must be at least 6 characters." });
@@ -2002,14 +2040,21 @@ app.post("/api/admin/users", authenticate, authorize(["admin"]), async (req, res
     const currentUser = (req as any).user;
     const isSuperAdmin = isSuperAdminUser(currentUser);
 
-    if (normalizedRole === "super_admin") {
+    if (rawRole === "super_admin") {
         return res.status(403).json({ error: "Super User (super_admin) role is reserved strictly for first-time initial setup." });
     }
 
+    if (!ASSIGNABLE_ROLES.includes(rawRole as any)) {
+        return res.status(400).json({ error: `Invalid ERP role: ${rawRole}` });
+    }
+
     // Only Super User can create other System Admin accounts
-    if (normalizedRole === "admin" && !isSuperAdmin) {
+    if (rawRole === "admin" && !isSuperAdmin) {
         return res.status(403).json({ error: "Only the Super User (super_admin) can create Admin accounts." });
     }
+
+    const normalizedRole = normalizeRole(rawRole, normalizedUsername);
+    const normalizedUnits = normalizeAllowedUnits(allowed_units, normalizedRole);
 
     try {
         const existingUser = await db.getDoc("users", normalizedUsername);
@@ -2021,6 +2066,7 @@ app.post("/api/admin/users", authenticate, authorize(["admin"]), async (req, res
             username: normalizedUsername,
             password_hash: hashedPassword,
             role: normalizedRole,
+            allowed_units: normalizedUnits,
             status: "active",
             created_by: currentUser.id,
             created_at: new Date().toISOString(),
@@ -2034,12 +2080,12 @@ app.post("/api/admin/users", authenticate, authorize(["admin"]), async (req, res
 
 app.patch("/api/admin/users/:id", authenticate, authorize(["admin"]), async (req, res) => {
     const { id } = req.params;
-    const { role, status, password } = req.body || {};
+    const { role, status, password, allowed_units } = req.body || {};
     
     const currentUser = (req as any).user;
     const isSuperAdmin = isSuperAdminUser(currentUser);
     const targetUserId = id.toLowerCase();
-    const normalizedRole = role ? String(role).trim().toLowerCase() : undefined;
+    const rawRole = role ? String(role).trim().toLowerCase() : undefined;
 
     if (password !== undefined && String(password).length < 6) {
         return res.status(400).json({ error: "Password must be at least 6 characters." });
@@ -2056,8 +2102,12 @@ app.patch("/api/admin/users/:id", authenticate, authorize(["admin"]), async (req
             return res.status(403).json({ error: "The Super User (super_admin) account is protected and cannot be modified or deactivated here." });
         }
 
-        if (normalizedRole === "super_admin") {
+        if (rawRole === "super_admin") {
             return res.status(403).json({ error: "Cannot assign super_admin role to additional users." });
+        }
+
+        if (rawRole && !ASSIGNABLE_ROLES.includes(rawRole as any)) {
+            return res.status(400).json({ error: `Invalid ERP role: ${rawRole}` });
         }
 
         // 2. Only Super User can modify other Admin accounts
@@ -2066,14 +2116,23 @@ app.patch("/api/admin/users/:id", authenticate, authorize(["admin"]), async (req
         }
 
         // 3. Only Super User can promote someone to Admin
-        if (normalizedRole === "admin" && !isSuperAdmin) {
+        if (rawRole === "admin" && !isSuperAdmin) {
             return res.status(403).json({ error: "Only the Super User (super_admin) can promote users to Admin." });
         }
+
+        const effectiveRole = normalizeRole(rawRole || targetUser.role, targetUser.username);
+        const nextAllowedUnits =
+            allowed_units !== undefined
+                ? normalizeAllowedUnits(allowed_units, effectiveRole)
+                : rawRole
+                    ? normalizeAllowedUnits(undefined, effectiveRole)
+                    : undefined;
 
         const passwordHash = password ? await bcrypt.hash(String(password), 10) : undefined;
 
         await db.updateDoc("users", targetUserId, {
-            ...(normalizedRole && { role: normalizedRole }),
+            ...(rawRole && { role: effectiveRole }),
+            ...(nextAllowedUnits && { allowed_units: nextAllowedUnits }),
             ...(status && { status }),
             ...(passwordHash && { password_hash: passwordHash }),
             updated_at: new Date().toISOString()
@@ -2944,8 +3003,13 @@ app.get("/api/erp-suite/state", authenticate, async (req, res) => {
     }
 });
 
-app.post("/api/erp-suite/records", authenticate, async (req: any, res) => {
+app.post("/api/erp-suite/records", authenticate, authorize(["editor"]), async (req: any, res) => {
     try {
+        const targetUnit = String(req.body?.unit || "core").toLowerCase() as ErpUnitScope;
+        const userRole = normalizeRole(req.user?.role, req.user?.username);
+        if (!canAccessUnitScope(userRole, req.user?.allowed_units, targetUnit)) {
+            return res.status(403).json({ error: `Forbidden: Your role cannot write to the '${targetUnit}' unit.` });
+        }
         const actor = req.user?.username || "operator";
         const created = await createIndustrialErpRecord(db, req.body || {}, actor);
         res.status(201).json(created);
@@ -2954,8 +3018,13 @@ app.post("/api/erp-suite/records", authenticate, async (req: any, res) => {
     }
 });
 
-app.patch("/api/erp-suite/records/:id", authenticate, async (req: any, res) => {
+app.patch("/api/erp-suite/records/:id", authenticate, authorize(["editor"]), async (req: any, res) => {
     try {
+        const targetUnit = req.body?.unit ? (String(req.body.unit).toLowerCase() as ErpUnitScope) : null;
+        const userRole = normalizeRole(req.user?.role, req.user?.username);
+        if (targetUnit && !canAccessUnitScope(userRole, req.user?.allowed_units, targetUnit)) {
+            return res.status(403).json({ error: `Forbidden: Your role cannot edit records in '${targetUnit}'.` });
+        }
         const actor = req.user?.username || "operator";
         const updated = await updateIndustrialErpRecord(db, req.params.id, req.body || {}, actor);
         res.json(updated);
@@ -2964,9 +3033,9 @@ app.patch("/api/erp-suite/records/:id", authenticate, async (req: any, res) => {
     }
 });
 
-app.delete("/api/erp-suite/records/:id", authenticate, async (req: any, res) => {
+app.delete("/api/erp-suite/records/:id", authenticate, authorize(["approver"]), async (req: any, res) => {
     try {
-        const actor = req.user?.username || "operator";
+        const actor = req.user?.username || "admin";
         await deleteIndustrialErpRecord(db, req.params.id, actor);
         res.json({ success: true });
     } catch (error: any) {
@@ -2974,7 +3043,7 @@ app.delete("/api/erp-suite/records/:id", authenticate, async (req: any, res) => 
     }
 });
 
-app.post("/api/erp-suite/handoff", authenticate, async (req: any, res) => {
+app.post("/api/erp-suite/handoff", authenticate, authorize(["editor"]), async (req: any, res) => {
     try {
         const { sourceRecordId, handoffType } = req.body || {};
         if (!sourceRecordId || !handoffType) {
@@ -2988,7 +3057,7 @@ app.post("/api/erp-suite/handoff", authenticate, async (req: any, res) => {
     }
 });
 
-app.post("/api/erp-suite/workflow/:id/decide", authenticate, async (req: any, res) => {
+app.post("/api/erp-suite/workflow/:id/decide", authenticate, authorize(["approver"]), async (req: any, res) => {
     try {
         const decision = req.body?.decision === "Rejected" ? "Rejected" : "Approved";
         const actor = req.user?.username || "admin";

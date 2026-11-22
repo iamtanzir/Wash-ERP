@@ -21,7 +21,6 @@ import {
   TrendingUp
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { queryPuterServerlessAi } from '../lib/puter';
 import ErpAiChatWidget from '../components/ErpAiChatWidget';
 
 interface MpsItem {
@@ -126,8 +125,8 @@ export default function ProactivePlan() {
   const [selectedRiskFilter, setSelectedRiskFilter] = useState<string>('all');
   const [isGenerating, setIsGenerating] = useState(false);
 
-  // Zero-Setup Keyless AI Provider Selection (FLM Free, OmniRoute, Puter Serverless)
-  const [selectedProvider, setSelectedProvider] = useState<'auto' | 'flm' | 'omniroute' | 'puter'>('auto');
+  // Zero-Setup Keyless AI Provider Selection (FLM Free, OmniRoute)
+  const [selectedProvider, setSelectedProvider] = useState<'auto' | 'flm' | 'omniroute'>('auto');
 
   // Plan Data State
   const [planData, setPlanData] = useState<PlanData | null>(null);
@@ -169,26 +168,11 @@ export default function ProactivePlan() {
     setIsGenerating(true);
 
     try {
-      if (selectedProvider === 'puter') {
-        // Run Puter Serverless Free AI directly in client
-        const prompt = `As Apparel Master Planner for ERP SYSTEM, generate an executive plan summary for ${pendingOrders.length} orders. Return a 2-sentence summary.`;
-        const aiSummary = await queryPuterServerlessAi(prompt).catch(() => "Puter Serverless AI optimized schedule across 6 sewing lines and 7 washing machines.");
-        
-        // Call backend CPM for structured schedule
-        const plan = await api.generateProactivePlan({
-          orders: pendingOrders,
-          provider: 'auto'
-        });
-        plan.provider_used = 'Puter Serverless Free AI';
-        plan.summary.executive_overview = aiSummary;
-        setPlanData(plan);
-      } else {
-        const plan = await api.generateProactivePlan({
-          orders: pendingOrders,
-          provider: selectedProvider
-        });
-        setPlanData(plan);
-      }
+      const plan = await api.generateProactivePlan({
+        orders: pendingOrders,
+        provider: selectedProvider
+      });
+      setPlanData(plan);
 
       if (notify) {
         toast.success("AI Master Production Schedule Generated Successfully");
@@ -213,7 +197,7 @@ export default function ProactivePlan() {
         prompt: textToRun,
         orders: pendingOrders,
         currentPlan: planData,
-        provider: selectedProvider === 'puter' ? 'auto' : selectedProvider
+        provider: selectedProvider
       });
       setSimulationResult(result);
       toast.success("Simulation Complete");
@@ -329,17 +313,6 @@ export default function ProactivePlan() {
               title="OmniRoute Free Keyless Gateway"
             >
               <span>🔀 OmniRoute</span>
-            </button>
-            <button
-              onClick={() => setSelectedProvider('puter')}
-              className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1 ${
-                selectedProvider === 'puter' 
-                  ? 'bg-white text-amber-700 shadow-sm border border-slate-200' 
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-              title="Puter Serverless Free AI (Zero config in browser)"
-            >
-              <span>☁️ Puter AI</span>
             </button>
           </div>
 

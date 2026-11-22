@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from "react";
 import { Plus, Trash2, Download, CheckCircle2, AlertTriangle, Calculator, RotateCcw } from "lucide-react";
-import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import {
   AQL_LOT_RANGES,
@@ -169,7 +168,8 @@ export function SamSmvCalculator() {
     setOps((prev) => prev.filter((o) => o.id !== id));
   };
 
-  const exportSmvExcel = () => {
+  const exportSmvExcel = async () => {
+    const XLSX = await import("xlsx");
     const rows = computedOps.map((o, idx) => ({
       SL: idx + 1,
       Operation: o.name,
@@ -1219,7 +1219,8 @@ export function FabricMarkerAndCostCalculators() {
     return { directDz, overheadDz, subtotalDz, profitDz, fobDz, fobPc };
   }, [costSheet]);
 
-  const exportCostSheetExcel = () => {
+  const exportCostSheetExcel = async () => {
+    const XLSX = await import("xlsx");
     const rows = [
       { Component: "Style / Buyer", Value: `${styleRef} (${buyerRef})`, "USD / Dozen": "", "USD / Piece": "" },
       { Component: "Fabric Cost", Value: "", "USD / Dozen": costSheet.fabricCostDz, "USD / Piece": Number((costSheet.fabricCostDz / 12).toFixed(3)) },

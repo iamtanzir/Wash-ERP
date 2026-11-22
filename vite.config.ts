@@ -33,18 +33,27 @@ export default defineConfig(() => {
         },
         output: {
           compact: true,
+          experimentalMinChunkSize: 10000,
           manualChunks(id) {
             if (id.includes('node_modules')) {
-              // Heavy Sheet & CSV parsing (isolated and lazy loaded on-demand)
+              // Core React runtime (long-term cached independently)
+              if (
+                id.includes('/react/') ||
+                id.includes('/react-dom/') ||
+                id.includes('/scheduler/')
+              ) {
+                return 'vendor-react';
+              }
+              // Heavy Sheet & CSV parsing (isolated and dynamically imported on click)
               if (id.includes('xlsx') || id.includes('papaparse')) {
                 return 'vendor-sheets';
               }
-              // Graphical SVG / Canvas Charts (isolated and lazy loaded)
+              // Graphical SVG / Canvas Charts (isolated and lazy loaded with chart routes)
               if (id.includes('recharts') || id.includes('d3-')) {
                 return 'vendor-charts';
               }
-              // UI Animation Engine
-              if (id.includes('motion')) {
+              // UI Animation Engine (loaded only on animated routes)
+              if (id.includes('motion') || id.includes('framer-motion')) {
                 return 'vendor-motion';
               }
               // Query & State Caching
@@ -59,9 +68,9 @@ export default defineConfig(() => {
               if (id.includes('react-router')) {
                 return 'vendor-router';
               }
-              // Parquet & Optional Cloud SDKs
-              if (id.includes('hyparquet') || id.includes('firebase') || id.includes('@supabase') || id.includes('@libsql') || id.includes('pocketbase')) {
-                return 'vendor-storage';
+              // QR Code generator (loaded only in Admin when generating QR)
+              if (id.includes('qrcode')) {
+                return 'vendor-qr';
               }
               // Lightweight UI Utilities
               if (id.includes('clsx') || id.includes('tailwind-merge') || id.includes('sonner')) {
@@ -77,6 +86,7 @@ export default defineConfig(() => {
       },
     },
     esbuild: {
+      drop: ['debugger'],
       legalComments: 'none',
       treeShaking: true,
     },

@@ -15,7 +15,6 @@ import {
   Calculator,
   HardDrive
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
 import { api } from '../lib/api';
 import { cn } from '../lib/utils';
@@ -179,7 +178,8 @@ export default function ErpAiChatWidget({ embedded = false }: { embedded?: boole
     toast.success('Support chat thread reset');
   };
 
-  const handleDownloadExcel = (sheet: ExcelSheetAttachment) => {
+  const handleDownloadExcel = async (sheet: ExcelSheetAttachment) => {
+    const XLSX = await import('xlsx');
     const aoa: (string | number)[][] = [sheet.columns, ...sheet.rows];
     if (sheet.summaryRow) {
       aoa.push(sheet.summaryRow);
