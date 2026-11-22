@@ -10,7 +10,10 @@ import {
   ShieldCheck,
   Truck,
   WashingMachine,
+  Workflow,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../contexts/AuthContext";
 import type { BusinessUnitKey, ErpSuiteState, ErpSubModuleKey } from "./types";
 import { BUSINESS_UNITS, SUB_MODULES } from "./moduleRegistry";
 
@@ -94,6 +97,8 @@ const FLOW_STAGES: Array<{
 ];
 
 export default function ArchitectureMap({ state, userRoleLabel, onSelectUnit }: ArchitectureMapProps) {
+  const navigate = useNavigate();
+  const { isSuperAdmin } = useAuth();
   const countBySub = (subKey: ErpSubModuleKey) =>
     state.records.filter((r) => r.subModule === subKey).length;
 
@@ -158,8 +163,20 @@ export default function ArchitectureMap({ state, userRoleLabel, onSelectUnit }: 
               Click any Core Module or Business Unit stage to open its live operational ledger and cross-unit handoffs.
             </p>
           </div>
-          <div className="text-xs text-slate-600 font-mono tabular-nums">
-            Active Role: <span className="font-semibold text-slate-900">{userRoleLabel}</span>
+          <div className="flex flex-wrap items-center gap-3">
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => navigate("/dynamic-routing")}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <Workflow size={14} className="text-sky-400" />
+                <span>Open DrawDB Dynamic Routing Studio</span>
+              </button>
+            )}
+            <div className="text-xs text-slate-600 font-mono tabular-nums">
+              Active Role: <span className="font-semibold text-slate-900">{userRoleLabel}</span>
+            </div>
           </div>
         </div>
 

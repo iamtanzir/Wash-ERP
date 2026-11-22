@@ -22,6 +22,7 @@ const routeImporters: Record<string, () => Promise<unknown>> = {
   "/erp-suite/wash": () => import("../pages/IndustrialErpSuite"),
   "/erp-suite/logistics": () => import("../pages/IndustrialErpSuite"),
   "/erp-suite/shared": () => import("../pages/IndustrialErpSuite"),
+  "/dynamic-routing": () => import("../pages/DynamicRoutingStudio"),
   "/open-erp": () => import("../pages/OpenSourceErpHub"),
   "/close-order": () => import("../pages/CloseOrder"),
   "/data-bank": () => import("../pages/DataBank"),

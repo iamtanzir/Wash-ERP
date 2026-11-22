@@ -72,6 +72,15 @@ import {
     executeCrossUnitHandoff,
     decideWorkflowItem
 } from "./src/server/industrialErpEngine.js";
+import {
+    getDynamicRoutingState,
+    saveDiagramBlueprint,
+    resetDiagramBlueprint,
+    upsertRouteCase,
+    deleteRouteCase,
+    resolveDynamicRoute
+} from "./src/server/dynamicRoutingEngine.js";
+import type { DiagramPresetId } from "./src/erp-root/routingTypes.js";
 
 let db = getDatabase();
 const app = express();
@@ -2987,6 +2996,90 @@ app.post("/api/erp-suite/workflow/:id/decide", authenticate, async (req: any, re
         res.json(updated);
     } catch (error: any) {
         res.status(400).json({ error: error.message || "Workflow decision failed" });
+    }
+});
+
+// ============================================================================
+// DYNAMIC ROUTING ENGINE & DRAWDB DIAGRAM STUDIO (SUPER ADMIN ONLY)
+// ============================================================================
+const VALID_DIAGRAM_PRESETS = new Set<DiagramPresetId>([
+    "master-erp",
+    "universal-process",
+    "routing-sequence"
+]);
+
+app.get("/api/routing-engine/state", authenticate, requireSuperAdmin, async (req, res) => {
+    try {
+        const state = await getDynamicRoutingState(db);
+        res.json(state);
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to load Dynamic Routing Engine state" });
+    }
+});
+
+app.put("/api/routing-engine/diagram/:diagramId", authenticate, requireSuperAdmin, async (req: any, res) => {
+    try {
+        const diagramId = String(req.params.diagramId || "") as DiagramPresetId;
+        if (!VALID_DIAGRAM_PRESETS.has(diagramId)) {
+            return res.status(400).json({ error: "Invalid diagram preset ID" });
+        }
+        const actor = req.user?.username || "super_admin";
+        const saved = await saveDiagramBlueprint(db, diagramId, req.body || {}, actor);
+        res.json(saved);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to save diagram blueprint" });
+    }
+});
+
+app.post("/api/routing-engine/reset/:diagramId", authenticate, requireSuperAdmin, async (req: any, res) => {
+    try {
+        const diagramId = String(req.params.diagramId || "") as DiagramPresetId;
+        if (!VALID_DIAGRAM_PRESETS.has(diagramId)) {
+            return res.status(400).json({ error: "Invalid diagram preset ID" });
+        }
+        const actor = req.user?.username || "super_admin";
+        const fresh = await resetDiagramBlueprint(db, diagramId, actor);
+        res.json(fresh);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to reset diagram blueprint" });
+    }
+});
+
+app.post("/api/routing-engine/cases", authenticate, requireSuperAdmin, async (req, res) => {
+    try {
+        const saved = await upsertRouteCase(db, req.body || {});
+        res.status(201).json(saved);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to save route case" });
+    }
+});
+
+app.delete("/api/routing-engine/cases/:id", authenticate, requireSuperAdmin, async (req, res) => {
+    try {
+        const id = String(req.params.id || "").trim();
+        if (!id) return res.status(400).json({ error: "Case ID is required" });
+        await deleteRouteCase(db, id);
+        res.json({ success: true });
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to delete route case" });
+    }
+});
+
+app.post("/api/routing-engine/resolve", authenticate, requireSuperAdmin, async (req, res) => {
+    try {
+        const state = await getDynamicRoutingState(db);
+        const body = req.body || {};
+        const result = resolveDynamicRoute(state.routeCases, {
+            sequenceMode: body.sequenceMode === "post_wash" ? "post_wash" : "pre_wash",
+            printType: body.printType || "none",
+            embType: body.embType || "none",
+            washType: body.washType || "none",
+            jobWorkMode: body.jobWorkMode === "outsource" ? "outsource" : "inhouse",
+            poRef: body.poRef ? String(body.poRef).trim() : undefined,
+        });
+        res.json(result);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to resolve dynamic route" });
     }
 });
 

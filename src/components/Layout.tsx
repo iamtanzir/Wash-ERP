@@ -28,7 +28,8 @@ import {
   Palette,
   Truck,
   FolderTree,
-  GitBranch
+  GitBranch,
+  Workflow
 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { useAuth } from "../contexts/AuthContext";
@@ -56,6 +57,7 @@ const navItems: NavItem[] = [
   { name: "WASH UNIT HUB", href: "/erp-suite/wash", icon: WashingMachine, desc: "Wash Recipe, Wash Batch Process, Chemical Store & Wash QC", section: "suite" },
   { name: "LOGISTICS & EXPORT", href: "/erp-suite/logistics", icon: Truck, desc: "Finished Goods Intake, Packing Lists, LC & Container Export", section: "suite" },
   { name: "SHARED ENGINE", href: "/erp-suite/shared", icon: GitBranch, desc: "Workflow Approvals, Audit Log & Consolidated Report Engine", section: "suite" },
+  { name: "DYNAMIC ROUTING", href: "/dynamic-routing", icon: Workflow, desc: "Super Admin DrawDB Diagram & 13-Case Dynamic Routing Engine", section: "suite", superAdminOnly: true },
 
   // Live Production Floor & ERP Operations
   { name: "ERP DASHBOARD", href: "/", icon: LayoutDashboard, desc: "Overview, charts and live metrics", section: "operations" },
@@ -152,6 +154,7 @@ export default function Layout() {
       case '/erp-suite/wash': return 'Wash Unit Hub';
       case '/erp-suite/logistics': return 'Logistics & Export';
       case '/erp-suite/shared': return 'Shared Engine (Workflow & Audit)';
+      case '/dynamic-routing': return 'Dynamic Routing Engine (Super Admin)';
       case '/open-erp': return 'ERP HUB (ODOO · ERPNEXT · DOLIBARR · APEX)';
       case '/close-order': return 'Close ERP Orders';
       case '/data-bank': return 'All Buyer Data';
@@ -194,7 +197,11 @@ export default function Layout() {
           </label>
           <select
             id="erp-unit-switcher"
-            value={location.pathname.startsWith("/erp-suite") ? location.pathname : "/"}
+            value={
+              location.pathname.startsWith("/erp-suite") || location.pathname === "/dynamic-routing"
+                ? location.pathname
+                : "/"
+            }
             onChange={(e) => navigate(e.target.value)}
             className="w-full bg-slate-800/90 border border-slate-700 text-slate-100 text-xs font-semibold rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-[#4da2ff] cursor-pointer"
           >
@@ -207,6 +214,9 @@ export default function Layout() {
             <option value="/erp-suite/wash">Wash Unit</option>
             <option value="/erp-suite/logistics">Logistics &amp; Export</option>
             <option value="/erp-suite/shared">Shared Workflow &amp; Audit</option>
+            {isSuperAdmin && (
+              <option value="/dynamic-routing">Dynamic Routing Studio (Super Admin)</option>
+            )}
           </select>
         </div>
         
