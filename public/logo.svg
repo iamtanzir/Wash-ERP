@@ -1,8 +1,53 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="14" fill="#0B1120"/>
-  <rect x="6" y="6" width="52" height="52" rx="11" fill="#111C35" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="2"/>
-  <circle cx="32" cy="32" r="22" stroke="#94A3B8" stroke-opacity="0.32" stroke-width="3" stroke-dasharray="4 3"/>
-  <text x="11.5" y="40" font-family="Inter, Arial, sans-serif" font-weight="900" font-size="21" fill="#F5B324">E</text>
-  <text x="24.5" y="40" font-family="Inter, Arial, sans-serif" font-weight="900" font-size="21" fill="#FFFFFF">R</text>
-  <text x="39.5" y="40" font-family="Inter, Arial, sans-serif" font-weight="900" font-size="21" fill="#1FB6FF">P</text>
+  <defs>
+    <linearGradient id="bg" x1="6" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#131C31"/>
+      <stop offset="52%" stop-color="#0A0F1D"/>
+      <stop offset="100%" stop-color="#050811"/>
+    </linearGradient>
+    <radialGradient id="sheen" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(18 12) rotate(48) scale(46)">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#2563EB" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#050811" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7DD3FC" stop-opacity="0.65"/>
+      <stop offset="45%" stop-color="#334155" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="spine" x1="17" y1="14" x2="25" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+    <linearGradient id="topBar" x1="27" y1="13" x2="48" y2="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="midBar" x1="27" y1="28" x2="43" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#BAE6FD"/>
+    </linearGradient>
+    <linearGradient id="botBar" x1="27" y1="42" x2="48" y2="51" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#6366F1"/>
+    </linearGradient>
+    <linearGradient id="nexus" x1="41" y1="28" x2="50" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)"/>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#sheen)"/>
+  <rect x="2.65" y="2.65" width="58.7" height="58.7" rx="15.35" stroke="url(#rim)" stroke-width="1.3"/>
+  <path d="M25.75 9V55" stroke="#94A3B8" stroke-opacity="0.1" stroke-width="0.75"/>
+  <path d="M12 32H52" stroke="#94A3B8" stroke-opacity="0.08" stroke-width="0.75"/>
+  <path d="M16.5 18.2L24.2 13.5V50.5L16.5 45.8V18.2Z" fill="url(#spine)"/>
+  <path d="M16.5 18.2L24.2 13.5V15.3L16.5 20V18.2Z" fill="#FFFFFF" fill-opacity="0.85"/>
+  <path d="M27.2 13.5H47.6L43.6 21.3H27.2V13.5Z" fill="url(#topBar)"/>
+  <path d="M27.2 13.5H47.6L46.8 15H27.2V13.5Z" fill="#FFFFFF" fill-opacity="0.35"/>
+  <path d="M27.2 28.1H41.8L38.3 35.9H27.2V28.1Z" fill="url(#midBar)"/>
+  <path d="M45.6 27.9L49.9 32L45.6 36.1L41.3 32L45.6 27.9Z" fill="url(#nexus)"/>
+  <path d="M45.6 29.5L48.1 32L45.6 34.5L43.1 32L45.6 29.5Z" fill="#ECFDF5" fill-opacity="0.4"/>
+  <path d="M27.2 42.7H47.6L43.6 50.5H27.2V42.7Z" fill="url(#botBar)"/>
+  <path d="M27.2 42.7H47.6L46.8 44.2H27.2V42.7Z" fill="#FFFFFF" fill-opacity="0.28"/>
 </svg>

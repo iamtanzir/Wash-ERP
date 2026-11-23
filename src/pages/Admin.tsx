@@ -61,13 +61,14 @@ import AionSuperAdminControl from "../components/AionSuperAdminControl";
 import RecommendedFreeSetupHub from "../components/RecommendedFreeSetupHub";
 import ParquetStoragePanel from "../components/ParquetStoragePanel";
 import EnterpriseOpsSuite from "../components/EnterpriseOpsSuite";
+import AccessBackupPanel from "../components/AccessBackupPanel";
 
 export default function Admin() {
   const { user: currentUser, isAdmin } = useAuth();
   const isSuperAdmin = currentUser?.username?.toLowerCase() === "tanzirerp" || currentUser?.role === "super_admin";
   
-  // Navigation Tabs: 'setup' | 'online' | 'users' | 'hosting' | 'gdrive' | 'database' | 'sia' | 'cli' | 'aion' | 'ops'
-  const [activeTab, setActiveTab] = useState<"setup" | "online" | "users" | "hosting" | "gdrive" | "database" | "sia" | "cli" | "aion" | "ops">("setup");
+  // Navigation Tabs: 'setup' | 'access' | 'online' | 'users' | 'hosting' | 'gdrive' | 'database' | 'sia' | 'cli' | 'aion' | 'ops'
+  const [activeTab, setActiveTab] = useState<"setup" | "access" | "online" | "users" | "hosting" | "gdrive" | "database" | "sia" | "cli" | "aion" | "ops">("setup");
 
   // Users State
   const [users, setUsers] = useState<UserRecord[]>([]);
@@ -629,14 +630,22 @@ export default function Admin() {
         </div>
 
         {isAdmin && (
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <button
+              onClick={() => setActiveTab("access")}
+              className="btn-neon-glass btn-neon-glass--blue gap-2 px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0"
+              title="Filter ERP modules and download Microsoft Access backup"
+            >
+              <Database size={16} />
+              <span>MS Access Backup</span>
+            </button>
             <button 
               onClick={handleExportBackup}
               className="btn-neon-glass btn-neon-glass--emerald gap-2 px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0"
               title="Download entire ERP snapshot"
             >
               <Download size={16} />
-              <span>Export Backup</span>
+              <span>Export JSON</span>
             </button>
             <button 
               onClick={() => setShowAddModal(true)}
@@ -662,6 +671,19 @@ export default function Admin() {
         >
           <Zap size={16} className="text-amber-400" />
           🏆 Recommended Free Setup (Oracle + PC + Drive)
+        </button>
+
+        <button
+          onClick={() => setActiveTab("access")}
+          className={cn(
+            "flex items-center gap-2.5 px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all",
+            activeTab === "access"
+              ? "bg-rose-700 text-white shadow-md shadow-rose-200"
+              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+          )}
+        >
+          <Database size={16} />
+          🗄️ MS Access Backup (Module Filter)
         </button>
 
         <button
@@ -787,6 +809,13 @@ export default function Admin() {
       {/* ========================================================================= */}
       {activeTab === "setup" && (
         <RecommendedFreeSetupHub />
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB: MICROSOFT ACCESS BACKUP & MODULE-BASED FILTER ENGINE                 */}
+      {/* ========================================================================= */}
+      {activeTab === "access" && (
+        <AccessBackupPanel initialModule="all" />
       )}
 
       {/* ========================================================================= */}

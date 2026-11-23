@@ -462,12 +462,12 @@ export default function Layout() {
             className="flex items-center gap-3 group"
             title="ERP SYSTEM — All-in-One Industrial Suite"
           >
-            <ErpLogo size="md" className="transition-transform group-hover:scale-105" />
+            <ErpLogo size="md" className="transition-transform duration-200 group-hover:scale-105" />
             <div className="flex flex-col">
-              <h1 className="text-white font-black text-base tracking-wide leading-none group-hover:text-blue-100 transition-colors">
-                ERP SYSTEM
+              <h1 className="text-white font-extrabold text-[15px] tracking-[0.12em] leading-none group-hover:text-sky-100 transition-colors">
+                ERP <span className="text-sky-400">SYSTEM</span>
               </h1>
-              <span className="text-[#4da2ff] font-bold text-[10px] tracking-[0.18em] leading-none mt-1">
+              <span className="text-slate-400 font-semibold text-[9.5px] tracking-[0.2em] uppercase leading-none mt-1.5">
                 INDUSTRIAL SUITE
               </span>
             </div>

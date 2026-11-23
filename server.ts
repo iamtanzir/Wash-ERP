@@ -80,6 +80,14 @@ import {
     deleteRouteCase,
     resolveDynamicRoute
 } from "./src/server/dynamicRoutingEngine.js";
+import {
+    collectModuleFilteredAccessBackup,
+    buildAccessXmlPackage,
+    buildAccessSqlScript,
+    buildAccessExcelBuffer,
+    buildAccessAccdbPowerShell,
+    type AccessExportFormat
+} from "./src/server/accessBackupEngine.js";
 import type { DiagramPresetId } from "./src/erp-root/routingTypes.js";
 import {
     ASSIGNABLE_ROLES,
@@ -712,14 +720,19 @@ app.post("/api/admin/config/db-mode", authenticate, requireSuperAdmin, async (re
 // Full Database Export (For 15 GB Google Drive Backup or Local Archiving)
 app.get("/api/backup/export", authenticate, async (req: any, res) => {
     try {
+        if (!isSuperAdminUser(req.user)) {
+            return res.status(403).json({ error: "Full cross-module JSON export is restricted to Super Admin. Use Module-Filtered MS Access Backup instead." });
+        }
         console.log(`[BACKUP] Export initiated by user: ${req.user.username}`);
-        const [orders, logs, buyers, users, audit] = await Promise.all([
+        const [orders, logs, buyers, usersRaw, audit] = await Promise.all([
             db.getDocs("erp_orders").catch(() => []),
             db.getDocs("daily_logs").catch(() => []),
             db.getDocs("buyer_data_bank").catch(() => []),
             db.getDocs("users").catch(() => []),
             db.getDocs("audit_logs").catch(() => [])
         ]);
+
+        const users = usersRaw.map(({ password_hash: _pw, ...safeUser }: any) => safeUser);
 
         const backupPayload = {
             app: "ERP SYSTEM",
@@ -742,13 +755,101 @@ app.get("/api/backup/export", authenticate, async (req: any, res) => {
             }
         };
 
-        const filename = `inctl_wash_erp_backup_${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
+        const filename = `erp_system_backup_${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
         res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
         res.setHeader("Content-Type", "application/json");
         res.send(JSON.stringify(backupPayload, null, 2));
     } catch (error: any) {
         console.error("[BACKUP] Export failed:", error);
         res.status(500).json({ error: "Failed to generate database export", details: error.message });
+    }
+});
+
+// Microsoft Access Module-Based Filtered Backup Preview
+app.post("/api/backup/access/preview", authenticate, async (req: any, res) => {
+    try {
+        const { modules, tableNames, search, status, dateFrom, dateTo, includeEmptyTables } = req.body || {};
+        const { preview } = await collectModuleFilteredAccessBackup(db, req.user, {
+            modules: Array.isArray(modules) ? modules : undefined,
+            tableNames: Array.isArray(tableNames) ? tableNames : undefined,
+            search: typeof search === "string" ? search : "",
+            status: typeof status === "string" ? status : "ALL",
+            dateFrom: typeof dateFrom === "string" ? dateFrom : "",
+            dateTo: typeof dateTo === "string" ? dateTo : "",
+            includeEmptyTables: includeEmptyTables !== false
+        });
+        res.json(preview);
+    } catch (error: any) {
+        console.error("[ACCESS BACKUP] Preview failed:", error);
+        res.status(500).json({ error: "Failed to build Microsoft Access backup preview", details: error.message });
+    }
+});
+
+// Microsoft Access Module-Based Filtered Backup Download (.xml, .xlsx, .sql, .ps1 native .accdb builder)
+app.post("/api/backup/access/download", authenticate, async (req: any, res) => {
+    try {
+        const {
+            format = "xml",
+            modules,
+            tableNames,
+            search,
+            status,
+            dateFrom,
+            dateTo,
+            includeEmptyTables
+        } = req.body || {};
+
+        const validFormats: AccessExportFormat[] = ["xml", "xlsx", "sql", "accdb-ps1"];
+        const exportFormat: AccessExportFormat = validFormats.includes(format) ? format : "xml";
+
+        const { tables, preview } = await collectModuleFilteredAccessBackup(db, req.user, {
+            modules: Array.isArray(modules) ? modules : undefined,
+            tableNames: Array.isArray(tableNames) ? tableNames : undefined,
+            search: typeof search === "string" ? search : "",
+            status: typeof status === "string" ? status : "ALL",
+            dateFrom: typeof dateFrom === "string" ? dateFrom : "",
+            dateTo: typeof dateTo === "string" ? dateTo : "",
+            includeEmptyTables: includeEmptyTables !== false
+        });
+
+        const scopeLabel =
+            preview.selectedModules.length === preview.authorizedModules.length && preview.selectedModules.length > 1
+                ? "ALL_MODULES"
+                : preview.selectedModules.map((m) => m.replace(/[^a-z0-9]/gi, "")).join("_").toUpperCase();
+        const stamp = `${scopeLabel}_${new Date().toISOString().slice(0, 10)}`;
+
+        if (exportFormat === "xml") {
+            const xmlContent = buildAccessXmlPackage(tables, preview);
+            res.setHeader("Content-Type", "application/xml; charset=utf-8");
+            res.setHeader("Content-Disposition", `attachment; filename="ERP_SYSTEM_MSAccess_${stamp}.xml"`);
+            return res.send(xmlContent);
+        }
+
+        if (exportFormat === "sql") {
+            const sqlContent = buildAccessSqlScript(tables, preview);
+            res.setHeader("Content-Type", "application/sql; charset=utf-8");
+            res.setHeader("Content-Disposition", `attachment; filename="ERP_SYSTEM_MSAccess_${stamp}.sql"`);
+            return res.send(sqlContent);
+        }
+
+        if (exportFormat === "accdb-ps1") {
+            const ps1Content = buildAccessAccdbPowerShell(tables, preview, stamp);
+            res.setHeader("Content-Type", "text/plain; charset=utf-8");
+            res.setHeader("Content-Disposition", `attachment; filename="Build_ERP_SYSTEM_${stamp}.ps1"`);
+            return res.send(ps1Content);
+        }
+
+        // Default / xlsx multi-table Access workbook
+        const xlsxBuffer = buildAccessExcelBuffer(tables, preview);
+        res.setHeader(
+            "Content-Type",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        );
+        res.setHeader("Content-Disposition", `attachment; filename="ERP_SYSTEM_MSAccess_${stamp}.xlsx"`);
+        return res.send(xlsxBuffer);
+    } catch (error: any) {
+        console.error("[ACCESS BACKUP] Download failed:", error);
+        res.status(500).json({ error: "Failed to generate Microsoft Access backup", details: error.message });
     }
 });
 

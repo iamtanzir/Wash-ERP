@@ -190,11 +190,11 @@ export default function Login() {
       >
         {/* ERP System Brand Badge */}
         <div className="flex flex-col items-center mb-9">
-          <ErpLogo size="lg" className="mb-4 shadow-[0_0_28px_rgba(56,189,248,0.35)]" />
-          <h1 className="text-white text-xl font-extrabold tracking-[0.18em] uppercase leading-none">
-            ERP SYSTEM
+          <ErpLogo size="lg" className="mb-4" />
+          <h1 className="text-white text-xl font-extrabold tracking-[0.2em] uppercase leading-none">
+            ERP <span className="text-sky-400">SYSTEM</span>
           </h1>
-          <span className="text-[#4da2ff] text-[10px] font-bold tracking-[0.26em] uppercase mt-2">
+          <span className="text-slate-400 text-[10px] font-semibold tracking-[0.24em] uppercase mt-2">
             {needsSetup ? "FIRST-TIME SUPER USER SETUP" : "ALL-IN-ONE INDUSTRIAL SUITE"}
           </span>
         </div>
