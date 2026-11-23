@@ -1,0 +1,41 @@
+# ============================================================================
+# ERP SYSTEM — Default Cloudflare Workers + Cloudflare D1 Configuration
+# Option 1 (Default): 100% Pure Cloudflare Workers + D1 Database + Static Assets
+# ============================================================================
+name = "erp-system"
+main = "worker/index.ts"
+compatibility_date = "2025-05-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Serves built React SPA (dist/) directly from Cloudflare Edge alongside the Worker API
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/health"]
+
+[vars]
+DATABASE_MODE = "d1"
+ERP_DEPLOYMENT_MODE = "cloudflare-workers-d1"
+
+# Cloudflare D1 Serverless SQLite Database (Global Read Replication + Sessions API Enabled!)
+# worker/index.ts uses env.DB.withSession(bookmark) + x-d1-bookmark header & HttpOnly cookie
+# for sequential read-your-writes consistency across global D1 Read Replicas.
+#
+# 1. Run: npx wrangler d1 create erp-system-d1
+# 2. Paste the returned database_id below
+# 3. Run: npx wrangler d1 execute erp-system-d1 --remote --file=./cloudflare/d1/schema.sql
+# 4. Optional (Recommended for Global Speed): Enable Read Replication in Cloudflare Dashboard
+#    -> Workers & Pages -> D1 -> erp-system-d1 -> Settings -> Read Replication -> Enable
+[[d1_databases]]
+binding = "DB"
+database_name = "erp-system-d1"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+# Optional: Uncomment to enable Cloudflare R2 Object Storage for scheduled archive snapshots
+# [[r2_buckets]]
+# binding = "BACKUPS"
+# bucket_name = "erp-system-backups"
+
+# Secrets (DO NOT put secrets in wrangler.toml — set via CLI):
+#   npx wrangler secret put JWT_SECRET

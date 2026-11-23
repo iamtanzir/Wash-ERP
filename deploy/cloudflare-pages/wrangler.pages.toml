@@ -1,0 +1,17 @@
+# ============================================================================
+# ERP SYSTEM — Option 3 (Demo / Split Architecture): Cloudflare Pages Config
+# Serves React UI on Cloudflare Pages Global CDN and proxies /api/* via
+# functions/api/[[path]].ts to your Cloud Node.js Backend (BACKEND_API_URL).
+#
+# Deploy Demo:
+#   npm run build
+#   npx wrangler pages deploy dist --project-name=erp-system-pages --config=deploy/cloudflare-pages/wrangler.pages.toml
+# ============================================================================
+name = "erp-system-pages"
+compatibility_date = "2025-05-01"
+pages_build_output_dir = "../../dist"
+
+[vars]
+ERP_DEPLOYMENT_MODE = "cloudflare-pages-demo"
+# Set BACKEND_API_URL in Cloudflare Pages Dashboard -> Settings -> Environment Variables
+# BACKEND_API_URL = "https://api.yourcompany.com"

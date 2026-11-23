@@ -62,13 +62,14 @@ import RecommendedFreeSetupHub from "../components/RecommendedFreeSetupHub";
 import ParquetStoragePanel from "../components/ParquetStoragePanel";
 import EnterpriseOpsSuite from "../components/EnterpriseOpsSuite";
 import AccessBackupPanel from "../components/AccessBackupPanel";
+import CloudflareDeployHub from "../components/CloudflareDeployHub";
 
 export default function Admin() {
   const { user: currentUser, isAdmin } = useAuth();
   const isSuperAdmin = currentUser?.username?.toLowerCase() === "tanzirerp" || currentUser?.role === "super_admin";
   
-  // Navigation Tabs: 'setup' | 'access' | 'online' | 'users' | 'hosting' | 'gdrive' | 'database' | 'sia' | 'cli' | 'aion' | 'ops'
-  const [activeTab, setActiveTab] = useState<"setup" | "access" | "online" | "users" | "hosting" | "gdrive" | "database" | "sia" | "cli" | "aion" | "ops">("setup");
+  // Navigation Tabs: 'setup' | 'cloudflare' | 'access' | 'online' | 'users' | 'hosting' | 'gdrive' | 'database' | 'sia' | 'cli' | 'aion' | 'ops'
+  const [activeTab, setActiveTab] = useState<"setup" | "cloudflare" | "access" | "online" | "users" | "hosting" | "gdrive" | "database" | "sia" | "cli" | "aion" | "ops">("setup");
 
   // Users State
   const [users, setUsers] = useState<UserRecord[]>([]);
@@ -674,6 +675,19 @@ export default function Admin() {
         </button>
 
         <button
+          onClick={() => setActiveTab("cloudflare")}
+          className={cn(
+            "flex items-center gap-2.5 px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all",
+            activeTab === "cloudflare"
+              ? "bg-orange-600 text-white shadow-md shadow-orange-200"
+              : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+          )}
+        >
+          <Cloud size={16} />
+          ☁️ Cloudflare Deploy (Workers+D1 / Tunnel / Pages)
+        </button>
+
+        <button
           onClick={() => setActiveTab("access")}
           className={cn(
             "flex items-center gap-2.5 px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all",
@@ -809,6 +823,13 @@ export default function Admin() {
       {/* ========================================================================= */}
       {activeTab === "setup" && (
         <RecommendedFreeSetupHub />
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB: CLOUDFLARE PRODUCTION DEPLOYMENT SUITE (WORKERS+D1 / TUNNEL / PAGES) */}
+      {/* ========================================================================= */}
+      {activeTab === "cloudflare" && (
+        <CloudflareDeployHub />
       )}
 
       {/* ========================================================================= */}
