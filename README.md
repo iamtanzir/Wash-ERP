@@ -8,7 +8,6 @@
   <b>A High-Performance Enterprise ERP System for Sewing Garment, Washing Plants, Industrial Dyeing, Fabric Tracking (CPL), and Buyer Order Analytics with Multi-Adapter SQL/NoSQL Storage and 100% Free Lifetime Self-Hosted & Cloud Architecture.</b>
 </p>
 
-[![Open in Google AI Studio](https://img.shields.io/badge/Open%20in-Google%20AI%20Studio-blue?logo=google&logoColor=white)](https://ai.studio/build)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
 [![Version: v3.2.0](https://img.shields.io/badge/Version-v3.2.0-indigo.svg)](https://github.com)
 [![Total Monthly Hosting Cost: 0 Taka](https://img.shields.io/badge/Monthly%20Cost-0%20Taka%20%2F%20%240-emerald.svg)](https://cloud.oracle.com)
