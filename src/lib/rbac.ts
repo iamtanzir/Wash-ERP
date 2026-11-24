@@ -11,6 +11,7 @@ export type ErpUserRole =
   | "reporter"
   | "viewer"
   | "admin"
+  | "managing_director"
   | "wash_md"
   | "wash_manager"
   | "textile_manager"
@@ -172,13 +173,30 @@ export const ERP_ROLE_CATALOG: Record<ErpUserRole, RoleMetadata> = {
     canManageModuleUsers: true,
     isAdminLevel: true,
   },
+  managing_director: {
+    value: "managing_director",
+    label: "Managing Director (MD)",
+    shortLabel: "MD",
+    description: "Company-wide executive Managing Director access across all ERP modules with full Financial & P&L Clearance",
+    badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-300",
+    defaultUnits: ["core", "textile", "garments", "print-emb", "wash", "logistics", "shared"],
+    canEdit: true,
+    canEnterData: true,
+    canEditReports: true,
+    canDeleteRecords: true,
+    canApprove: true,
+    canViewFinancials: true,
+    canManageModuleUsers: true,
+    isAdminLevel: false,
+  },
+  // Legacy alias kept for backward compatibility with older records (auto-normalized to managing_director)
   wash_md: {
     value: "wash_md",
-    label: "Managing Director (Wash MD)",
-    shortLabel: "WASH MD",
-    description: "Wash Unit executive access with Revenue & P&L Financial Clearance",
+    label: "Managing Director (MD)",
+    shortLabel: "MD",
+    description: "Company-wide executive Managing Director access across all ERP modules with full Financial & P&L Clearance",
     badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-300",
-    defaultUnits: ["wash"],
+    defaultUnits: ["core", "textile", "garments", "print-emb", "wash", "logistics", "shared"],
     canEdit: true,
     canEnterData: true,
     canEditReports: true,
@@ -315,7 +333,7 @@ export const ASSIGNABLE_ROLES: ErpUserRole[] = [
   "operator",
   "reporter",
   "viewer",
-  "wash_md",
+  "managing_director",
   "wash_manager",
   "textile_manager",
   "garments_manager",
@@ -330,6 +348,7 @@ export function normalizeRole(rawRole?: string | null, username?: string | null)
   const uname = String(username || "").trim().toLowerCase();
   const role = String(rawRole || "").trim().toLowerCase();
   if (role === "super_admin" || uname === "tanzirerp") return "super_admin";
+  if (role === "wash_md" || role === "md") return "managing_director";
   if (role in ERP_ROLE_CATALOG) return role as ErpUserRole;
   return "viewer";
 }
@@ -352,12 +371,24 @@ export function normalizeAllowedUnits(
   if (role === "super_admin") {
     return ["all"];
   }
-  if (Array.isArray(rawUnits) && rawUnits.length > 0) {
-    if (rawUnits.includes("all") && (role === "admin" || role === "wash_md")) {
+  let parsedUnits: unknown = rawUnits;
+  if (typeof rawUnits === "string" && rawUnits.trim()) {
+    try {
+      const parsed = JSON.parse(rawUnits);
+      if (Array.isArray(parsed)) parsedUnits = parsed;
+    } catch {
+      parsedUnits = rawUnits.split(",").map((s) => s.trim()).filter(Boolean);
+    }
+  }
+  if (Array.isArray(parsedUnits) && parsedUnits.length > 0) {
+    if (
+      parsedUnits.includes("all") &&
+      (role === "admin" || role === "managing_director" || role === "wash_md")
+    ) {
       return ["all"];
     }
     const mapped: PrimaryErpModule[] = [];
-    for (const item of rawUnits) {
+    for (const item of parsedUnits) {
       const clean = String(item || "").trim().toLowerCase();
       if (clean === "operations") {
         mapped.push("wash");

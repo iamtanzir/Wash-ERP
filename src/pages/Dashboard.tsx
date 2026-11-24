@@ -1384,7 +1384,7 @@ export default function Dashboard() {
               </div>
               <h3 className="text-base font-bold text-slate-800">Financial Metrics Restricted</h3>
               <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
-                Accounts, invoicing, and financial profit & loss calculations are only accessible to <strong>Wash MD</strong> or <strong>Wash Manager</strong>. Normal users and data entry operators do not have access to view this option.
+                Accounts, invoicing, and financial profit & loss calculations are only accessible to <strong>Managing Director (MD)</strong> or <strong>Wash Manager</strong>. Normal users and data entry operators do not have access to view this option.
               </p>
             </div>
           )

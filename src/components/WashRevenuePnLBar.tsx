@@ -334,7 +334,7 @@ export default function WashRevenuePnLBar({ orders = [], logs = [] }: WashRevenu
             </span>
             <span className="px-2 py-0.5 text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full flex items-center gap-1">
               <ShieldCheck size={12} className="text-emerald-600" />
-              <span>{isWashMD ? "Wash MD Clearance" : isWashManager ? "Wash Manager Clearance" : "Executive Financial Clearance"}</span>
+              <span>{isWashMD ? "Managing Director Clearance" : isWashManager ? "Wash Manager Clearance" : "Executive Financial Clearance"}</span>
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">

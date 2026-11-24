@@ -204,6 +204,7 @@ export class TursoAdapter implements DatabaseAdapter {
             username TEXT UNIQUE NOT NULL,
             password_hash TEXT NOT NULL,
             role TEXT NOT NULL DEFAULT 'viewer',
+            allowed_units TEXT,
             status TEXT NOT NULL DEFAULT 'active',
             created_by TEXT,
             created_at TEXT DEFAULT (datetime('now')),
@@ -330,6 +331,8 @@ export class TursoAdapter implements DatabaseAdapter {
 
       // Migrations for newly added columns
       const migrations = [
+        "ALTER TABLE users ADD COLUMN allowed_units TEXT",
+        "ALTER TABLE users ADD COLUMN created_by TEXT",
         "ALTER TABLE erp_orders ADD COLUMN erp_ship_date TEXT",
         "ALTER TABLE erp_orders ADD COLUMN floor TEXT",
         "ALTER TABLE erp_orders ADD COLUMN status TEXT DEFAULT 'New'",
@@ -438,30 +441,40 @@ export class TursoAdapter implements DatabaseAdapter {
       await this.ensureTable(collection);
 
       if (this.CORE_TABLES.includes(collection)) {
-        const keys = Object.keys(data);
+        const sanitizedEntries = Object.entries(data).filter(([, v]) => v !== undefined);
+        const filteredEntries =
+          collection === "users"
+            ? sanitizedEntries.filter(([k]) => TursoAdapter.USER_COLUMNS.has(k))
+            : sanitizedEntries;
+        const keys = filteredEntries.map(([k]) => k);
         if (collection === "users") {
           const existing = await this.getDoc("users", id);
           if (existing) {
-            const updates = keys.filter(k => k !== 'id').map(k => `${k} = ?`).join(", ");
-            const args = keys.filter(k => k !== 'id').map(k => data[k]);
-            args.push(id);
-            await this.client.execute({
-              sql: `UPDATE users SET ${updates}, updated_at = (datetime('now')) WHERE id = ?`,
-              args,
-            });
+            const updateEntries = filteredEntries.filter(([k]) => k !== "id" && k !== "updated_at");
+            if (updateEntries.length > 0) {
+              const updates = updateEntries.map(([k]) => `${k} = ?`).join(", ");
+              const args = updateEntries.map(([, v]) => this.serializeSqlValue(v));
+              args.push(id);
+              await this.client.execute({
+                sql: `UPDATE users SET ${updates}, updated_at = (datetime('now')) WHERE id = ?`,
+                args,
+              });
+            }
           } else {
-            const columns = Object.keys(data).join(", ");
-            const placeholders = Object.keys(data).map(() => "?").join(", ");
+            const columns = keys.join(", ");
+            const placeholders = keys.map(() => "?").join(", ");
+            const args = filteredEntries.map(([, v]) => this.serializeSqlValue(v));
             await this.client.execute({
               sql: `INSERT INTO users (${columns}) VALUES (${placeholders})`,
-              args: Object.values(data),
+              args,
             });
           }
           return;
         }
 
-        const updates = keys.filter(k => k !== 'id').map(k => `${k} = ?`).join(", ");
-        const args = keys.filter(k => k !== 'id').map(k => data[k]);
+        const updateEntries = filteredEntries.filter(([k]) => k !== "id");
+        const updates = updateEntries.map(([k]) => `${k} = ?`).join(", ");
+        const args = updateEntries.map(([, v]) => this.serializeSqlValue(v));
         args.push(id);
         
         const result = await this.client.execute({
@@ -470,11 +483,11 @@ export class TursoAdapter implements DatabaseAdapter {
         });
 
         if (result.rowsAffected === 0) {
-            const columns = Object.keys(data).join(", ");
-            const placeholders = Object.keys(data).map(() => "?").join(", ");
+            const columns = keys.join(", ");
+            const placeholders = keys.map(() => "?").join(", ");
             await this.client.execute({
                 sql: `INSERT INTO ${collection} (${columns}) VALUES (${placeholders})`,
-                args: Object.values(data),
+                args: filteredEntries.map(([, v]) => this.serializeSqlValue(v)),
             });
         }
       } else {
@@ -515,9 +528,14 @@ export class TursoAdapter implements DatabaseAdapter {
       await this.ensureTable(collection);
 
       if (this.CORE_TABLES.includes(collection)) {
-        const keys = Object.keys(data);
-        const updates = keys.map(k => `${k} = ?`).join(", ");
-        const args = keys.map(k => data[k]);
+        const updateEntries = Object.entries(data).filter(([k, v]) => {
+          if (v === undefined || k === "id" || k === "updated_at") return false;
+          if (collection === "users" && !TursoAdapter.USER_COLUMNS.has(k)) return false;
+          return true;
+        });
+        if (updateEntries.length === 0) return;
+        const updates = updateEntries.map(([k]) => `${k} = ?`).join(", ");
+        const args = updateEntries.map(([, v]) => this.serializeSqlValue(v));
         args.push(id);
 
         await this.client.execute({
@@ -588,7 +606,40 @@ export class TursoAdapter implements DatabaseAdapter {
     }
   }
 
+  private static USER_COLUMNS = new Set([
+    "id",
+    "username",
+    "password_hash",
+    "role",
+    "allowed_units",
+    "status",
+    "created_by",
+    "created_at",
+    "updated_at",
+  ]);
+
+  private serializeSqlValue(value: any): any {
+    if (value === undefined || value === null) return null;
+    if (typeof value === "boolean") return value ? 1 : 0;
+    if (Array.isArray(value)) return JSON.stringify(value);
+    if (typeof value === "object" && !(value instanceof Uint8Array)) {
+      return JSON.stringify(value);
+    }
+    return value;
+  }
+
   private rowToObject(row: any): any {
-    return { ...row };
+    const obj: any = { ...row };
+    if (typeof obj.allowed_units === "string" && obj.allowed_units.trim()) {
+      try {
+        const parsed = JSON.parse(obj.allowed_units);
+        if (Array.isArray(parsed)) {
+          obj.allowed_units = parsed;
+        }
+      } catch {
+        // Keep raw value for RBAC normalizer fallback
+      }
+    }
+    return obj;
   }
 }

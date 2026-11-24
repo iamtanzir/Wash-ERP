@@ -978,6 +978,7 @@ app.get("/api/backup/export-sql", authenticate, async (req: any, res) => {
             `  \`username\` VARCHAR(64) UNIQUE,`,
             `  \`password_hash\` VARCHAR(255) NULL,`,
             `  \`role\` VARCHAR(64) DEFAULT 'viewer',`,
+            `  \`allowed_units\` TEXT NULL,`,
             `  \`status\` VARCHAR(32) DEFAULT 'active',`,
             `  \`created_at\` VARCHAR(64) NULL`,
             `) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;\n`
@@ -986,8 +987,9 @@ app.get("/api/backup/export-sql", authenticate, async (req: any, res) => {
         if (users.length > 0) {
             lines.push(`-- Data for users (${users.length} rows)`);
             for (const u of users) {
+                const unitsJson = Array.isArray(u.allowed_units) ? JSON.stringify(u.allowed_units) : (u.allowed_units ?? null);
                 lines.push(
-                    `INSERT INTO \`users\` (\`id\`, \`username\`, \`password_hash\`, \`role\`, \`status\`, \`created_at\`) VALUES (${escapeSql(u.id)}, ${escapeSql(u.username)}, ${escapeSql(u.password_hash)}, ${escapeSql(u.role)}, ${escapeSql(u.status)}, ${escapeSql(u.created_at)});`
+                    `INSERT INTO \`users\` (\`id\`, \`username\`, \`password_hash\`, \`role\`, \`allowed_units\`, \`status\`, \`created_at\`) VALUES (${escapeSql(u.id)}, ${escapeSql(u.username)}, ${escapeSql(u.password_hash)}, ${escapeSql(u.role)}, ${escapeSql(unitsJson)}, ${escapeSql(u.status)}, ${escapeSql(u.created_at)});`
                 );
             }
             lines.push("");
@@ -2169,18 +2171,19 @@ app.post("/api/admin/users", authenticate, authorize(["module_admin"]), async (r
         return res.status(403).json({ error: "Super User (super_admin) role is reserved strictly for first-time initial setup." });
     }
 
-    if (!ASSIGNABLE_ROLES.includes(rawRole as any)) {
+    const canonicalRole = rawRole === "wash_md" || rawRole === "md" ? "managing_director" : rawRole;
+    if (!ASSIGNABLE_ROLES.includes(canonicalRole as any)) {
         return res.status(400).json({ error: `Invalid ERP role: ${rawRole}` });
     }
 
     // Module Admins can ONLY create Operator, Reporter, or Viewer accounts strictly within their own module(s)
-    if (!isSuperAdmin && !MODULE_ADMIN_CREATABLE_ROLES.includes(rawRole as any)) {
+    if (!isSuperAdmin && !MODULE_ADMIN_CREATABLE_ROLES.includes(canonicalRole as any)) {
         return res.status(403).json({
             error: "Module Admins can only create Operator (Data Entry), Reporter (Report Editor), or Viewer (Read Only) accounts."
         });
     }
 
-    const normalizedRole = normalizeRole(rawRole, normalizedUsername);
+    const normalizedRole = normalizeRole(canonicalRole, normalizedUsername);
     const requestedUnits = normalizeAllowedUnits(allowed_units, normalizedRole);
 
     if (!isSuperAdmin && !areUnitsSubset(requestedUnits, callerUnits)) {
@@ -2210,7 +2213,11 @@ app.post("/api/admin/users", authenticate, authorize(["module_admin"]), async (r
             updated_at: new Date().toISOString()
         });
         res.status(201).json({ success: true });
-    } catch (error) {
+    } catch (error: any) {
+        console.error("[ADMIN/USERS] Create user failed:", error?.message || error);
+        if (String(error?.message || "").toLowerCase().includes("unique constraint")) {
+            return res.status(400).json({ error: "User already exists" });
+        }
         res.status(500).json({ error: "Failed to create user" });
     }
 });
@@ -2249,7 +2256,8 @@ app.patch("/api/admin/users/:id", authenticate, authorize(["module_admin"]), asy
             return res.status(403).json({ error: "Cannot assign super_admin role to additional users." });
         }
 
-        if (rawRole && !ASSIGNABLE_ROLES.includes(rawRole as any)) {
+        const canonicalPatchRole = rawRole === "wash_md" || rawRole === "md" ? "managing_director" : rawRole;
+        if (canonicalPatchRole && !ASSIGNABLE_ROLES.includes(canonicalPatchRole as any)) {
             return res.status(400).json({ error: `Invalid ERP role: ${rawRole}` });
         }
 
@@ -2264,16 +2272,16 @@ app.patch("/api/admin/users/:id", authenticate, authorize(["module_admin"]), asy
             if (!areUnitsSubset(targetUnits, callerUnits)) {
                 return res.status(403).json({ error: "Forbidden: You cannot modify users belonging to another module." });
             }
-            if (rawRole && !MODULE_ADMIN_CREATABLE_ROLES.includes(rawRole as any)) {
+            if (canonicalPatchRole && !MODULE_ADMIN_CREATABLE_ROLES.includes(canonicalPatchRole as any)) {
                 return res.status(403).json({ error: "Module Admins can only assign Operator, Reporter, or Viewer roles." });
             }
         }
 
-        const effectiveRole = normalizeRole(rawRole || targetUser.role, targetUser.username);
+        const effectiveRole = normalizeRole(canonicalPatchRole || targetUser.role, targetUser.username);
         const nextAllowedUnits =
             allowed_units !== undefined
                 ? normalizeAllowedUnits(allowed_units, effectiveRole)
-                : rawRole && isSuperAdmin
+                : canonicalPatchRole && isSuperAdmin
                     ? normalizeAllowedUnits(targetUser.allowed_units, effectiveRole)
                     : undefined;
 
@@ -2284,14 +2292,15 @@ app.patch("/api/admin/users/:id", authenticate, authorize(["module_admin"]), asy
         const passwordHash = password ? await bcrypt.hash(String(password), 10) : undefined;
 
         await db.updateDoc("users", targetUserId, {
-            ...(rawRole && { role: effectiveRole }),
+            ...(canonicalPatchRole && { role: effectiveRole }),
             ...(nextAllowedUnits && { allowed_units: nextAllowedUnits }),
             ...(status && { status }),
             ...(passwordHash && { password_hash: passwordHash }),
             updated_at: new Date().toISOString()
         });
         res.json({ success: true });
-    } catch (error) {
+    } catch (error: any) {
+        console.error("[ADMIN/USERS] Update user failed:", error?.message || error);
         res.status(500).json({ error: "Update failed" });
     }
 });
@@ -2486,8 +2495,10 @@ app.post("/api/ai/chat", authenticate, async (req: any, res) => {
         const roleLower = String(req.user?.role || "").toLowerCase();
         const canViewFinancials =
             isSuperAdminUser(req.user) ||
+            roleLower === "managing_director" ||
             roleLower === "wash_md" ||
             roleLower === "wash_manager" ||
+            roleLower === "accounts_manager" ||
             roleLower === "admin";
 
         const knowledgeRules = [...DEFAULT_SUPPORT_KNOWLEDGE, ...(Array.isArray(customKnowledge) ? customKnowledge : [])];

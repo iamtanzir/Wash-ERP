@@ -45,7 +45,28 @@ export class PolarDBAdapter implements DatabaseAdapter {
         username: { type: DataTypes.STRING, unique: true, allowNull: false },
         password_hash: { type: DataTypes.STRING, allowNull: false },
         role: { type: DataTypes.STRING, defaultValue: "viewer" },
+        allowed_units: {
+          type: DataTypes.TEXT,
+          get() {
+            const raw = this.getDataValue("allowed_units");
+            if (typeof raw === "string" && raw.trim()) {
+              try {
+                return JSON.parse(raw);
+              } catch {
+                return raw;
+              }
+            }
+            return raw;
+          },
+          set(val: any) {
+            this.setDataValue(
+              "allowed_units",
+              Array.isArray(val) ? JSON.stringify(val) : val ?? null
+            );
+          },
+        },
         status: { type: DataTypes.STRING, defaultValue: "active" },
+        created_by: { type: DataTypes.STRING },
         created_at: { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
         updated_at: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
       }, {

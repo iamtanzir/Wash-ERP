@@ -85,6 +85,7 @@ export class SQLiteAdapter implements DatabaseAdapter {
             username TEXT UNIQUE NOT NULL,
             password_hash TEXT NOT NULL,
             role TEXT NOT NULL DEFAULT 'viewer',
+            allowed_units TEXT,
             status TEXT NOT NULL DEFAULT 'active',
             created_by TEXT,
             created_at TEXT DEFAULT (datetime('now')),
@@ -182,6 +183,21 @@ export class SQLiteAdapter implements DatabaseAdapter {
         this.ensuredTables.add(table.name);
       }
 
+      // Ensure migrations for older local SQLite files
+      const migrations = [
+        "ALTER TABLE users ADD COLUMN allowed_units TEXT",
+        "ALTER TABLE users ADD COLUMN created_by TEXT",
+      ];
+      for (const stmt of migrations) {
+        try {
+          await this.client.execute(stmt);
+        } catch (migErr: any) {
+          if (!String(migErr?.message || "").includes("duplicate column name")) {
+            console.warn("[SQLITE] Migration note:", migErr?.message || migErr);
+          }
+        }
+      }
+
       console.log("[SQLITE] ✅ Local storage ready. All ERP tables initialized.");
     } catch (err: any) {
       console.error("[SQLITE] ⚠️ Init warning:", err.message);
@@ -206,11 +222,43 @@ export class SQLiteAdapter implements DatabaseAdapter {
     }
   }
 
+  private static USER_COLUMNS = new Set([
+    "id",
+    "username",
+    "password_hash",
+    "role",
+    "allowed_units",
+    "status",
+    "created_by",
+    "created_at",
+    "updated_at",
+  ]);
+
+  private serializeSqlValue(value: any): any {
+    if (value === undefined || value === null) return null;
+    if (typeof value === "boolean") return value ? 1 : 0;
+    if (Array.isArray(value)) return JSON.stringify(value);
+    if (typeof value === "object" && !(value instanceof Uint8Array)) {
+      return JSON.stringify(value);
+    }
+    return value;
+  }
+
   private rowToObject(row: any): any {
     if (!row) return null;
     const obj: any = {};
     for (const key of Object.keys(row)) {
       obj[key] = row[key];
+    }
+    if (typeof obj.allowed_units === "string" && obj.allowed_units.trim()) {
+      try {
+        const parsed = JSON.parse(obj.allowed_units);
+        if (Array.isArray(parsed)) {
+          obj.allowed_units = parsed;
+        }
+      } catch {
+        // Keep raw value for RBAC normalizer fallback
+      }
     }
     return obj;
   }
@@ -264,30 +312,39 @@ export class SQLiteAdapter implements DatabaseAdapter {
       await this.ensureTable(collection);
 
       if (this.CORE_TABLES.includes(collection)) {
-        const keys = Object.keys(data);
+        const sanitizedEntries = Object.entries(data).filter(([, v]) => v !== undefined);
+        const filteredEntries =
+          collection === "users"
+            ? sanitizedEntries.filter(([k]) => SQLiteAdapter.USER_COLUMNS.has(k))
+            : sanitizedEntries;
+        const keys = filteredEntries.map(([k]) => k);
         if (collection === "users") {
           const existing = await this.getDoc("users", id);
           if (existing) {
-            const updates = keys.filter(k => k !== "id").map(k => `${k} = ?`).join(", ");
-            const args = keys.filter(k => k !== "id").map(k => data[k]);
-            args.push(id);
-            await this.client.execute({
-              sql: `UPDATE users SET ${updates}, updated_at = (datetime('now')) WHERE id = ?`,
-              args,
-            });
+            const updateEntries = filteredEntries.filter(([k]) => k !== "id" && k !== "updated_at");
+            if (updateEntries.length > 0) {
+              const updates = updateEntries.map(([k]) => `${k} = ?`).join(", ");
+              const args = updateEntries.map(([, v]) => this.serializeSqlValue(v));
+              args.push(id);
+              await this.client.execute({
+                sql: `UPDATE users SET ${updates}, updated_at = (datetime('now')) WHERE id = ?`,
+                args,
+              });
+            }
           } else {
-            const columns = Object.keys(data).join(", ");
-            const placeholders = Object.keys(data).map(() => "?").join(", ");
+            const columns = keys.join(", ");
+            const placeholders = keys.map(() => "?").join(", ");
             await this.client.execute({
               sql: `INSERT INTO users (${columns}) VALUES (${placeholders})`,
-              args: Object.values(data),
+              args: filteredEntries.map(([, v]) => this.serializeSqlValue(v)),
             });
           }
           return;
         }
 
-        const updates = keys.filter(k => k !== "id").map(k => `${k} = ?`).join(", ");
-        const args = keys.filter(k => k !== "id").map(k => data[k]);
+        const updateEntries = filteredEntries.filter(([k]) => k !== "id");
+        const updates = updateEntries.map(([k]) => `${k} = ?`).join(", ");
+        const args = updateEntries.map(([, v]) => this.serializeSqlValue(v));
         args.push(id);
         
         const result = await this.client.execute({
@@ -296,11 +353,11 @@ export class SQLiteAdapter implements DatabaseAdapter {
         });
 
         if (result.rowsAffected === 0) {
-          const columns = Object.keys(data).join(", ");
-          const placeholders = Object.keys(data).map(() => "?").join(", ");
+          const columns = keys.join(", ");
+          const placeholders = keys.map(() => "?").join(", ");
           await this.client.execute({
             sql: `INSERT INTO ${collection} (${columns}) VALUES (${placeholders})`,
-            args: Object.values(data),
+            args: filteredEntries.map(([, v]) => this.serializeSqlValue(v)),
           });
         }
       } else {

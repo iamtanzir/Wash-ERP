@@ -118,8 +118,8 @@ export default function AionSuperAdminControl() {
     },
     {
       sessionId: 'SESS-902',
-      username: 'wash_md_rahim',
-      role: 'Wash MD',
+      username: 'md_rahim',
+      role: 'Managing Director (MD)',
       ip: '203.112.50.14 (Gazipur)',
       location: 'Gazipur Plant',
       device: 'Safari / iPad Pro',

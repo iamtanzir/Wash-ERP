@@ -660,7 +660,20 @@ export default function ModuleUsers() {
                 </label>
                 <select
                   value={newUser.role}
-                  onChange={(e) => setNewUser({ ...newUser, role: e.target.value as ErpUserRole })}
+                  onChange={(e) => {
+                    const selectedRole = e.target.value as ErpUserRole;
+                    const defaults = ERP_ROLE_CATALOG[selectedRole]?.defaultUnits;
+                    setNewUser((prev) => ({
+                      ...prev,
+                      role: selectedRole,
+                      allowed_units:
+                        isSuperAdmin && defaults
+                          ? defaults[0] === "all"
+                            ? PRIMARY_ERP_MODULES.map((m) => m.key)
+                            : (defaults as PrimaryErpModule[])
+                          : prev.allowed_units,
+                    }));
+                  }}
                   className="w-full px-3.5 py-2.5 text-sm font-bold border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-500"
                 >
                   {creatableRoles.map((r) => (
