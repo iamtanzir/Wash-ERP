@@ -27,6 +27,7 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 // Rollup optimized dynamic code-splitting for ERP submodules
 import WashRevenuePnLBar from '../components/WashRevenuePnLBar';
+import D3OrderFlowGraph from '../components/D3OrderFlowGraph';
 const ErpManufacturing = React.lazy(() => import('../components/ErpManufacturing'));
 const ErpStock = React.lazy(() => import('../components/ErpStock'));
 const ErpAccounts = React.lazy(() => import('../components/ErpAccounts'));
@@ -1489,6 +1490,17 @@ export default function Dashboard() {
               </div>
             </div>
           </div>
+
+          {/* Live D3 Dynamic Order Flow Directed Graph */}
+          <D3OrderFlowGraph
+            orders={activeOrders || []}
+            logs={allLogsRes?.items || []}
+            workOrders={Array.isArray(erpWorkOrders) ? erpWorkOrders : []}
+            isLoading={loadingOrders || loadingLogs}
+            isRefreshing={isRefreshing}
+            dataUpdatedAt={dataUpdatedAt}
+            onRefresh={handleManualRefresh}
+          />
 
           {/* Production Performance Visualization Chart */}
           <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">

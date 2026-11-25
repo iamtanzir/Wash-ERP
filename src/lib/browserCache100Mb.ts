@@ -30,6 +30,8 @@ export function formatCacheUsage(bytes: number): string {
 
 interface CacheSegmentRecord {
   key: string;
+  userId?: string;
+  authorizedModules?: string[];
   byteSize: number;
   updatedAt: number;
   syncedAt: string;
@@ -68,10 +70,10 @@ function openCacheDb(): Promise<IDBDatabase | null> {
   });
 }
 
-async function readAllSegments(): Promise<CacheSegmentRecord[]> {
+async function readAllSegments(expectedUserId?: string): Promise<CacheSegmentRecord[]> {
   const db = await openCacheDb();
   if (!db) return [];
-  return new Promise(resolve => {
+  const all = await new Promise<CacheSegmentRecord[]>(resolve => {
     try {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const store = tx.objectStore(STORE_NAME);
@@ -82,10 +84,13 @@ async function readAllSegments(): Promise<CacheSegmentRecord[]> {
       resolve([]);
     }
   });
+  if (!expectedUserId) return all;
+  const cleanUid = expectedUserId.trim().toLowerCase();
+  return all.filter(seg => String(seg.userId || '').trim().toLowerCase() === cleanUid);
 }
 
-export async function get100MbCacheStats(): Promise<BrowserCacheStats> {
-  const segments = await readAllSegments();
+export async function get100MbCacheStats(expectedUserId?: string): Promise<BrowserCacheStats> {
+  const segments = await readAllSegments(expectedUserId);
   const usedBytes = segments.reduce((s, seg) => s + (Number(seg.byteSize) || 0), 0);
   const recordCount = segments.reduce((s, seg) => s + (Number(seg.itemCount) || 0), 0);
   const sortedTimes = segments
@@ -110,16 +115,35 @@ export async function get100MbCacheStats(): Promise<BrowserCacheStats> {
 export async function syncSnapshotTo100MbCache(snapshot: {
   syncedAt: string;
   retentionWindowStart?: string;
+  userId?: string;
+  username?: string;
+  authorizedModules?: string[];
   orders?: any[];
   logs?: any[];
   archivedOrders?: any[];
   shiftReports?: any[];
   washRejections?: any[];
+  suiteRecords?: any[];
+  cplFabricOrders?: any[];
   skills?: any[];
   memories?: any[];
 }): Promise<BrowserCacheStats> {
   const db = await openCacheDb();
-  if (!db) return get100MbCacheStats();
+  const activeUserId = String(snapshot.userId || snapshot.username || 'anonymous').trim().toLowerCase();
+  const authorizedModules = Array.isArray(snapshot.authorizedModules) ? snapshot.authorizedModules : [];
+  if (!db) return get100MbCacheStats(activeUserId);
+
+  // Strict User-ID isolation: purge any previous user's segments on this browser before storing new snapshot
+  await new Promise<void>(resolve => {
+    try {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
 
   const buckets: { key: string; payload: any[] }[] = [
     { key: 'orders_active', payload: snapshot.orders || [] },
@@ -127,6 +151,8 @@ export async function syncSnapshotTo100MbCache(snapshot: {
     { key: 'archives_5y', payload: snapshot.archivedOrders || [] },
     { key: 'shifts_5y', payload: snapshot.shiftReports || [] },
     { key: 'rejections_5y', payload: snapshot.washRejections || [] },
+    { key: 'suite_records', payload: snapshot.suiteRecords || [] },
+    { key: 'cpl_fabrics', payload: snapshot.cplFabricOrders || [] },
     { key: 'skills_rules', payload: snapshot.skills || [] },
     { key: 'memories_5y', payload: snapshot.memories || [] }
   ];
@@ -140,7 +166,6 @@ export async function syncSnapshotTo100MbCache(snapshot: {
     let payload = b.payload;
     let byteSize = estimatePayloadBytes(payload);
     if (runningBytes + byteSize > MAX_BROWSER_CACHE_BYTES && Array.isArray(payload) && payload.length > 0) {
-      // Trim oldest items from large log arrays if cache ever exceeds 100 MB
       const ratio = Math.max(0.1, (MAX_BROWSER_CACHE_BYTES - runningBytes) / Math.max(1, byteSize));
       const keepCount = Math.floor(payload.length * ratio);
       payload = payload.slice(-keepCount);
@@ -149,6 +174,8 @@ export async function syncSnapshotTo100MbCache(snapshot: {
     runningBytes += byteSize;
     records.push({
       key: b.key,
+      userId: activeUserId,
+      authorizedModules,
       byteSize,
       updatedAt: now,
       syncedAt: snapshot.syncedAt || new Date().toISOString(),
@@ -172,18 +199,21 @@ export async function syncSnapshotTo100MbCache(snapshot: {
     }
   });
 
-  return get100MbCacheStats();
+  return get100MbCacheStats(activeUserId);
 }
 
 export async function appendMemoryTo100MbCache(entry: {
   query: string;
   summary: string;
   date: string;
+  userId?: string;
+  authorizedModules?: string[];
 }): Promise<void> {
   const db = await openCacheDb();
   if (!db) return;
 
-  const segments = await readAllSegments();
+  const activeUserId = entry.userId ? entry.userId.trim().toLowerCase() : undefined;
+  const segments = await readAllSegments(activeUserId);
   const existing = segments.find(s => s.key === 'memories_5y');
   const totalOtherBytes = segments
     .filter(s => s.key !== 'memories_5y')
@@ -193,12 +223,13 @@ export async function appendMemoryTo100MbCache(entry: {
   list.push({
     id: `local-mem-${Date.now()}`,
     date: entry.date,
+    userId: activeUserId,
+    allowedModules: entry.authorizedModules || existing?.authorizedModules || [],
     query: entry.query.slice(0, 220),
     summary: entry.summary.slice(0, 320),
     createdAt: new Date().toISOString()
   });
 
-  // Retain last 5 years & stay strictly below 100 MB budget
   const cutoffYr = new Date().getFullYear() - 5;
   const minDate = `${cutoffYr}-01-01`;
   let filtered = list.filter(m => !m.date || String(m.date) >= minDate);
@@ -213,6 +244,8 @@ export async function appendMemoryTo100MbCache(entry: {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       tx.objectStore(STORE_NAME).put({
         key: 'memories_5y',
+        userId: activeUserId || existing?.userId,
+        authorizedModules: entry.authorizedModules || existing?.authorizedModules || [],
         byteSize: bytes,
         updatedAt: Date.now(),
         syncedAt: new Date().toISOString(),
@@ -228,14 +261,19 @@ export async function appendMemoryTo100MbCache(entry: {
   });
 }
 
-export async function search100MbBrowserCache(query: string): Promise<{
+export async function search100MbBrowserCache(
+  query: string,
+  expectedUserId?: string
+): Promise<{
+  userId?: string;
   cachedBytes: number;
-  hits: { source: string; title: string; detail: string }[];
+  hits: { source: string; title: string; detail: string; module: string }[];
 }> {
-  const segments = await readAllSegments();
-  const cachedBytes = segments.reduce((s, seg) => s + (seg.byteSize || 0), 0);
+  const cleanUid = expectedUserId ? expectedUserId.trim().toLowerCase() : undefined;
+  const segments = await readAllSegments(cleanUid);
+  const cachedBytes = segments.reduce((s, seg) => s + (Number(seg.byteSize) || 0), 0);
   if (segments.length === 0 || !query.trim()) {
-    return { cachedBytes, hits: [] };
+    return { userId: cleanUid, cachedBytes, hits: [] };
   }
 
   const words = query
@@ -244,57 +282,78 @@ export async function search100MbBrowserCache(query: string): Promise<{
     .split(/\s+/)
     .filter(w => w.length >= 2);
 
-  if (words.length === 0) return { cachedBytes, hits: [] };
+  if (words.length === 0) return { userId: cleanUid, cachedBytes, hits: [] };
 
-  const hits: { source: string; title: string; detail: string; score: number }[] = [];
+  const hits: { source: string; title: string; detail: string; module: string; score: number }[] = [];
 
-  const scan = (sourceName: string, items: any[], extract: (item: any) => { title: string; detail: string; text: string }) => {
+  const scan = (
+    sourceName: string,
+    defaultModule: string,
+    items: any[],
+    extract: (item: any) => { title: string; detail: string; text: string; module?: string }
+  ) => {
     for (const item of items) {
-      const { title, detail, text } = extract(item);
+      const { title, detail, text, module } = extract(item);
       const lower = text.toLowerCase();
       let score = 0;
       for (const w of words) {
         if (lower.includes(w)) score += 10;
       }
       if (score > 0) {
-        hits.push({ source: sourceName, title, detail, score });
+        hits.push({ source: sourceName, title, detail, module: module || defaultModule, score });
       }
     }
   };
 
   for (const seg of segments) {
     const arr = Array.isArray(seg.payload) ? seg.payload : [];
+    const fallbackMod = seg.authorizedModules?.[0] || 'wash';
     if (seg.key === 'orders_active') {
-      scan('active_orders', arr, o => ({
+      scan('active_orders', 'wash', arr, o => ({
         title: `${o.file_no || o.id} (${o.buyer || ''})`,
         detail: `Style: ${o.style_no || ''} | Qty: ${o.order_qty || 0} | Status: ${o.status || ''}`,
         text: `${o.file_no || ''} ${o.buyer || ''} ${o.style_no || ''} ${o.color || ''}`
       }));
     } else if (seg.key === 'archives_5y') {
-      scan('buyer_data_bank_5y', arr, a => ({
+      scan('buyer_data_bank_5y', 'wash', arr, a => ({
         title: `${a.file_no || a.erp_order || ''} (${a.buyer || ''})`,
         detail: `Closed: ${a.close_date || ''} | Del: ${a.total_delivered || a.final_delivered_qty || 0} pcs`,
         text: `${a.file_no || ''} ${a.buyer || ''} ${a.style_no || ''} ${a.close_date || ''}`
       }));
     } else if (seg.key === 'rejections_5y') {
-      scan('wash_rejections', arr, r => ({
+      scan('wash_rejections', 'wash', arr, r => ({
         title: `${r.erpNo || ''} (${r.buyer || ''} • ${r.colour || ''})`,
         detail: `${r.rejectionType || ''}: ${r.ttl || 0} pcs (${r.remarks || ''})`,
         text: `${r.erpNo || ''} ${r.buyer || ''} ${r.colour || ''} ${r.rejectionType || ''} ${r.remarks || ''}`
       }));
+    } else if (seg.key === 'suite_records') {
+      scan('module_suite_records', fallbackMod, arr, r => ({
+        title: `${r.code || r.id} (${r.subModule || r.unit || ''})`,
+        detail: `${r.title || ''} | Qty: ${r.quantity || 0} ${r.unitOfMeasure || ''} | ${r.status || ''}`,
+        text: `${r.code || ''} ${r.unit || ''} ${r.subModule || ''} ${r.title || ''} ${r.partyOrDept || ''} ${r.status || ''}`,
+        module: String(r.unit || fallbackMod).toLowerCase()
+      }));
+    } else if (seg.key === 'cpl_fabrics') {
+      scan('textile_cpl_fabrics', 'textile', arr, o => ({
+        title: `${o.file_no || o.id} (${o.buyer || ''})`,
+        detail: `Style: ${o.style_no || ''} | CPL: ${o.cpl_qty_kg || 0} Kg | Status: ${o.status || ''}`,
+        text: `${o.file_no || ''} ${o.buyer || ''} ${o.style_no || ''} ${o.color || ''} cpl textile`
+      }));
     } else if (seg.key === 'memories_5y') {
-      scan('support_memory_5y', arr, m => ({
+      scan('support_memory_5y', fallbackMod, arr, m => ({
         title: `[${m.date || ''}] ${m.query || ''}`,
         detail: m.summary || '',
-        text: `${m.date || ''} ${m.query || ''} ${m.summary || ''}`
+        text: `${m.date || ''} ${m.query || ''} ${m.summary || ''}`,
+        module: Array.isArray(m.allowedModules) && m.allowedModules[0] ? String(m.allowedModules[0]) : fallbackMod
       }));
     }
   }
 
   hits.sort((a, b) => b.score - a.score);
   return {
+    userId: cleanUid,
     cachedBytes,
-    hits: hits.slice(0, 6).map(({ source, title, detail }) => ({ source, title, detail }))
+    hits: hits.slice(0, 6).map(({ source, title, detail, module }) => ({ source, title, detail, module }))
   };
 }
 

@@ -171,27 +171,74 @@ export async function executeOfficeCliCommand(rawInput: string): Promise<OfficeC
     };
   }
 
-  // 2. EXCEL / SPREADSHEET GENERATION
+  // 2. REAL SERVER-VERIFIED MODULE-SCOPED EXCEL (.xlsx) GENERATION SKILL
   if (cmdLower.includes('generate:excel') || cmdLower.includes('wash-pnl') || cmdLower.includes('excel')) {
-    logs.push(`[Excel Engine] Initializing Wash P&L Spreadsheet workbook...`);
-    logs.push(`[Data Source] Querying Buyer Data Bank & Machine Recipes...`);
-    logs.push(`[Calculation] Compiling Enzyme, Stone Wash, Acid Wash & Tinting cost per garment...`);
+    const requestedModuleFlag =
+      typeof parsed.flags.module === 'string' && parsed.flags.module.trim()
+        ? [parsed.flags.module.trim()]
+        : undefined;
+    logs.push(`[RBAC Guard] Verifying signed-in User ID & module access boundary on server...`);
 
-    const tableData = [
-      { WashType: "Enzyme / Garment Wash", RecvQty: 42000, DelivQty: 41850, GrossRevenue: "$41,850", ChemCost: "$8,370", UtilityLabor: "$4,185", NetProfit: "$29,295", Margin: "70.0%" },
-      { WashType: "Stone & Bleach Wash", RecvQty: 28500, DelivQty: 28200, GrossRevenue: "$39,480", ChemCost: "$10,658", UtilityLabor: "$5,100", NetProfit: "$23,722", Margin: "60.1%" },
-      { WashType: "Acid & Vintage Wash", RecvQty: 18000, DelivQty: 17800, GrossRevenue: "$32,040", ChemCost: "$9,200", UtilityLabor: "$4,300", NetProfit: "$18,540", Margin: "57.8%" },
-      { WashType: "Pigment & Reactive Dyeing", RecvQty: 12500, DelivQty: 12400, GrossRevenue: "$27,280", ChemCost: "$8,900", UtilityLabor: "$3,800", NetProfit: "$14,580", Margin: "53.4%" },
-      { WashType: "Laser & Monkey Wash", RecvQty: 9400, DelivQty: 9350, GrossRevenue: "$21,505", ChemCost: "$3,200", UtilityLabor: "$2,800", NetProfit: "$15,505", Margin: "72.1%" },
-    ];
+    const token = typeof window !== 'undefined' ? localStorage.getItem('erp_token') : null;
+    const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
-    // Create CSV blob
-    const csvHeader = "WashType,RecvQty,DelivQty,GrossRevenue,ChemCost,UtilityLabor,NetProfit,Margin\n";
-    const csvRows = tableData.map(r => `"${r.WashType}",${r.RecvQty},${r.DelivQty},"${r.GrossRevenue}","${r.ChemCost}","${r.UtilityLabor}","${r.NetProfit}","${r.Margin}"`).join("\n");
-    const blob = new Blob([csvHeader + csvRows], { type: 'text/csv;charset=utf-8;' });
-    const downloadUrl = URL.createObjectURL(blob);
+    const genRes = await fetch('/api/ai/excel-skill/generate', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({
+        prompt: rawInput,
+        modules: requestedModuleFlag,
+      }),
+    });
 
-    logs.push(`[Export] Generated spreadsheet file: Wash_PnL_Breakdown_Report.csv`);
+    const genJson = await genRes.json().catch(() => ({}));
+    if (!genRes.ok || genJson.accessDenied) {
+      logs.push(`[RBAC BLOCKED] HTTP ${genRes.status}: Cross-module read/export denied for this User ID.`);
+      return {
+        id,
+        timestamp,
+        command: rawInput,
+        success: false,
+        type: 'text',
+        content: genJson.error || 'Access Denied: Your User ID cannot read or export Excel data from another module.',
+        outputLog: logs,
+        executionTimeMs: Math.round(performance.now() - startTime),
+      };
+    }
+
+    logs.push(`[Verified Scope] User ID: ${genJson.userScope?.username} | Modules: ${(genJson.selectedModules || []).join(', ')}`);
+    logs.push(`[Excel Engine] Compiled ${genJson.sheetCount || 1} sheet(s) • ${genJson.totalRows || 0} live ERP rows.`);
+
+    // Fetch real binary .xlsx workbook from server
+    let downloadUrl: string | undefined;
+    let downloadFilename = genJson.fileName || `ERP_Scoped_Excel_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const dlRes = await fetch('/api/ai/excel-skill/download', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
+      body: JSON.stringify({
+        prompt: rawInput,
+        modules: requestedModuleFlag,
+      }),
+    });
+    if (dlRes.ok) {
+      const blob = await dlRes.blob();
+      downloadUrl = URL.createObjectURL(blob);
+      logs.push(`[Export] Real multi-sheet Excel (.xlsx) ready: ${downloadFilename}`);
+    }
+
+    const preview = genJson.previewSheet;
+    const tableRows =
+      preview && Array.isArray(preview.columns) && Array.isArray(preview.rows)
+        ? preview.rows.slice(0, 25).map((row: (string | number)[]) => {
+            const obj: Record<string, string | number> = {};
+            preview.columns.forEach((col: string, idx: number) => {
+              obj[col] = row[idx] ?? '';
+            });
+            return obj;
+          })
+        : [{ Status: 'No records inside authorized module scope' }];
 
     return {
       id,
@@ -199,11 +246,11 @@ export async function executeOfficeCliCommand(rawInput: string): Promise<OfficeC
       command: rawInput,
       success: true,
       type: 'table',
-      content: tableData,
+      content: tableRows,
       outputLog: logs,
       executionTimeMs: Math.round(performance.now() - startTime),
       downloadUrl,
-      downloadFilename: `Wash_PnL_Breakdown_${new Date().toISOString().slice(0,10)}.csv`
+      downloadFilename,
     };
   }
 

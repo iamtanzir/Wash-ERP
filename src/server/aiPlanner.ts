@@ -118,6 +118,11 @@ import {
   type GeneratedExcelSheet,
   type SupportKnowledgeRule
 } from './excelSkillEngine.js';
+import {
+  buildScopedSuiteExcelSheet,
+  type ResolvedAiUserScope,
+  type ScopedErpDataset,
+} from './aiModuleAccessSkill.js';
 
 export type FreeAiProvider = 'auto' | 'flm' | 'omniroute';
 
@@ -1044,7 +1049,9 @@ function buildErpQueryContext(params: {
 function buildDeterministicDatabaseReply(
   query: string,
   ctx: ReturnType<typeof buildErpQueryContext>,
-  customRules: SupportKnowledgeRule[] = []
+  customRules: SupportKnowledgeRule[] = [],
+  userScope?: ResolvedAiUserScope,
+  suiteRecords: any[] = []
 ): string {
   const { factoryTotals, matchedOrders, buyerRollup, shiftProductionReports } = ctx;
   const qLower = query.toLowerCase();
@@ -1053,19 +1060,29 @@ function buildDeterministicDatabaseReply(
       ? `\n\n📌 **Applied Team Knowledge:**\n${customRules.map(r => `• ${r.ruleText}`).join('\n')}`
       : '';
 
-  if (/shift|belly|yilmak|acidwash|wash unit|kg/i.test(qLower) && shiftProductionReports.length > 0) {
+  const hasWashAccess = !userScope || userScope.authorizedModules.includes('wash');
+
+  if (hasWashAccess && /shift|belly|yilmak|acidwash|wash unit|kg/i.test(qLower) && shiftProductionReports.length > 0) {
     const shiftLines = shiftProductionReports.slice(0, 6).map(sr =>
       `• **${sr.date} • Shift ${sr.shift}**: **${sr.totalKg} Kg** (Target: ${sr.targetKg} Kg) | Neutral/Heavy: ${sr.neutralBatches}B / ${sr.neutralPcs} Pcs | AcidWash: ${sr.acidBatches}B / ${sr.acidPcs} Pcs | Dyeing: ${sr.dyeingPcs} Pcs`
     );
     return `📊 **3-Shift Wash Production Summary (${factoryTotals.today_date_dhaka}):**\n\n${shiftLines.join('\n')}${appliedNote}`;
   }
 
-  if (matchedOrders.length > 0) {
+  if (hasWashAccess && matchedOrders.length > 0) {
     const lines = matchedOrders.slice(0, 5).map(o => {
       const refLabel = o.file_no || o.style_no || o.job_ref || o.id;
       return `• **${refLabel}** (${o.buyer || 'N/A'} • Style: ${o.style_no || 'N/A'} • Color: ${o.color || 'N/A'} • Status: ${o.status})\n  - Order Qty: **${o.order_qty.toLocaleString()} pcs** | Sew Floor: ${o.sew_floor || 'N/A'}\n  - Today (${o.today_date}) Sew/Recv Input: **${o.today_received_qty.toLocaleString()} pcs** | Today Delivery: **${o.today_delivered_qty.toLocaleString()} pcs**\n  - Total Received (Sew Input): **${o.total_received_qty.toLocaleString()} pcs** | Total Delivered: **${o.total_delivered_qty.toLocaleString()} pcs** | Floor WIP: **${o.wip_on_floor_qty.toLocaleString()} pcs**`;
     });
     return `📊 **Database Verification Result (${factoryTotals.today_date_dhaka}):**\n\n${lines.join('\n\n')}${appliedNote}`;
+  }
+
+  if (!hasWashAccess) {
+    const scopeLabel = userScope?.authorizedModuleLabels.join(', ') || 'Assigned Module';
+    const previewLines = suiteRecords.slice(0, 6).map(r =>
+      `• **${r.code || r.id}** (${r.subModule || r.unit}) — ${r.title}: **${Number(r.quantity || 0).toLocaleString()} ${r.unitOfMeasure || ''}** [${r.status || 'Active'}]`
+    ).join('\n');
+    return `🔒 **Scoped Live Database Summary (${scopeLabel} • User ID: \`${userScope?.username || 'user'}\`):**\n• Authorized Records Visible: **${suiteRecords.length}**\n\n${previewLines || `No records matched "${query}" inside your authorized module(s).`}${appliedNote}`;
   }
 
   const topBuyers = buyerRollup.slice(0, 5).map(b =>
@@ -1076,7 +1093,7 @@ function buildDeterministicDatabaseReply(
 }
 
 /**
- * Built-in Zero-Setup ERP AI Assistant (FLM Free + OmniRoute + Full Live DB Reader)
+ * Built-in Zero-Setup ERP AI Assistant (FLM Free + OmniRoute + Scoped Live DB Reader)
  */
 export async function chatWithErpAi(params: {
   messages: { role: 'user' | 'assistant'; content: string }[];
@@ -1088,11 +1105,15 @@ export async function chatWithErpAi(params: {
   iotEvents?: any[];
   shiftReports?: any[];
   washRejections?: any[];
+  suiteRecords?: any[];
+  suiteWorkflows?: any[];
+  cplFabricOrders?: any[];
   knowledgeRules?: SupportKnowledgeRule[];
   fiveYearMemories?: any[];
   browserCacheContext?: { cachedBytes?: number; hits?: any[] };
   provider?: FreeAiProvider;
   canViewFinancials?: boolean;
+  userScope?: ResolvedAiUserScope;
 }): Promise<{
   reply: string;
   engineUsed: string;
@@ -1104,31 +1125,69 @@ export async function chatWithErpAi(params: {
   appliedRulesCount: number;
   intentDomain?: string;
   fiveYearHitsCount?: number;
+  authorizedModules?: string[];
+  accessDenied?: boolean;
 }> {
   const startTime = Date.now();
   const lastUserMsg = [...(params.messages || [])].reverse().find(m => m.role === 'user')?.content || '';
+  const userScope = params.userScope;
+  const hasWashAccess = !userScope || userScope.authorizedModules.includes('wash');
+  const suiteRecords = Array.isArray(params.suiteRecords) ? params.suiteRecords : [];
+
   const ctx = buildErpQueryContext({
     query: lastUserMsg,
-    orders: params.orders,
-    logs: params.logs,
-    archivedOrders: params.archivedOrders,
-    mcPlans: params.mcPlans || [],
+    orders: hasWashAccess ? params.orders : [],
+    logs: hasWashAccess ? params.logs : [],
+    archivedOrders: hasWashAccess ? params.archivedOrders : [],
+    mcPlans: hasWashAccess ? (params.mcPlans || []) : [],
     iotAssets: params.iotAssets || [],
     iotEvents: params.iotEvents || [],
-    shiftReports: params.shiftReports || [],
+    shiftReports: hasWashAccess ? (params.shiftReports || []) : [],
     fiveYearMemories: params.fiveYearMemories || []
   });
 
   // 1. Run deterministic Inbuilt Excel + Industrial Wash Chemical + Garment Costing + BD Labor Law + Rejection + 5Y Engine
   const excelCalc = runErpExcelCalculationSkill({
     query: lastUserMsg,
-    ordersSummary: ctx.allSummaries,
-    buyerRollup: ctx.buyerRollup,
-    shiftReports: params.shiftReports || [],
-    washRejections: params.washRejections || [],
-    fiveYearYearlyStats: ctx.fiveYearYearlyStats,
+    ordersSummary: hasWashAccess ? ctx.allSummaries : [],
+    buyerRollup: hasWashAccess ? ctx.buyerRollup : [],
+    shiftReports: hasWashAccess ? (params.shiftReports || []) : [],
+    washRejections: hasWashAccess ? (params.washRejections || []) : [],
+    fiveYearYearlyStats: hasWashAccess ? ctx.fiveYearYearlyStats : [],
     todayDate: ctx.factoryTotals.today_date_dhaka
   });
+
+  // 1b. Module-Scoped Auto-Excel Skill for all 7 ERP Modules (Textile, Garments, Print & Emb, Logistics, Core, Shared, Wash)
+  const wantsExcelOutput = /excel|xlsx|sheet|spreadsheet|export|report|ডাটা|এক্সেল|শিট|রিপোর্ট/i.test(lastUserMsg);
+  const asksNonWashModule = /textile|yarn|knitting|cpl|garments|cutting|sewing|iot|print|embroidery|logistics|export|packing|lc|core|inventory|payroll|workflow|shared/i.test(lastUserMsg);
+  let scopedExcelResult: { sheet?: GeneratedExcelSheet; summaryMarkdown: string } | null = null;
+
+  if (userScope && wantsExcelOutput && (!excelCalc.sheet || asksNonWashModule || !hasWashAccess)) {
+    const scopedDataset: ScopedErpDataset = {
+      orders: hasWashAccess ? params.orders : [],
+      logs: hasWashAccess ? params.logs : [],
+      archivedOrders: hasWashAccess ? params.archivedOrders : [],
+      mcPlans: hasWashAccess ? (params.mcPlans || []) : [],
+      iotAssets: params.iotAssets || [],
+      iotEvents: params.iotEvents || [],
+      shiftReports: hasWashAccess ? (params.shiftReports || []) : [],
+      washRejections: hasWashAccess ? (params.washRejections || []) : [],
+      suiteRecords,
+      suiteWorkflows: params.suiteWorkflows || [],
+      auditLogs: [],
+      customKnowledge: params.knowledgeRules || [],
+      fiveYearMemories: params.fiveYearMemories || [],
+      cplFabricOrders: params.cplFabricOrders || [],
+    };
+    scopedExcelResult = buildScopedSuiteExcelSheet({
+      query: lastUserMsg,
+      userScope,
+      scopedData: scopedDataset,
+      todayDate: ctx.factoryTotals.today_date_dhaka,
+    });
+  }
+
+  const effectiveExcelSheet = scopedExcelResult?.sheet || excelCalc.sheet;
 
   // 2. Match relevant Self-Improving Knowledge Rules
   const qLower = (excelCalc.intent?.normalizedQuery || lastUserMsg).toLowerCase();
@@ -1145,7 +1204,7 @@ export async function chatWithErpAi(params: {
   const matchedCustomRules = relevantRules.filter(r => r.createdBy !== 'system');
 
   // 0. Handle pure greetings / casual Banglish small-talk / identity queries cleanly as ERP Support
-  const casualGreetingReply = buildCasualGreetingSupportReply(lastUserMsg, ctx);
+  const casualGreetingReply = hasWashAccess ? buildCasualGreetingSupportReply(lastUserMsg, ctx) : null;
   if (casualGreetingReply) {
     return {
       reply: casualGreetingReply,
@@ -1155,7 +1214,8 @@ export async function chatWithErpAi(params: {
       latencyMs: Date.now() - startTime,
       appliedRulesCount: activeRules.length,
       intentDomain: 'support_greeting',
-      fiveYearHitsCount: ctx.fiveYearMemoryHits.length
+      fiveYearHitsCount: ctx.fiveYearMemoryHits.length,
+      authorizedModules: userScope?.authorizedModules,
     };
   }
 
@@ -1170,7 +1230,24 @@ export async function chatWithErpAi(params: {
       formulaResult: excelCalc.formulaResult,
       appliedRulesCount: activeRules.length,
       intentDomain: excelCalc.intent?.domain || 'formula',
-      fiveYearHitsCount: ctx.fiveYearMemoryHits.length
+      fiveYearHitsCount: ctx.fiveYearMemoryHits.length,
+      authorizedModules: userScope?.authorizedModules,
+    };
+  }
+
+  // Scoped Module Auto-Excel Skill instant response for non-Wash modules or targeted suite exports
+  if (scopedExcelResult?.sheet) {
+    return {
+      reply: scopedExcelResult.summaryMarkdown,
+      engineUsed: 'Module-Scoped Excel Skill',
+      model: 'rbac-excel-verified',
+      matchedOrdersCount: suiteRecords.length,
+      latencyMs: Date.now() - startTime,
+      excelSheet: scopedExcelResult.sheet,
+      appliedRulesCount: activeRules.length,
+      intentDomain: 'module_excel_export',
+      fiveYearHitsCount: ctx.fiveYearMemoryHits.length,
+      authorizedModules: userScope?.authorizedModules,
     };
   }
 
@@ -1202,44 +1279,56 @@ export async function chatWithErpAi(params: {
       model: 'domain-verified',
       matchedOrdersCount: ctx.matchedOrders.length,
       latencyMs: Date.now() - startTime,
-      excelSheet: excelCalc.sheet,
+      excelSheet: effectiveExcelSheet,
       appliedRulesCount: activeRules.length,
       intentDomain: domain,
-      fiveYearHitsCount: ctx.fiveYearMemoryHits.length
+      fiveYearHitsCount: ctx.fiveYearMemoryHits.length,
+      authorizedModules: userScope?.authorizedModules,
     };
   }
 
+  const scopeEnforcementBanner = userScope
+    ? `STRICT USER-ID MODULE ACCESS CONTROL (MANDATORY):
+- Signed-in User ID: ${userScope.username} (Role: ${userScope.roleLabel})
+- AUTHORIZED MODULES ONLY: ${userScope.authorizedModuleLabels.join(', ')}
+- BLOCKED MODULES (ZERO ACCESS): ${userScope.blockedModuleLabels.length > 0 ? userScope.blockedModuleLabels.join(', ') : 'None'}
+- NEVER answer with, guess, or fabricate data from any BLOCKED module. If asked about a blocked module, clearly state that their User ID only has access to ${userScope.authorizedModuleLabels.join(', ')}.`
+    : '';
+
   const systemPrompt = `You are "ERP Support", the built-in Support Assistant for Industrial Garment ERP (ERP SYSTEM).
-You have direct read access to the live ERP database snapshot, OpenRemote floor sensors, 3-shift washing reports, multi-buyer wash rejection tracking, an inbuilt deterministic Excel Calculation Engine, inbuilt Industrial Wash Chemical recipes, Garment Consumption/FOB formulas, Bangladesh (BD) Labor Law & HR rules, last 5 years of production memory, and up to 100MB browser cache context.
+You have scoped read access ONLY to the authenticated user's authorized ERP modules, plus an inbuilt deterministic Excel Calculation & Auto-Excel Skill Engine.
+
+${scopeEnforcementBanner}
 
 CRITICAL RULES:
 1. IDENTITY RULE: Your ONLY identity is "ERP Support". NEVER mention or reveal any underlying model name, provider, or API gateway name (such as Agnes, Flash, GPT, Claude, Gemini, Qwen, DeepSeek, Llama, Mistral, FLM, or OmniRoute). Never say "I am <model name>".
-2. Reply strictly based on the LIVE DATABASE SNAPSHOT, 5-YEAR MEMORY, and BROWSER CACHE provided below. NEVER invent or guess order numbers, quantities, dates, or buyers.
+2. Reply strictly based on the AUTHORIZED LIVE DATABASE SNAPSHOT, SCOPED MODULE RECORDS, and 5-YEAR MEMORY provided below. NEVER invent or guess order numbers, quantities, dates, or buyers.
 3. Terminology & Banglish Understanding:
    - "sew hoise" / "sew input" / "received" maps to 'received_qty' ('today_received_qty' for today, 'total_received_qty' for cumulative total).
    - "lebar/labour cost", "BD worker law" maps to Bangladesh Labour Act Sec 108 OT '(Basic/208)*2', RMG minimum wage (Basic + 50% House + 750 Med + 450 Conv + 1250 Food), 10d CL, 14d SL, 1:18 EL, 2 Eid Bonuses.
-   - If a user asks about a specific file/order/style like "111-1111 ERP te koto sew hoise", check MATCHED_ORDERS first and report BOTH Today's qty and Total cumulative qty.
 4. Follow the user's language naturally (Bengali, Banglish, or English). Always display numbers, dates, and IDs in standard ASCII digits (e.g., 150 pcs, 200 pcs). Keep responses structured and concise.
-${params.canViewFinancials ? '' : '5. Do NOT expose confidential company P&L or confidential buyer contract margins.'}
-${excelCalc.hasCalculation && excelCalc.sheet ? `6. EXCEL CALCULATION DATA READY: Use these exact pre-verified totals when summarizing: ${JSON.stringify(excelCalc.sheet.formulaSummary)}` : ''}
+${params.canViewFinancials ? '' : '5. Do NOT expose confidential company P&L, USD costs, payroll amounts, or confidential buyer contract margins.'}
+${effectiveExcelSheet ? `6. EXCEL CALCULATION DATA READY: Use these exact pre-verified totals when summarizing: ${JSON.stringify(effectiveExcelSheet.formulaSummary)}` : ''}
 
 === LEARNED TEAM KNOWLEDGE & SELF-IMPROVED RULES (${activeRules.length}) ===
 ${activeRules.map(r => `- [${r.category}] (${r.trigger}): ${r.ruleText}`).join('\n')}
 
-=== LAST 5 YEARS MEMORY & BROWSER 100MB CACHE ===
-5Y_ANNUAL_ROLLUP: ${JSON.stringify(ctx.fiveYearYearlyStats)}
+=== SCOPED 5-YEAR MEMORY & BROWSER CACHE ===
+5Y_ANNUAL_ROLLUP: ${JSON.stringify(hasWashAccess ? ctx.fiveYearYearlyStats : [])}
 5Y_MEMORY_HITS: ${JSON.stringify(ctx.fiveYearMemoryHits)}
 BROWSER_100MB_CACHE: ${JSON.stringify(params.browserCacheContext || { cachedBytes: 0, hits: [] })}
 
-=== LIVE DATABASE SNAPSHOT (Dhaka Date: ${ctx.factoryTotals.today_date_dhaka}) ===
-FACTORY_TOTALS: ${JSON.stringify(ctx.factoryTotals)}
+=== AUTHORIZED LIVE DATABASE SNAPSHOT (Dhaka Date: ${ctx.factoryTotals.today_date_dhaka}) ===
+SCOPED_MODULE_RECORDS (${suiteRecords.length} records in authorized modules): ${JSON.stringify(suiteRecords.slice(0, 40))}
+TEXTILE_CPL_FABRICS (${(params.cplFabricOrders || []).length}): ${JSON.stringify((params.cplFabricOrders || []).slice(0, 20))}
+${hasWashAccess ? `FACTORY_TOTALS: ${JSON.stringify(ctx.factoryTotals)}
 MATCHED_ORDERS (${ctx.matchedOrders.length} found for query): ${JSON.stringify(ctx.matchedOrders)}
 BUYER_ROLLUP: ${JSON.stringify(ctx.buyerRollup)}
 ACTIVE_ORDERS_SAMPLE: ${JSON.stringify(ctx.matchedOrders.length > 0 ? [] : ctx.topActiveSample)}
 RECENT_MACHINE_PLANS: ${JSON.stringify(ctx.recentMachinePlans)}
+SHIFT_PRODUCTION_REPORTS_ABC: ${JSON.stringify(ctx.shiftProductionReports)}` : 'WASH_MODULE_DATA: [BLOCKED FOR THIS USER ID]'}
 OPENREMOTE_IOT_ASSETS: ${JSON.stringify(ctx.iotAssetsSummary)}
-OPENREMOTE_IOT_ALERTS: ${JSON.stringify(ctx.recentIotAlerts)}
-SHIFT_PRODUCTION_REPORTS_ABC: ${JSON.stringify(ctx.shiftProductionReports)}`;
+OPENREMOTE_IOT_ALERTS: ${JSON.stringify(ctx.recentIotAlerts)}`;
 
   const recentHistory = (params.messages || []).slice(-8).map(m => ({
     role: m.role,
@@ -1261,12 +1350,13 @@ SHIFT_PRODUCTION_REPORTS_ABC: ${JSON.stringify(ctx.shiftProductionReports)}`;
       reply: cleanAiReplyText(aiResult.content),
       engineUsed: 'Live DB Engine',
       model: 'erp-support',
-      matchedOrdersCount: ctx.matchedOrders.length,
+      matchedOrdersCount: hasWashAccess ? ctx.matchedOrders.length : suiteRecords.length,
       latencyMs: Date.now() - startTime,
-      excelSheet: excelCalc.sheet,
+      excelSheet: effectiveExcelSheet,
       appliedRulesCount: activeRules.length,
       intentDomain: domain || 'general',
-      fiveYearHitsCount: ctx.fiveYearMemoryHits.length
+      fiveYearHitsCount: ctx.fiveYearMemoryHits.length,
+      authorizedModules: userScope?.authorizedModules,
     };
   }
 
@@ -1276,17 +1366,18 @@ SHIFT_PRODUCTION_REPORTS_ABC: ${JSON.stringify(ctx.shiftProductionReports)}`;
         (matchedCustomRules.length > 0
           ? `\n\n📌 **Applied Team Knowledge:**\n${matchedCustomRules.map(r => `• ${r.ruleText}`).join('\n')}`
           : '')
-      : buildDeterministicDatabaseReply(lastUserMsg, ctx, matchedCustomRules);
+      : buildDeterministicDatabaseReply(lastUserMsg, ctx, matchedCustomRules, userScope, suiteRecords);
 
   return {
     reply: fallbackBase,
     engineUsed: 'Live DB Engine',
     model: 'db-verified',
-    matchedOrdersCount: ctx.matchedOrders.length,
+    matchedOrdersCount: hasWashAccess ? ctx.matchedOrders.length : suiteRecords.length,
     latencyMs: Date.now() - startTime,
-    excelSheet: excelCalc.sheet,
+    excelSheet: effectiveExcelSheet,
     appliedRulesCount: activeRules.length,
     intentDomain: domain || 'general',
-    fiveYearHitsCount: ctx.fiveYearMemoryHits.length
+    fiveYearHitsCount: ctx.fiveYearMemoryHits.length,
+    authorizedModules: userScope?.authorizedModules,
   };
 }

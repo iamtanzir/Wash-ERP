@@ -13,11 +13,15 @@ import {
   Trash2,
   RotateCcw,
   Calculator,
-  HardDrive
+  HardDrive,
+  ShieldCheck,
+  Lock,
+  Download
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '../lib/api';
 import { cn } from '../lib/utils';
+import { useAuth } from '../contexts/AuthContext';
 import {
   get100MbCacheStats,
   syncSnapshotTo100MbCache,
@@ -45,6 +49,7 @@ interface ChatMessage {
   matchedOrdersCount?: number;
   latencyMs?: number;
   excelSheet?: ExcelSheetAttachment;
+  accessDenied?: boolean;
   rated?: 'up' | 'down';
 }
 
@@ -52,27 +57,51 @@ const WELCOME_MESSAGE: ChatMessage = {
   id: 'welcome',
   role: 'assistant',
   content:
-    "Assalamu Alaikum! I am connected to your live ERP database, 5-year memory archive, 100MB browser cache, and inbuilt Excel + Industrial Wash Chemical + Garment Consumption + BD Labor Law engines. Ask in English or Banglish about orders (e.g. 111-1111 ERP te koto sew hoise?), chemical recipes (500 kg acid wash), BD worker OT/HR rules, or Excel formulas like =BDOT(6700, 2).",
-  statusLabel: 'Live DB • 5Y Memory • 100MB Cache'
+    "Assalamu Alaikum! I am connected to your verified User ID module scope with Automatic Multi-Sheet Excel (.xlsx) generation, 5-year isolated memory, and ERP calculation formulas. Ask in English, Bengali, or Banglish to generate Excel reports strictly inside your authorized module(s).",
+  statusLabel: 'RBAC Scoped • Auto-Excel Skill Ready'
 };
 
-const SAMPLE_PROMPTS = [
-  'Today total sew/recv & delivery koto pcs?',
-  'All buyers wash rejection % summary',
-  '500 kg acid wash chemical koto lagbe?',
+const DEFAULT_FALLBACK_PROMPTS = [
+  'Excel: Generate my authorized module report',
   'BD worker 6700 basic 2 hr OT & HR rules',
   '180 gsm t-shirt 1000 pcs consumption & FOB',
-  'Last 5 years ERP memory & buyer history',
-  'Excel: Buyer-wise Summary & WIP %'
+  '=SUM(1200, 850, 450)'
 ];
 
 export default function ErpAiChatWidget({ embedded = false }: { embedded?: boolean }) {
+  const { user } = useAuth();
+  const activeUserId = String(user?.id || user?.username || '').trim().toLowerCase();
+
   const [isOpen, setIsOpen] = useState(embedded);
   const [panelTab, setPanelTab] = useState<'chat' | 'skills'>('chat');
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [downloadingScopedExcel, setDownloadingScopedExcel] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
+
+  // Verified User-ID Module Access Scope & Auto-Excel Skill Templates
+  const [aiScope, setAiScope] = useState<{
+    userId: string;
+    username: string;
+    role: string;
+    roleLabel: string;
+    authorizedModules: string[];
+    authorizedModuleLabels: string[];
+    blockedModules: string[];
+    blockedModuleLabels: string[];
+    isUnrestricted: boolean;
+    canViewFinancials: boolean;
+  } | null>(null);
+  const [excelTemplates, setExcelTemplates] = useState<Array<{
+    id: string;
+    module: string;
+    moduleLabel: string;
+    title: string;
+    description: string;
+    prompt: string;
+    cliCommand: string;
+  }>>([]);
 
   // Self-improving skills & feedback state
   const [learnedRules, setLearnedRules] = useState<any[]>([]);
@@ -99,14 +128,22 @@ export default function ErpAiChatWidget({ embedded = false }: { embedded?: boole
 
   const loadSkills = async () => {
     try {
-      const [data, mem5y] = await Promise.all([
+      const [data, mem5y, scopeRes] = await Promise.all([
         api.getSupportSkills(),
-        api.getSupport5YrMemory().catch(() => ({ count: 0 }))
+        api.getSupport5YrMemory().catch(() => ({ count: 0 })),
+        api.getAiExcelSkillScope().catch(() => null),
       ]);
       setBuiltInRules(data.builtInRules || []);
       setLearnedRules(data.learnedRules || []);
       if (data.stats) setSkillStats(data.stats);
       if (typeof mem5y?.count === 'number') setMemory5YCount(mem5y.count);
+      if (scopeRes?.userScope) {
+        setAiScope(scopeRes.userScope);
+        setExcelTemplates(scopeRes.templates || []);
+      } else if (data?.userScope) {
+        setAiScope(data.userScope);
+        setExcelTemplates(data.excelTemplates || []);
+      }
     } catch {
       // Non-blocking
     }
@@ -122,10 +159,10 @@ export default function ErpAiChatWidget({ embedded = false }: { embedded?: boole
         setMemory5YCount(snap.memories.length);
       }
       if (showToast) {
-        toast.success(`Synced ${updated.recordCount} records (${updated.usedLabel} / 100 MB browser cache)`);
+        toast.success(`Synced ${updated.recordCount} module-scoped records (${updated.usedLabel} / 100 MB cache)`);
       }
     } catch {
-      const stats = await get100MbCacheStats().catch(() => null);
+      const stats = await get100MbCacheStats(activeUserId || undefined).catch(() => null);
       if (stats) setCacheStats(stats);
     } finally {
       setSyncingCache(false);
@@ -134,6 +171,8 @@ export default function ErpAiChatWidget({ embedded = false }: { embedded?: boole
 
   useEffect(() => {
     let mounted = true;
+    setMessages([WELCOME_MESSAGE]);
+    setHistoryLoaded(false);
     api
       .getSupportHistory()
       .then(res => {
@@ -146,14 +185,14 @@ export default function ErpAiChatWidget({ embedded = false }: { embedded?: boole
         if (mounted) setHistoryLoaded(true);
       });
     loadSkills();
-    get100MbCacheStats().then(s => {
+    get100MbCacheStats(activeUserId || undefined).then(s => {
       if (mounted) setCacheStats(s);
     });
     sync100MbBrowserCache(false);
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [activeUserId]);
 
   useEffect(() => {
     if (isOpen) {
@@ -180,7 +219,15 @@ export default function ErpAiChatWidget({ embedded = false }: { embedded?: boole
 
   const handleDownloadExcel = async (sheet: ExcelSheetAttachment) => {
     const XLSX = await import('xlsx');
-    const aoa: (string | number)[][] = [sheet.columns, ...sheet.rows];
+    const sanitizeCell = (v: string | number) => {
+      if (typeof v === 'number') return v;
+      const s = String(v ?? '');
+      return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    };
+    const aoa: (string | number)[][] = [
+      sheet.columns,
+      ...sheet.rows.map(row => row.map(sanitizeCell)),
+    ];
     if (sheet.summaryRow) {
       aoa.push(sheet.summaryRow);
     }
@@ -190,6 +237,39 @@ export default function ErpAiChatWidget({ embedded = false }: { embedded?: boole
     XLSX.writeFile(wb, sheet.fileName);
     toast.success(`Downloaded ${sheet.fileName}`);
   };
+
+  const handleDownloadScopedWorkbook = async (modules?: string[], promptLabel?: string) => {
+    if (downloadingScopedExcel) return;
+    setDownloadingScopedExcel(true);
+    try {
+      const { blob, fileName } = await api.downloadAiExcelWorkbook({
+        prompt: promptLabel || 'Generate authorized module Excel workbook',
+        modules,
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`Downloaded module-scoped Excel: ${fileName}`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Excel export blocked by module access policy');
+    } finally {
+      setDownloadingScopedExcel(false);
+    }
+  };
+
+  const quickPrompts =
+    excelTemplates.length > 0
+      ? [
+          ...excelTemplates.slice(0, 4).map(t => t.prompt),
+          'BD worker 6700 basic 2 hr OT & HR rules',
+          '=SUM(1200, 850, 450)',
+        ]
+      : DEFAULT_FALLBACK_PROMPTS;
 
   const handleSend = async (customText?: string) => {
     const query = (customText ?? input).trim();
@@ -212,7 +292,8 @@ export default function ErpAiChatWidget({ embedded = false }: { embedded?: boole
         .filter(m => m.id !== 'welcome')
         .map(m => ({ role: m.role, content: m.content }));
 
-      const browserCacheContext = await search100MbBrowserCache(query).catch(() => ({
+      const browserCacheContext = await search100MbBrowserCache(query, activeUserId || undefined).catch(() => ({
+        userId: activeUserId || undefined,
         cachedBytes: cacheStats.usedBytes,
         hits: []
       }));
@@ -227,13 +308,16 @@ export default function ErpAiChatWidget({ embedded = false }: { embedded?: boole
         id: `a-${Date.now()}`,
         role: 'assistant',
         content: res.reply,
-        statusLabel: res.formulaResult
+        accessDenied: Boolean(res.accessDenied),
+        statusLabel: res.accessDenied
+          ? 'Module Access Blocked (RBAC)'
+          : res.formulaResult
           ? 'Formula Verified'
           : res.excelSheet
-          ? 'Verified Calc + .xlsx Ready'
+          ? 'Scoped Auto-Excel (.xlsx) Ready'
           : (res.fiveYearHitsCount || 0) > 0
-          ? '5-Year Memory + Live DB'
-          : 'Live DB + 100MB Cache',
+          ? '5-Year Memory + Scoped DB'
+          : 'RBAC Scoped Live DB',
         matchedOrdersCount: res.matchedOrdersCount,
         latencyMs: res.latencyMs,
         excelSheet: res.excelSheet
@@ -243,14 +327,22 @@ export default function ErpAiChatWidget({ embedded = false }: { embedded?: boole
       setMessages(finalMessages);
       persistMessages(finalMessages);
 
-      // Persist memory into 100MB IndexedDB browser cache
-      const dhakaDate = new Date(Date.now() + 6 * 3600 * 1000).toISOString().split('T')[0];
-      appendMemoryTo100MbCache({ query, summary: res.reply, date: dhakaDate })
-        .then(() => get100MbCacheStats().then(setCacheStats))
-        .catch(() => {});
+      // Persist memory into 100MB IndexedDB browser cache tagged strictly to this User ID & authorized modules
+      if (!res.accessDenied) {
+        const dhakaDate = new Date(Date.now() + 6 * 3600 * 1000).toISOString().split('T')[0];
+        appendMemoryTo100MbCache({
+          query,
+          summary: res.reply,
+          date: dhakaDate,
+          userId: activeUserId || undefined,
+          authorizedModules: res.authorizedModules || aiScope?.authorizedModules || [],
+        })
+          .then(() => get100MbCacheStats(activeUserId || undefined).then(setCacheStats))
+          .catch(() => {});
+      }
     } catch (err: any) {
-      // Fallback to local 100MB Browser IndexedDB Cache if network is unreachable
-      const offlineCache = await search100MbBrowserCache(query).catch(() => ({ cachedBytes: 0, hits: [] }));
+      // Fallback to local 100MB Browser IndexedDB Cache strictly for this User ID if network is unreachable
+      const offlineCache = await search100MbBrowserCache(query, activeUserId || undefined).catch(() => ({ cachedBytes: 0, hits: [] }));
       if (offlineCache.hits.length > 0) {
         const offlineLines = offlineCache.hits
           .map(h => `• [${h.source}] **${h.title}** — ${h.detail}`)
@@ -258,8 +350,8 @@ export default function ErpAiChatWidget({ embedded = false }: { embedded?: boole
         const offlineMsg: ChatMessage = {
           id: `cache-${Date.now()}`,
           role: 'assistant',
-          content: `💾 **Browser 100MB Cache Recall (Offline Mode):**\n\n${offlineLines}`,
-          statusLabel: '100MB Browser Cache'
+          content: `💾 **User-Scoped 100MB Cache Recall (Offline Mode):**\n\n${offlineLines}`,
+          statusLabel: 'User-Scoped Cache'
         };
         setMessages(prev => [...prev, offlineMsg]);
       } else {
@@ -408,9 +500,76 @@ export default function ErpAiChatWidget({ embedded = false }: { embedded?: boole
         </div>
       </div>
 
+      {/* Verified User-ID Module Access Isolation Bar */}
+      <div className="bg-slate-800 border-b border-slate-700 px-3.5 py-1.5 flex items-center justify-between gap-2 text-[10px] shrink-0">
+        <div className="flex items-center gap-1.5 min-w-0 text-emerald-300 font-bold truncate">
+          <ShieldCheck size={12} className="shrink-0 text-emerald-400" />
+          <span className="truncate">
+            ID: {aiScope?.username || user?.username || 'verified'} •{' '}
+            {aiScope?.isUnrestricted
+              ? 'All Modules'
+              : aiScope?.authorizedModuleLabels?.join(', ') || 'Scoped Module'}
+          </span>
+        </div>
+        <button
+          type="button"
+          disabled={downloadingScopedExcel}
+          onClick={() => handleDownloadScopedWorkbook()}
+          className="bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-700 text-white font-bold px-2 py-0.5 rounded-md flex items-center gap-1 shrink-0 cursor-pointer"
+          title="Download Multi-Sheet Auto-Excel (.xlsx) strictly for your User ID's authorized module(s)"
+        >
+          <Download size={10} />
+          <span>{downloadingScopedExcel ? 'Building...' : 'Auto-Excel .xlsx'}</span>
+        </button>
+      </div>
+
       {panelTab === 'skills' ? (
-        /* SELF-IMPROVING MEMORY & EXCEL CALCULATION SKILL PANEL */
+        /* SELF-IMPROVING MEMORY & MODULE-SCOPED EXCEL SKILL PANEL */
         <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/50 text-xs">
+          {/* Verified Module Isolation & Auto-Excel Skill Card */}
+          <div className="bg-white border border-emerald-200 rounded-xl p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-bold text-slate-900 flex items-center gap-1.5">
+                <FileSpreadsheet size={14} className="text-emerald-600" /> Module-Isolated Auto-Excel Skill
+              </p>
+              <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                User ID Verified
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-600">
+              Authorized for <strong className="text-slate-900">{aiScope?.username || user?.username}</strong>:{' '}
+              <span className="font-semibold text-emerald-700">
+                {aiScope?.authorizedModuleLabels?.join(', ') || 'Assigned Module'}
+              </span>
+              {aiScope && aiScope.blockedModuleLabels.length > 0 && (
+                <span className="block text-[10px] text-rose-600 mt-0.5 flex items-center gap-1">
+                  <Lock size={10} className="shrink-0" /> Isolated (No Read): {aiScope.blockedModuleLabels.join(', ')}
+                </span>
+              )}
+            </p>
+            <div className="space-y-1.5 pt-1">
+              {excelTemplates.map(tpl => (
+                <div
+                  key={tpl.id}
+                  className="bg-slate-50 border border-slate-200 rounded-lg p-2 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-slate-800 truncate">{tpl.title}</p>
+                    <p className="text-[10px] text-slate-500 truncate">{tpl.description}</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={downloadingScopedExcel}
+                    onClick={() => handleDownloadScopedWorkbook([tpl.module], tpl.prompt)}
+                    className="bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold px-2 py-1 rounded-md text-[10px] flex items-center gap-1 shrink-0 cursor-pointer"
+                  >
+                    <Download size={10} /> .xlsx
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
           <div className="grid grid-cols-3 gap-2">
             <div className="bg-white p-2.5 rounded-xl border border-slate-200 text-center">
               <p className="text-[10px] font-bold text-slate-400 uppercase">Learned Rules</p>
@@ -561,9 +720,9 @@ export default function ErpAiChatWidget({ embedded = false }: { embedded?: boole
         </div>
       ) : (
         <>
-          {/* Quick Prompts */}
+          {/* Module-Scoped Quick Prompts */}
           <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto shrink-0">
-            {SAMPLE_PROMPTS.map((q, idx) => (
+            {quickPrompts.map((q, idx) => (
               <button
                 key={idx}
                 type="button"
@@ -588,6 +747,8 @@ export default function ErpAiChatWidget({ embedded = false }: { embedded?: boole
                     'px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap shadow-xs',
                     msg.role === 'user'
                       ? 'bg-blue-600 text-white rounded-br-sm font-medium'
+                      : msg.accessDenied
+                      ? 'bg-rose-50 border border-rose-200 text-rose-900 rounded-bl-sm'
                       : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm'
                   )}
                 >

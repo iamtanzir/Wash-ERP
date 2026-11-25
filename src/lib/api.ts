@@ -245,7 +245,7 @@ export const api = {
   async chatWithErpAi(payload: {
     messages: { role: 'user' | 'assistant'; content: string }[];
     provider?: 'auto' | 'flm' | 'omniroute';
-    browserCacheContext?: { cachedBytes?: number; hits?: any[] };
+    browserCacheContext?: { userId?: string; cachedBytes?: number; hits?: any[] };
   }): Promise<{
     reply: string;
     engineUsed: string;
@@ -264,11 +264,80 @@ export const api = {
     appliedRulesCount?: number;
     intentDomain?: string;
     fiveYearHitsCount?: number;
+    authorizedModules?: string[];
+    accessDenied?: boolean;
   }> {
     return fetchJSON("/api/ai/chat", {
       method: "POST",
       body: JSON.stringify(payload)
     });
+  },
+
+  async getAiExcelSkillScope(): Promise<{
+    userScope: {
+      userId: string;
+      username: string;
+      role: string;
+      roleLabel: string;
+      authorizedModules: string[];
+      authorizedModuleLabels: string[];
+      blockedModules: string[];
+      blockedModuleLabels: string[];
+      isUnrestricted: boolean;
+      canViewFinancials: boolean;
+    };
+    templates: Array<{
+      id: string;
+      module: string;
+      moduleLabel: string;
+      title: string;
+      description: string;
+      prompt: string;
+      cliCommand: string;
+    }>;
+    isolationMode: string;
+  }> {
+    return fetchJSON("/api/ai/excel-skill/scope");
+  },
+
+  async generateAiExcelSkill(payload: {
+    prompt?: string;
+    modules?: string[];
+    status?: string;
+    search?: string;
+  }): Promise<any> {
+    return fetchJSON("/api/ai/excel-skill/generate", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+  },
+
+  async downloadAiExcelWorkbook(payload: {
+    prompt?: string;
+    modules?: string[];
+    status?: string;
+    search?: string;
+  }): Promise<{ blob: Blob; fileName: string }> {
+    const token = typeof window !== 'undefined' ? localStorage.getItem("erp_token") : null;
+    const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+    const res = await fetch("/api/ai/excel-skill/download", {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...authHeaders,
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => ({}));
+      throw new Error(errorData.error || `Excel download denied (${res.status})`);
+    }
+    const disposition = res.headers.get("Content-Disposition") || "";
+    const match = disposition.match(/filename="?([^";]+)"?/i);
+    const fileName = match?.[1] || `ERP_Scoped_Excel_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const blob = await res.blob();
+    return { blob, fileName };
   },
 
   async getSupportCacheSnapshot(): Promise<any> {

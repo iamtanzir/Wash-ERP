@@ -303,7 +303,7 @@ export default function ModuleUsers() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
-              {isSuperAdmin ? "All-Module User & Role Governance" : "Module User Management"}
+              {isSuperAdmin ? "All-Module User & Role" : "Module User Management"}
             </h1>
             <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-slate-900 text-white">
               {isSuperAdmin ? "Super Admin Direct" : accessibleModules.map(getModuleLabel).join(", ")}

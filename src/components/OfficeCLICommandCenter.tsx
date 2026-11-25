@@ -41,7 +41,11 @@ export default function OfficeCLICommandCenter() {
       setHistoryResults(prev => [...prev, res]);
       setSelectedResult(res);
       setCommandInput('');
-      toast.success("Command executed successfully!");
+      if (res.success) {
+        toast.success("Command executed successfully!");
+      } else {
+        toast.error("Blocked by Module Access Control (User ID Scope)");
+      }
     } catch (err: any) {
       toast.error(`Execution error: ${err?.message || err}`);
     } finally {
@@ -285,8 +289,15 @@ export default function OfficeCLICommandCenter() {
                 Output Inspector
               </span>
               {selectedResult && (
-                <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
-                  Status: 200 OK
+                <span
+                  className={cn(
+                    "text-[10px] font-bold px-2 py-0.5 rounded-full",
+                    selectedResult.success
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-rose-100 text-rose-800"
+                  )}
+                >
+                  {selectedResult.success ? "Status: 200 OK" : "Status: 403 Access Blocked"}
                 </span>
               )}
             </div>

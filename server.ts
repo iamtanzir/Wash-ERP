@@ -17,6 +17,15 @@ import { getDatabase } from "./src/server/db/index.js";
 import { generateProactivePlan, simulatePlanningScenario, chatWithErpAi } from "./src/server/aiPlanner.js";
 import { DEFAULT_SUPPORT_KNOWLEDGE } from "./src/server/excelSkillEngine.js";
 import {
+    resolveAiUserScope,
+    detectCrossModuleViolation,
+    loadScopedErpDataForUser,
+    sanitizeBrowserCacheContext,
+    getModuleExcelTemplatesForUser,
+    generateModuleScopedExcelWorkbook,
+    recordAiAccessAudit,
+} from "./src/server/aiModuleAccessSkill.js";
+import {
     buildParquetBuffer,
     writeParquetFileAtomic,
     readParquetBuffer,
@@ -2419,8 +2428,16 @@ app.post("/api/erp/upload", authenticate, authorize(["admin", "editor"]), upload
 });
 
 // ProactivePlan & Built-in Zero-Setup Free AI (FLM Free + OmniRoute + CPM)
-app.post("/api/ai/proactive-plan", authenticate, async (req, res) => {
+// Strictly enforces Wash / Shared module access based on verified User ID
+app.post("/api/ai/proactive-plan", authenticate, async (req: any, res) => {
     try {
+        const userScope = resolveAiUserScope(req.user);
+        if (!userScope.authorizedModules.includes("wash") && !userScope.authorizedModules.includes("shared")) {
+            return res.status(403).json({
+                error: `Access denied for User ID "${userScope.username}". Proactive Wash Planning requires Wash or Shared module access.`,
+                authorizedModules: userScope.authorizedModules
+            });
+        }
         const { orders, provider, options } = req.body || {};
         let ordersToPlan = orders;
         if (!ordersToPlan || !Array.isArray(ordersToPlan) || ordersToPlan.length === 0) {
@@ -2440,8 +2457,15 @@ app.post("/api/ai/proactive-plan", authenticate, async (req, res) => {
     }
 });
 
-app.get("/api/ai/proactive-plan/latest", authenticate, async (req, res) => {
+app.get("/api/ai/proactive-plan/latest", authenticate, async (req: any, res) => {
     try {
+        const userScope = resolveAiUserScope(req.user);
+        if (!userScope.authorizedModules.includes("wash") && !userScope.authorizedModules.includes("shared")) {
+            return res.status(403).json({
+                error: `Access denied for User ID "${userScope.username}".`,
+                authorizedModules: userScope.authorizedModules
+            });
+        }
         const plan = await db.getDoc("proactive_plans", "latest");
         if (!plan) return res.status(404).json({ error: "No saved plan found" });
         res.json(plan);
@@ -2450,8 +2474,15 @@ app.get("/api/ai/proactive-plan/latest", authenticate, async (req, res) => {
     }
 });
 
-app.post("/api/ai/scenario-simulate", authenticate, async (req, res) => {
+app.post("/api/ai/scenario-simulate", authenticate, async (req: any, res) => {
     try {
+        const userScope = resolveAiUserScope(req.user);
+        if (!userScope.authorizedModules.includes("wash") && !userScope.authorizedModules.includes("shared")) {
+            return res.status(403).json({
+                error: `Access denied for User ID "${userScope.username}". Scenario simulation requires Wash or Shared module access.`,
+                authorizedModules: userScope.authorizedModules
+            });
+        }
         const { prompt, orders, currentPlan, provider } = req.body || {};
         if (!prompt) return res.status(400).json({ error: "Scenario prompt is required" });
         let ordersList = orders;
@@ -2471,7 +2502,113 @@ app.post("/api/ai/scenario-simulate", authenticate, async (req, res) => {
     }
 });
 
-// Zero-Setup FLM Free AI Chat with Full Live ERP Database Read Support
+// ============================================================================
+// MODULE-SCOPED AI AUTO-EXCEL SKILL (STRICT USER-ID ACCESS ISOLATION)
+// ============================================================================
+app.get("/api/ai/excel-skill/scope", authenticate, async (req: any, res) => {
+    try {
+        const userScope = resolveAiUserScope(req.user);
+        const templates = getModuleExcelTemplatesForUser(userScope);
+        res.json({
+            userScope,
+            templates,
+            isolationMode: "strict-user-id-module-rbac",
+        });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to resolve AI Excel skill scope" });
+    }
+});
+
+app.post("/api/ai/excel-skill/generate", authenticate, async (req: any, res) => {
+    try {
+        const { prompt, modules, status, search } = req.body || {};
+        const result = await generateModuleScopedExcelWorkbook(db, req.user, {
+            prompt: typeof prompt === "string" ? prompt : "",
+            modules: Array.isArray(modules) ? modules : undefined,
+            status: typeof status === "string" ? status : "ALL",
+            search: typeof search === "string" ? search : "",
+        });
+
+        if (!result.allowed && "violation" in result) {
+            return res.status(403).json({
+                accessDenied: true,
+                error: result.violation.refusalMessage || "Cross-module access denied.",
+                deniedModules: result.violation.deniedModules,
+                deniedModuleLabels: result.violation.deniedModuleLabels,
+                authorizedModules: result.userScope.authorizedModules,
+                authorizedModuleLabels: result.userScope.authorizedModuleLabels,
+                userId: result.userScope.username,
+            });
+        }
+        if (!("workbookBuffer" in result)) {
+            return res.status(403).json({ accessDenied: true, error: "Cross-module access denied." });
+        }
+
+        res.json({
+            accessDenied: false,
+            generatedAt: result.generatedAt,
+            fileName: result.fileName,
+            userScope: result.userScope,
+            selectedModules: result.selectedModules,
+            totalRows: result.totalRows,
+            sheetCount: result.tables.length,
+            sheets: result.tables.map((t) => ({
+                sheetName: t.sheetName,
+                module: t.module,
+                moduleLabel: t.moduleLabel,
+                title: t.title,
+                rowCount: t.rowCount,
+                columns: t.columns,
+                sampleRows: t.rows.slice(0, 15),
+                summaryRow: t.summaryRow,
+            })),
+            previewSheet: result.previewSheet,
+        });
+    } catch (error: any) {
+        console.error("[AI EXCEL SKILL] Generate error:", error);
+        res.status(500).json({ error: error.message || "Failed to generate scoped Excel dataset" });
+    }
+});
+
+app.post("/api/ai/excel-skill/download", authenticate, async (req: any, res) => {
+    try {
+        const { prompt, modules, status, search } = req.body || {};
+        const result = await generateModuleScopedExcelWorkbook(db, req.user, {
+            prompt: typeof prompt === "string" ? prompt : "",
+            modules: Array.isArray(modules) ? modules : undefined,
+            status: typeof status === "string" ? status : "ALL",
+            search: typeof search === "string" ? search : "",
+        });
+
+        if (!result.allowed && "violation" in result) {
+            return res.status(403).json({
+                accessDenied: true,
+                error: result.violation.refusalMessage || "Cross-module Excel download denied.",
+                deniedModules: result.violation.deniedModules,
+                authorizedModules: result.userScope.authorizedModules,
+            });
+        }
+        if (!("workbookBuffer" in result)) {
+            return res.status(403).json({ accessDenied: true, error: "Cross-module Excel download denied." });
+        }
+
+        res.setHeader(
+            "Content-Type",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        );
+        res.setHeader(
+            "Content-Disposition",
+            `attachment; filename="${result.fileName}"`
+        );
+        res.setHeader("X-ERP-User-Scope", result.selectedModules.join(","));
+        res.send(result.workbookBuffer);
+    } catch (error: any) {
+        console.error("[AI EXCEL SKILL] Download error:", error);
+        res.status(500).json({ error: error.message || "Failed to download scoped Excel workbook" });
+    }
+});
+
+// Zero-Setup FLM Free AI Chat with Strict User-ID Module-Isolated Live ERP Database Access
 app.post("/api/ai/chat", authenticate, async (req: any, res) => {
     try {
         const { messages, provider, browserCacheContext } = req.body || {};
@@ -2479,56 +2616,67 @@ app.post("/api/ai/chat", authenticate, async (req: any, res) => {
             return res.status(400).json({ error: "Messages array is required" });
         }
 
-        const [orders, logs, archivedOrders, mcPlans, iotAssets, iotEvents, shiftReports, customKnowledge, fiveYearMemories, washRejections] = await Promise.all([
-            db.getDocs("erp_orders").catch(() => []),
-            db.getDocs("daily_logs").catch(() => []),
-            db.getDocs("buyer_data_bank").catch(() => []),
-            db.getDocs("wash_mc_load_plans").catch(() => []),
-            db.getDocs("iot_assets").catch(() => []),
-            db.getDocs("iot_events").catch(() => []),
-            db.getDocs("wash_shift_reports").catch(() => []),
-            db.getDocs("support_knowledge").catch(() => []),
-            db.getDocs("support_5yr_memory").catch(() => []),
-            db.getDocs("wash_rejections").catch(() => [])
-        ]);
+        const userScope = resolveAiUserScope(req.user);
+        const lastUserText = [...messages].reverse().find((m: any) => m?.role === "user")?.content || "";
 
-        const roleLower = String(req.user?.role || "").toLowerCase();
-        const canViewFinancials =
-            isSuperAdminUser(req.user) ||
-            roleLower === "managing_director" ||
-            roleLower === "wash_md" ||
-            roleLower === "wash_manager" ||
-            roleLower === "accounts_manager" ||
-            roleLower === "admin";
+        // 1. HARD BLOCK cross-module read/export attempts BEFORE touching unauthorized collections
+        const violation = detectCrossModuleViolation(lastUserText, userScope);
+        if (violation.blocked) {
+            await recordAiAccessAudit(db, userScope, "AI_CHAT_CROSS_MODULE_BLOCKED", {
+                query: String(lastUserText).slice(0, 180),
+                deniedModules: violation.deniedModules,
+                authorizedModules: userScope.authorizedModules,
+            });
+            return res.json({
+                reply: violation.refusalMessage,
+                engineUsed: "RBAC Module Isolation Guard",
+                model: "access-guard",
+                matchedOrdersCount: 0,
+                latencyMs: 2,
+                appliedRulesCount: 0,
+                intentDomain: "access_denied",
+                fiveYearHitsCount: 0,
+                authorizedModules: userScope.authorizedModules,
+                accessDenied: true,
+            });
+        }
 
-        const knowledgeRules = [...DEFAULT_SUPPORT_KNOWLEDGE, ...(Array.isArray(customKnowledge) ? customKnowledge : [])];
+        // 2. Load ONLY database collections belonging to this User ID's authorized modules
+        const scopedData = await loadScopedErpDataForUser(db, userScope);
+        const safeBrowserCache = sanitizeBrowserCacheContext(browserCacheContext, userScope);
+        const knowledgeRules = [...DEFAULT_SUPPORT_KNOWLEDGE, ...scopedData.customKnowledge];
 
         const result = await chatWithErpAi({
             messages,
-            orders,
-            logs,
-            archivedOrders,
-            mcPlans,
-            iotAssets,
-            iotEvents,
-            shiftReports,
-            washRejections,
+            orders: scopedData.orders,
+            logs: scopedData.logs,
+            archivedOrders: scopedData.archivedOrders,
+            mcPlans: scopedData.mcPlans,
+            iotAssets: scopedData.iotAssets,
+            iotEvents: scopedData.iotEvents,
+            shiftReports: scopedData.shiftReports,
+            washRejections: scopedData.washRejections,
+            suiteRecords: scopedData.suiteRecords,
+            suiteWorkflows: scopedData.suiteWorkflows,
+            cplFabricOrders: scopedData.cplFabricOrders,
             knowledgeRules,
-            fiveYearMemories,
-            browserCacheContext,
+            fiveYearMemories: scopedData.fiveYearMemories,
+            browserCacheContext: safeBrowserCache,
             provider,
-            canViewFinancials
+            canViewFinancials: userScope.canViewFinancials,
+            userScope,
         });
 
-        // Auto-store Q&A fact into rolling 5-year Support memory (non-blocking)
-        const lastUserText = [...messages].reverse().find((m: any) => m?.role === "user")?.content || "";
+        // Auto-store Q&A fact into rolling 5-year Support memory tagged strictly with userId & allowedModules
         if (lastUserText.trim().length >= 3 && result?.reply) {
             const memId = `mem5y-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
             const dhakaDate = new Date(Date.now() + 6 * 3600 * 1000).toISOString().split("T")[0];
             db.setDoc("support_5yr_memory", memId, {
                 id: memId,
                 date: dhakaDate,
-                username: String(req.user?.username || "operator"),
+                userId: userScope.userId,
+                username: userScope.username,
+                allowedModules: userScope.authorizedModules,
                 domain: result.intentDomain || "general",
                 query: String(lastUserText).slice(0, 220),
                 summary: String(result.reply).replace(/\s+/g, " ").slice(0, 320),
@@ -2544,36 +2692,35 @@ app.post("/api/ai/chat", authenticate, async (req: any, res) => {
 });
 
 // ============================================================================
-// PERMANENT SUPPORT MEMORY, 5-YEAR HISTORY, 100MB CACHE SYNC & SKILLS
+// PERMANENT SUPPORT MEMORY, 5-YEAR HISTORY, 100MB CACHE SYNC & SKILLS (MODULE-ISOLATED)
 // ============================================================================
-app.get("/api/support/cache-snapshot", authenticate, async (req, res) => {
+app.get("/api/support/cache-snapshot", authenticate, async (req: any, res) => {
     try {
+        const userScope = resolveAiUserScope(req.user);
         const cutoffYear = (new Date(Date.now() + 6 * 3600 * 1000).getUTCFullYear() - 5);
         const minDateIso = `${cutoffYear}-01-01`;
-        const [orders, logs, archivedOrders, shiftReports, skills, memories, washRejections] = await Promise.all([
-            db.getDocs("erp_orders").catch(() => []),
-            db.getDocs("daily_logs").catch(() => []),
-            db.getDocs("buyer_data_bank").catch(() => []),
-            db.getDocs("wash_shift_reports").catch(() => []),
-            db.getDocs("support_knowledge").catch(() => []),
-            db.getDocs("support_5yr_memory").catch(() => []),
-            db.getDocs("wash_rejections").catch(() => [])
-        ]);
 
-        const logs5y = logs.filter((l: any) => !l.log_date || String(l.log_date) >= minDateIso);
-        const shift5y = shiftReports.filter((s: any) => !s.date || String(s.date) >= minDateIso);
-        const mem5y = memories.filter((m: any) => !m.date || String(m.date) >= minDateIso);
+        const scopedData = await loadScopedErpDataForUser(db, userScope);
+
+        const logs5y = scopedData.logs.filter((l: any) => !l.log_date || String(l.log_date) >= minDateIso);
+        const shift5y = scopedData.shiftReports.filter((s: any) => !s.date || String(s.date) >= minDateIso);
+        const mem5y = scopedData.fiveYearMemories.filter((m: any) => !m.date || String(m.date) >= minDateIso);
 
         res.json({
             syncedAt: new Date().toISOString(),
             retentionWindowStart: minDateIso,
             maxBrowserCacheMb: 100,
-            orders,
+            userId: userScope.userId,
+            username: userScope.username,
+            authorizedModules: userScope.authorizedModules,
+            orders: scopedData.orders,
             logs: logs5y,
-            archivedOrders,
+            archivedOrders: scopedData.archivedOrders,
             shiftReports: shift5y,
-            washRejections,
-            skills,
+            washRejections: scopedData.washRejections,
+            suiteRecords: scopedData.suiteRecords,
+            cplFabricOrders: scopedData.cplFabricOrders,
+            skills: scopedData.customKnowledge,
             memories: mem5y
         });
     } catch (error: any) {
@@ -2581,15 +2728,21 @@ app.get("/api/support/cache-snapshot", authenticate, async (req, res) => {
     }
 });
 
-app.get("/api/support/memory-5yr", authenticate, async (req, res) => {
+app.get("/api/support/memory-5yr", authenticate, async (req: any, res) => {
     try {
+        const userScope = resolveAiUserScope(req.user);
         const cutoffYear = (new Date(Date.now() + 6 * 3600 * 1000).getUTCFullYear() - 5);
         const minDateIso = `${cutoffYear}-01-01`;
-        const items = await db.getDocs("support_5yr_memory").catch(() => []);
-        const filtered = items
+        const scopedData = await loadScopedErpDataForUser(db, userScope);
+        const filtered = scopedData.fiveYearMemories
             .filter((m: any) => !m.date || String(m.date) >= minDateIso)
             .sort((a: any, b: any) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
-        res.json({ count: filtered.length, retentionStart: minDateIso, memories: filtered.slice(0, 100) });
+        res.json({
+            count: filtered.length,
+            retentionStart: minDateIso,
+            authorizedModules: userScope.authorizedModules,
+            memories: filtered.slice(0, 100)
+        });
     } catch (error: any) {
         res.status(500).json({ error: error.message || "Failed to load 5-year memory" });
     }
@@ -2635,21 +2788,27 @@ app.delete("/api/support/history", authenticate, async (req: any, res) => {
     }
 });
 
-app.get("/api/support/skills", authenticate, async (req, res) => {
+app.get("/api/support/skills", authenticate, async (req: any, res) => {
     try {
-        const [customRules, feedbackList] = await Promise.all([
-            db.getDocs("support_knowledge").catch(() => []),
+        const userScope = resolveAiUserScope(req.user);
+        const [scopedData, feedbackList] = await Promise.all([
+            loadScopedErpDataForUser(db, userScope),
             db.getDocs("support_feedback").catch(() => [])
         ]);
-        const upvotes = feedbackList.filter((f: any) => f.rating === "up").length;
-        const downvotes = feedbackList.filter((f: any) => f.rating === "down").length;
+        const scopedFeedback = userScope.isUnrestricted
+            ? feedbackList
+            : feedbackList.filter((f: any) => String(f?.username || "").toLowerCase() === userScope.username.toLowerCase());
+        const upvotes = scopedFeedback.filter((f: any) => f.rating === "up").length;
+        const downvotes = scopedFeedback.filter((f: any) => f.rating === "down").length;
         res.json({
+            userScope,
+            excelTemplates: getModuleExcelTemplatesForUser(userScope),
             builtInRules: DEFAULT_SUPPORT_KNOWLEDGE,
-            learnedRules: customRules,
+            learnedRules: scopedData.customKnowledge,
             stats: {
                 upvotes,
                 downvotes,
-                learnedCount: customRules.length
+                learnedCount: scopedData.customKnowledge.length
             }
         });
     } catch (error: any) {
@@ -2659,6 +2818,7 @@ app.get("/api/support/skills", authenticate, async (req, res) => {
 
 app.post("/api/support/skills", authenticate, async (req: any, res) => {
     try {
+        const userScope = resolveAiUserScope(req.user);
         const { trigger, ruleText, category } = req.body || {};
         if (!ruleText || !String(ruleText).trim()) {
             return res.status(400).json({ error: "ruleText is required" });
@@ -2671,7 +2831,9 @@ app.post("/api/support/skills", authenticate, async (req: any, res) => {
             category: category || "buyer_rule",
             confidenceScore: 95,
             usageCount: 0,
-            createdBy: req.user?.username || "operator",
+            moduleScope: userScope.authorizedModules,
+            createdByUserId: userScope.userId,
+            createdBy: userScope.username,
             createdAt: new Date().toISOString()
         };
         await db.setDoc("support_knowledge", id, ruleDoc);
@@ -2681,8 +2843,16 @@ app.post("/api/support/skills", authenticate, async (req: any, res) => {
     }
 });
 
-app.delete("/api/support/skills/:id", authenticate, async (req, res) => {
+app.delete("/api/support/skills/:id", authenticate, async (req: any, res) => {
     try {
+        const userScope = resolveAiUserScope(req.user);
+        const existing = await db.getDoc("support_knowledge", req.params.id).catch(() => null);
+        if (existing && !userScope.isUnrestricted) {
+            const owner = String(existing.createdByUserId || existing.createdBy || "").toLowerCase();
+            if (owner && owner !== userScope.userId && owner !== userScope.username.toLowerCase()) {
+                return res.status(403).json({ error: "Forbidden: You can only remove rules created by your User ID." });
+            }
+        }
         await db.deleteDoc("support_knowledge", req.params.id);
         res.json({ success: true });
     } catch (error: any) {
@@ -2692,6 +2862,7 @@ app.delete("/api/support/skills/:id", authenticate, async (req, res) => {
 
 app.post("/api/support/feedback", authenticate, async (req: any, res) => {
     try {
+        const userScope = resolveAiUserScope(req.user);
         const { messageId, query, reply, rating, correctionNote } = req.body || {};
         const fbId = `fb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
         await db.setDoc("support_feedback", fbId, {
@@ -2701,7 +2872,9 @@ app.post("/api/support/feedback", authenticate, async (req: any, res) => {
             reply: reply || "",
             rating: rating === "down" ? "down" : "up",
             correctionNote: correctionNote || "",
-            username: req.user?.username || "operator",
+            userId: userScope.userId,
+            username: userScope.username,
+            moduleScope: userScope.authorizedModules,
             createdAt: new Date().toISOString()
         });
 
@@ -2722,7 +2895,9 @@ app.post("/api/support/feedback", authenticate, async (req: any, res) => {
                 category: "correction",
                 confidenceScore: 100,
                 usageCount: 1,
-                createdBy: req.user?.username || "operator",
+                moduleScope: userScope.authorizedModules,
+                createdByUserId: userScope.userId,
+                createdBy: userScope.username,
                 createdAt: new Date().toISOString()
             };
             await db.setDoc("support_knowledge", ruleId, learnedRule);
