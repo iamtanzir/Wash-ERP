@@ -4,7 +4,6 @@ import {
   Play,
   RotateCcw,
   Save,
-  Sparkles,
   Trash2,
   CheckCircle2,
   AlertTriangle,
@@ -485,7 +484,7 @@ export default function ErpCoffeeScriptEngine() {
         <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-              <Sparkles size={14} className="text-blue-600" />
+              <Code2 size={14} className="text-blue-600" />
               Evaluated ERP Output
             </h3>
             {errorMsg ? (

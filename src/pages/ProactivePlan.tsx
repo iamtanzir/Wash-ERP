@@ -5,7 +5,6 @@ import { formatNumber, formatDate } from '../lib/utils';
 import {
   Calendar,
   Cpu,
-  Sparkles,
   Clock,
   CheckCircle2,
   AlertCircle,
@@ -779,7 +778,7 @@ export default function ProactivePlan() {
             disabled={isGenerating || erpOrdersForGraph.length === 0}
             className="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-bold py-2 px-4 rounded-lg text-xs transition-colors cursor-pointer"
           >
-            {isGenerating ? <RefreshCw className="animate-spin" size={14} /> : <Sparkles size={14} />}
+            {isGenerating ? <RefreshCw className="animate-spin" size={14} /> : <Cpu size={14} />}
             <span>{isGenerating ? 'Planning...' : 'Auto-Plan'}</span>
           </button>
         </div>

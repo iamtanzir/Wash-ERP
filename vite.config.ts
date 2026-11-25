@@ -63,8 +63,16 @@ export default defineConfig(() => {
               if (id.includes('xlsx') || id.includes('papaparse')) {
                 return 'vendor-sheets';
               }
-              // Graphical SVG / Canvas Charts (isolated and lazy loaded with chart routes)
-              if (id.includes('recharts') || id.includes('d3-')) {
+              // Parquet columnar engine (isolated lazy chunk, 0 KB initial load)
+              if (id.includes('hyparquet')) {
+                return 'vendor-parquet';
+              }
+              // D3 force/graph engine (loaded only on Planning / Flow graph routes)
+              if (id.includes('/d3') || id.includes('d3-')) {
+                return 'vendor-d3';
+              }
+              // Recharts (loaded only on chart routes)
+              if (id.includes('recharts')) {
                 return 'vendor-charts';
               }
               // UI Animation Engine (loaded only on animated routes)

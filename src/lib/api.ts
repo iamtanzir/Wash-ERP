@@ -38,28 +38,153 @@ export interface DailyLog {
   };
 }
 
-const fetchJSON = async (url: string, options: RequestInit = {}) => {
-  const token = typeof window !== 'undefined' ? localStorage.getItem("erp_token") : null;
-  const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+const API_GET_TTL_MS = 8_000;
+const API_TIMEOUT_MS = 20_000;
+const RETRYABLE_STATUSES = new Set([408, 429, 502, 503, 504]);
 
-  const res = await fetch(url, {
-    ...options,
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...authHeaders,
-      ...options.headers,
-    },
-  });
-  if (!res.ok) {
-    const errorData = await res.json().catch(() => ({}));
-    throw new Error(errorData.error || `Request failed with status ${res.status}`);
-  }
-  
+const hotGetCache = new Map<string, { data: any; expiresAt: number }>();
+const inFlightGets = new Map<string, Promise<any>>();
+
+function clonePayload<T>(val: T): T {
+  if (val === null || val === undefined || typeof val !== "object") return val;
   try {
-    return await res.json();
-  } catch (e) {
-    throw new Error(`Server returned an invalid response. This often happens if a request takes too long (timeout) or a payload is too large. (Status: ${res.status})`);
+    return structuredClone(val);
+  } catch {
+    return JSON.parse(JSON.stringify(val));
+  }
+}
+
+export function invalidateApiCache(urlPrefix?: string): void {
+  if (!urlPrefix) {
+    hotGetCache.clear();
+    inFlightGets.clear();
+    return;
+  }
+  for (const key of hotGetCache.keys()) {
+    if (key.includes(urlPrefix)) hotGetCache.delete(key);
+  }
+  for (const key of inFlightGets.keys()) {
+    if (key.includes(urlPrefix)) inFlightGets.delete(key);
+  }
+}
+
+export function clearAllApiCache(): void {
+  hotGetCache.clear();
+  inFlightGets.clear();
+}
+
+async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs = API_TIMEOUT_MS): Promise<Response> {
+  if (options.signal || typeof AbortController === "undefined") {
+    return fetch(url, options);
+  }
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
+}
+
+const fetchJSON = async (url: string, options: RequestInit = {}) => {
+  const method = String(options.method || "GET").toUpperCase();
+  const isGet = method === "GET";
+  const token = typeof window !== "undefined" ? localStorage.getItem("erp_token") : null;
+  const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+  const cacheKey = `${token ? token.slice(-12) : "anon"}::${url}`;
+
+  // For mutating calls, immediately clear hot GET cache so subsequent reads reflect fresh writes
+  if (!isGet) {
+    hotGetCache.clear();
+    inFlightGets.clear();
+  } else {
+    const cached = hotGetCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return clonePayload(cached.data);
+    }
+    const existingFlight = inFlightGets.get(cacheKey);
+    if (existingFlight) {
+      return clonePayload(await existingFlight);
+    }
+  }
+
+  const executeRequest = async () => {
+    const maxAttempts = isGet ? 3 : 1; // Only auto-retry safe idempotent GET requests
+    let lastError: Error | null = null;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const res = await fetchWithTimeout(url, {
+          ...options,
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            ...authHeaders,
+            ...options.headers,
+          },
+        });
+
+        if (!res.ok) {
+          if (isGet && RETRYABLE_STATUSES.has(res.status) && attempt < maxAttempts) {
+            await new Promise((r) => globalThis.setTimeout(r, attempt * 350));
+            continue;
+          }
+          const errorData = await res.json().catch(() => ({}));
+          throw new Error(errorData.error || `Request failed with status ${res.status}`);
+        }
+
+        try {
+          const parsed = await res.json();
+          if (isGet) {
+            hotGetCache.set(cacheKey, {
+              data: clonePayload(parsed),
+              expiresAt: Date.now() + API_GET_TTL_MS,
+            });
+            if (hotGetCache.size > 120) {
+              const oldest = hotGetCache.keys().next().value;
+              if (oldest !== undefined) hotGetCache.delete(oldest);
+            }
+          }
+          return parsed;
+        } catch {
+          throw new Error(
+            `Server returned an invalid response. This often happens if a request takes too long (timeout) or a payload is too large. (Status: ${res.status})`
+          );
+        }
+      } catch (err: any) {
+        lastError =
+          err?.name === "AbortError"
+            ? new Error("Request timed out — please retry or check connection.")
+            : err instanceof Error
+              ? err
+              : new Error(String(err || "Network request failed"));
+
+        const isNetworkOrTimeout =
+          err?.name === "AbortError" ||
+          err instanceof TypeError ||
+          /failed to fetch|network/i.test(lastError.message);
+
+        if (isGet && isNetworkOrTimeout && attempt < maxAttempts) {
+          await new Promise((r) => globalThis.setTimeout(r, attempt * 350));
+          continue;
+        }
+        throw lastError;
+      }
+    }
+
+    throw lastError || new Error("Request failed");
+  };
+
+  if (!isGet) {
+    return executeRequest();
+  }
+
+  const flightPromise = executeRequest();
+  inFlightGets.set(cacheKey, flightPromise);
+  try {
+    return clonePayload(await flightPromise);
+  } finally {
+    inFlightGets.delete(cacheKey);
   }
 };
 

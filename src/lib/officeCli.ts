@@ -68,7 +68,7 @@ export const PRESET_OFFICE_SKILLS: PresetSkill[] = [
     name: 'Generate MD Executive Daily Wash Briefing',
     cliCommand: 'office ai:briefing --role=wash_md --targetDate=today',
     description: 'Parses live received/delivered garments, machine utilization, chemical consumption & net profit into a concise executive email briefing.',
-    iconName: 'Sparkles'
+    iconName: 'Cpu'
   },
   {
     id: 'chem-audit-report',

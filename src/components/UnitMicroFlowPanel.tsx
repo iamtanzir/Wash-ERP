@@ -35,10 +35,10 @@ const MODULE_COLOR: Record<string, string> = {
 };
 
 function stepStatusCls(status: MicroStepStatus): string {
-  if (status === "Done") return "bg-emerald-50 text-emerald-800 border-emerald-200";
-  if (status === "In Progress") return "bg-blue-50 text-blue-800 border-blue-200";
-  if (status === "Mismatch") return "bg-rose-50 text-rose-800 border-rose-300";
-  return "bg-slate-50 text-slate-600 border-slate-200";
+  if (status === "Done") return "bg-emerald-100 text-emerald-950 border-emerald-400 hover:bg-emerald-200";
+  if (status === "In Progress") return "bg-blue-100 text-blue-950 border-blue-400 hover:bg-blue-200";
+  if (status === "Mismatch") return "bg-rose-100 text-rose-950 border-rose-500 hover:bg-rose-200";
+  return "bg-slate-200 text-slate-900 border-slate-400 hover:bg-slate-300";
 }
 
 function getAuthHeaders(): Record<string, string> {
@@ -311,7 +311,7 @@ export default function UnitMicroFlowPanel({
       </div>
 
       {/* Interactive Step > Step > Step Flow Strip */}
-      <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/40">
+      <div className="px-4 py-3 border-b border-slate-200 bg-slate-100/70">
         <div className="flex flex-wrap items-center gap-1.5">
           {microSteps.map((step, idx) => {
             const isSelected = activeStep?.id === step.id;
@@ -323,18 +323,18 @@ export default function UnitMicroFlowPanel({
                     setSelectedStepId(step.id);
                     setDraft(null);
                   }}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition-all cursor-pointer ${
                     isSelected
-                      ? "bg-slate-900 text-white border-slate-900"
+                      ? "bg-blue-700 text-white border-blue-800 ring-2 ring-blue-400/60 shadow-sm"
                       : stepStatusCls(step.status)
                   }`}
                   title={`Step ${step.stepNo}: ${step.title} (Linked: ${step.linkedModule})`}
                 >
-                  <span className="font-mono font-bold">{step.stepNo}.</span>
+                  <span className="font-mono font-extrabold">{step.stepNo}.</span>
                   <span className="max-w-[190px] truncate">{step.title}</span>
                 </button>
                 {idx < microSteps.length - 1 && (
-                  <ArrowRight size={12} className="text-slate-400 shrink-0" />
+                  <ArrowRight size={13} className="text-slate-600 shrink-0" />
                 )}
               </React.Fragment>
             );
@@ -369,12 +369,26 @@ export default function UnitMicroFlowPanel({
                       setDraft(null);
                     }}
                     className={`cursor-pointer transition-colors ${
-                      isSelected ? "bg-blue-50/75" : "hover:bg-slate-50"
+                      isSelected
+                        ? "bg-blue-100 ring-1 ring-inset ring-blue-500"
+                        : "bg-white even:bg-slate-50 hover:bg-blue-50/70"
                     }`}
                   >
-                    <td className="px-3 py-2 font-mono font-bold text-slate-500">{st.stepNo}</td>
-                    <td className="px-3 py-2 font-semibold text-slate-900">{st.title}</td>
-                    <td className="px-3 py-2 font-mono text-[11px] text-slate-600 whitespace-nowrap">
+                    <td className="px-3 py-2 font-mono font-bold">
+                      <span
+                        className={`inline-flex items-center justify-center w-6 h-6 rounded-md text-[11px] font-extrabold ${
+                          isSelected
+                            ? "bg-blue-700 text-white"
+                            : "bg-slate-200 text-slate-800"
+                        }`}
+                      >
+                        {st.stepNo}
+                      </span>
+                    </td>
+                    <td className={`px-3 py-2 ${isSelected ? "font-extrabold text-blue-950" : "font-semibold text-slate-900"}`}>
+                      {st.title}
+                    </td>
+                    <td className="px-3 py-2 font-mono text-[11px] text-slate-700 font-medium whitespace-nowrap">
                       {st.txType}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">

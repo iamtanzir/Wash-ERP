@@ -5,7 +5,7 @@ import {
   KeyRound, User, Eye, EyeOff, Server, HardDrive, Cloud, Download, 
   Upload, RefreshCw, Cpu, Wifi, Folder, Database, Terminal, 
   Copy, Check, Laptop, AlertCircle, Globe, Smartphone, 
-  QrCode, ExternalLink, Zap, BookOpen, Sparkles, Layers, 
+  QrCode, ExternalLink, Zap, BookOpen, Layers, 
   Lock, ArrowRight
 } from "lucide-react";
 import { toast } from "sonner";
@@ -1054,7 +1054,7 @@ export default function Admin() {
           <div className="space-y-4">
             <div>
               <h3 className="text-lg font-black text-slate-900 tracking-tight flex items-center gap-2">
-                <Sparkles size={18} className="text-emerald-600" />
+                <Cloud size={18} className="text-emerald-600" />
                 ৪টি সম্পূর্ণ ফ্রি ক্লাউড ও হোস্টিং পদ্ধতি (Choose Your 100% Free Cloud Setup)
               </h3>
               <p className="text-xs text-slate-500">

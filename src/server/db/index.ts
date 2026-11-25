@@ -138,6 +138,50 @@ class LazyDatabaseAdapter implements DatabaseAdapter {
     }
   }
 
+  private readonly docCache = new Map<string, { value: any; expiresAt: number }>();
+  private readonly listCache = new Map<string, { value: any[]; expiresAt: number }>();
+  private readonly inFlight = new Map<string, Promise<any>>();
+  private static readonly MAX_CACHE_ENTRIES = 250;
+
+  private getTtlMs(collection: string): number {
+    // Keep user/auth lookups ultra-fresh (3s) while eliminating parallel auth bursts;
+    // standard ERP collections stay hot for 10s and invalidate instantaneously on any write.
+    return collection === "users" ? 3_000 : 10_000;
+  }
+
+  private cloneValue<T>(val: T): T {
+    if (val === null || val === undefined || typeof val !== "object") return val;
+    try {
+      return structuredClone(val);
+    } catch {
+      return JSON.parse(JSON.stringify(val));
+    }
+  }
+
+  private invalidateCollection(collection: string, id?: string): void {
+    this.listCache.delete(collection);
+    this.inFlight.delete(`list:${collection}`);
+    if (id !== undefined) {
+      const docKey = `${collection}::${id}`;
+      this.docCache.delete(docKey);
+      this.inFlight.delete(`doc:${docKey}`);
+    } else {
+      const prefix = `${collection}::`;
+      for (const k of this.docCache.keys()) {
+        if (k.startsWith(prefix)) this.docCache.delete(k);
+      }
+      for (const k of this.inFlight.keys()) {
+        if (k.startsWith(`doc:${prefix}`)) this.inFlight.delete(k);
+      }
+    }
+  }
+
+  private trimCache<K, V>(map: Map<K, V>): void {
+    if (map.size <= LazyDatabaseAdapter.MAX_CACHE_ENTRIES) return;
+    const oldestKey = map.keys().next().value;
+    if (oldestKey !== undefined) map.delete(oldestKey);
+  }
+
   private async getAdapter(): Promise<DatabaseAdapter> {
     if (!this.resolvedAdapter) {
       this.resolvedAdapter = await this.adapterPromise;
@@ -146,33 +190,108 @@ class LazyDatabaseAdapter implements DatabaseAdapter {
   }
 
   async getDoc(collection: string, id: string): Promise<any> {
-    const adapter = await this.getAdapter();
-    return await adapter.getDoc(collection, id);
+    const cleanId = String(id);
+    const cacheKey = `${collection}::${cleanId}`;
+    const now = Date.now();
+    const cached = this.docCache.get(cacheKey);
+    if (cached && cached.expiresAt > now) {
+      return this.cloneValue(cached.value);
+    }
+
+    const flightKey = `doc:${cacheKey}`;
+    const existingFlight = this.inFlight.get(flightKey);
+    if (existingFlight) {
+      return this.cloneValue(await existingFlight);
+    }
+
+    const promise = (async () => {
+      const adapter = await this.getAdapter();
+      const result = await adapter.getDoc(collection, cleanId);
+      this.docCache.set(cacheKey, {
+        value: this.cloneValue(result),
+        expiresAt: Date.now() + this.getTtlMs(collection),
+      });
+      this.trimCache(this.docCache);
+      return result;
+    })();
+
+    this.inFlight.set(flightKey, promise);
+    try {
+      return this.cloneValue(await promise);
+    } finally {
+      this.inFlight.delete(flightKey);
+    }
   }
 
   async setDoc(collection: string, id: string, data: any): Promise<void> {
+    const cleanId = String(id);
+    this.invalidateCollection(collection, cleanId);
     const adapter = await this.getAdapter();
-    await adapter.setDoc(collection, id, data);
+    await adapter.setDoc(collection, cleanId, data);
+    this.invalidateCollection(collection, cleanId);
   }
 
   async addDoc(collection: string, data: any): Promise<string> {
+    this.invalidateCollection(collection);
     const adapter = await this.getAdapter();
-    return await adapter.addDoc(collection, data);
+    const newId = await adapter.addDoc(collection, data);
+    this.invalidateCollection(collection, newId);
+    return newId;
   }
 
   async updateDoc(collection: string, id: string, data: any): Promise<void> {
+    const cleanId = String(id);
+    this.invalidateCollection(collection, cleanId);
     const adapter = await this.getAdapter();
-    await adapter.updateDoc(collection, id, data);
+    await adapter.updateDoc(collection, cleanId, data);
+    this.invalidateCollection(collection, cleanId);
   }
 
   async deleteDoc(collection: string, id: string): Promise<void> {
+    const cleanId = String(id);
+    this.invalidateCollection(collection, cleanId);
     const adapter = await this.getAdapter();
-    await adapter.deleteDoc(collection, id);
+    await adapter.deleteDoc(collection, cleanId);
+    this.invalidateCollection(collection, cleanId);
   }
 
   async getDocs(collection: string, filters?: any[]): Promise<any[]> {
-    const adapter = await this.getAdapter();
-    return await adapter.getDocs(collection, filters);
+    // Only cache unfiltered full-collection reads (99% of ERP reads)
+    if (Array.isArray(filters) && filters.length > 0) {
+      const adapter = await this.getAdapter();
+      return await adapter.getDocs(collection, filters);
+    }
+
+    const now = Date.now();
+    const cached = this.listCache.get(collection);
+    if (cached && cached.expiresAt > now) {
+      return this.cloneValue(cached.value);
+    }
+
+    const flightKey = `list:${collection}`;
+    const existingFlight = this.inFlight.get(flightKey);
+    if (existingFlight) {
+      return this.cloneValue(await existingFlight);
+    }
+
+    const promise = (async () => {
+      const adapter = await this.getAdapter();
+      const rows = await adapter.getDocs(collection);
+      const list = Array.isArray(rows) ? rows : [];
+      this.listCache.set(collection, {
+        value: this.cloneValue(list),
+        expiresAt: Date.now() + this.getTtlMs(collection),
+      });
+      this.trimCache(this.listCache);
+      return list;
+    })();
+
+    this.inFlight.set(flightKey, promise);
+    try {
+      return this.cloneValue(await promise);
+    } finally {
+      this.inFlight.delete(flightKey);
+    }
   }
 }
 

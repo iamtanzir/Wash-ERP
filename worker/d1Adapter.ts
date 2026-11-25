@@ -60,6 +60,9 @@ export class CloudflareD1Adapter implements WorkerDatabaseAdapter {
   private readonly session: D1DatabaseSession;
   private readonly initialConstraint: D1SessionBookmark | D1SessionConstraint;
   private schemaEnsured = false;
+  private readonly docCache = new Map<string, any>();
+  private readonly listCache = new Map<string, any[]>();
+  private readonly inFlight = new Map<string, Promise<any>>();
 
   constructor(
     db: D1Database,
@@ -72,6 +75,33 @@ export class CloudflareD1Adapter implements WorkerDatabaseAdapter {
       typeof db.withSession === "function"
         ? db.withSession(constraintOrBookmark)
         : (db as unknown as D1DatabaseSession);
+  }
+
+  private clone<T>(val: T): T {
+    if (val === null || val === undefined || typeof val !== "object") return val;
+    try {
+      return structuredClone(val);
+    } catch {
+      return JSON.parse(JSON.stringify(val));
+    }
+  }
+
+  private invalidate(collection: string, id?: string): void {
+    this.listCache.delete(collection);
+    this.inFlight.delete(`list:${collection}`);
+    if (id !== undefined) {
+      const key = `${collection}::${id}`;
+      this.docCache.delete(key);
+      this.inFlight.delete(`doc:${key}`);
+    } else {
+      const prefix = `${collection}::`;
+      for (const k of this.docCache.keys()) {
+        if (k.startsWith(prefix)) this.docCache.delete(k);
+      }
+      for (const k of this.inFlight.keys()) {
+        if (k.startsWith(`doc:${prefix}`)) this.inFlight.delete(k);
+      }
+    }
   }
 
   getBookmark(): D1SessionBookmark | null {
@@ -118,17 +148,40 @@ export class CloudflareD1Adapter implements WorkerDatabaseAdapter {
   }
 
   async getDoc(collection: string, id: string): Promise<any> {
-    const row = await this.runWithAutoSchema(() =>
-      this.session
-        .prepare(`SELECT data FROM erp_documents WHERE collection = ? AND id = ? LIMIT 1`)
-        .bind(collection, String(id))
-        .first<{ data: string }>()
-    );
-    if (!row?.data) return null;
+    const cleanId = String(id);
+    const key = `${collection}::${cleanId}`;
+    if (this.docCache.has(key)) {
+      return this.clone(this.docCache.get(key));
+    }
+    const flightKey = `doc:${key}`;
+    const existing = this.inFlight.get(flightKey);
+    if (existing) return this.clone(await existing);
+
+    const promise = (async () => {
+      const row = await this.runWithAutoSchema(() =>
+        this.session
+          .prepare(`SELECT data FROM erp_documents WHERE collection = ? AND id = ? LIMIT 1`)
+          .bind(collection, cleanId)
+          .first<{ data: string }>()
+      );
+      if (!row?.data) {
+        this.docCache.set(key, null);
+        return null;
+      }
+      try {
+        const parsed = JSON.parse(row.data);
+        this.docCache.set(key, this.clone(parsed));
+        return parsed;
+      } catch {
+        return null;
+      }
+    })();
+
+    this.inFlight.set(flightKey, promise);
     try {
-      return JSON.parse(row.data);
-    } catch {
-      return null;
+      return this.clone(await promise);
+    } finally {
+      this.inFlight.delete(flightKey);
     }
   }
 
@@ -136,6 +189,7 @@ export class CloudflareD1Adapter implements WorkerDatabaseAdapter {
     const now = new Date().toISOString();
     const cleanId = String(id);
     const payload = { ...data, id: cleanId, updated_at: data?.updated_at || now };
+    this.invalidate(collection, cleanId);
     await this.runWithAutoSchema(() =>
       this.session
         .prepare(
@@ -148,6 +202,7 @@ export class CloudflareD1Adapter implements WorkerDatabaseAdapter {
         .bind(collection, cleanId, JSON.stringify(payload), now)
         .run()
     );
+    this.docCache.set(`${collection}::${cleanId}`, this.clone(payload));
   }
 
   async addDoc(collection: string, data: any): Promise<string> {
@@ -175,32 +230,51 @@ export class CloudflareD1Adapter implements WorkerDatabaseAdapter {
   }
 
   async deleteDoc(collection: string, id: string): Promise<void> {
+    const cleanId = String(id);
+    this.invalidate(collection, cleanId);
     await this.runWithAutoSchema(() =>
       this.session
         .prepare(`DELETE FROM erp_documents WHERE collection = ? AND id = ?`)
-        .bind(collection, String(id))
+        .bind(collection, cleanId)
         .run()
     );
   }
 
   async getDocs(collection: string, _filters?: any[]): Promise<any[]> {
-    const result = await this.runWithAutoSchema(() =>
-      this.session
-        .prepare(`SELECT data FROM erp_documents WHERE collection = ? ORDER BY updated_at DESC`)
-        .bind(collection)
-        .all<{ data: string }>()
-    );
-    const rows = result?.results || [];
-    const docs: any[] = [];
-    for (const row of rows) {
-      if (!row?.data) continue;
-      try {
-        docs.push(JSON.parse(row.data));
-      } catch {
-        // Ignore malformed JSON row
-      }
+    if (this.listCache.has(collection)) {
+      return this.clone(this.listCache.get(collection)!);
     }
-    return docs;
+    const flightKey = `list:${collection}`;
+    const existing = this.inFlight.get(flightKey);
+    if (existing) return this.clone(await existing);
+
+    const promise = (async () => {
+      const result = await this.runWithAutoSchema(() =>
+        this.session
+          .prepare(`SELECT data FROM erp_documents WHERE collection = ? ORDER BY updated_at DESC`)
+          .bind(collection)
+          .all<{ data: string }>()
+      );
+      const rows = result?.results || [];
+      const docs: any[] = [];
+      for (const row of rows) {
+        if (!row?.data) continue;
+        try {
+          docs.push(JSON.parse(row.data));
+        } catch {
+          // Ignore malformed JSON row
+        }
+      }
+      this.listCache.set(collection, this.clone(docs));
+      return docs;
+    })();
+
+    this.inFlight.set(flightKey, promise);
+    try {
+      return this.clone(await promise);
+    } finally {
+      this.inFlight.delete(flightKey);
+    }
   }
 
   async batchSetDocs(
@@ -208,6 +282,7 @@ export class CloudflareD1Adapter implements WorkerDatabaseAdapter {
     docs: Array<{ id?: string; [key: string]: any }>
   ): Promise<number> {
     if (!Array.isArray(docs) || docs.length === 0) return 0;
+    this.invalidate(collection);
     const now = new Date().toISOString();
     const statements: D1PreparedStatement[] = [];
     for (const item of docs) {
@@ -237,6 +312,7 @@ export class CloudflareD1Adapter implements WorkerDatabaseAdapter {
         await this.session.batch(statements.slice(i, i + chunkSize));
       }
     });
+    this.invalidate(collection);
     return statements.length;
   }
 }

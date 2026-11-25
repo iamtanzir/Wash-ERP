@@ -12,6 +12,37 @@ import {
   type PrimaryErpModule,
   type RoleMetadata,
 } from "../lib/rbac";
+import { clearAllApiCache } from "../lib/api";
+import { clearPersistedQueryCache, hydrateUserQueryCache } from "../lib/queryCache";
+
+const SESSION_USER_KEY = "erp_session_user_v1";
+
+function readCachedSessionUser(): AuthUser | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const token = localStorage.getItem("erp_token");
+    if (!token) return null;
+    const raw = sessionStorage.getItem(SESSION_USER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed.id === "string" && typeof parsed.username === "string" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedSessionUser(user: AuthUser | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (user) {
+      sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
+    } else {
+      sessionStorage.removeItem(SESSION_USER_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export type UserRole = ErpUserRole;
 
@@ -87,8 +118,16 @@ const AuthContext = createContext<AuthContextType>({
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialCachedUser = useMemo(() => readCachedSessionUser(), []);
+  const [user, setUser] = useState<AuthUser | null>(initialCachedUser);
+  // If a verified session snapshot exists in this tab, render shell immediately while /api/me revalidates live
+  const [loading, setLoading] = useState(!initialCachedUser);
+
+  useEffect(() => {
+    if (initialCachedUser?.id) {
+      hydrateUserQueryCache(initialCachedUser.id);
+    }
+  }, [initialCachedUser]);
 
   const fetchUser = useCallback(async () => {
     try {
@@ -101,15 +140,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       if (res.ok) {
         const data = await res.json();
-        setUser(data.user || null);
+        const nextUser: AuthUser | null = data.user || null;
+        setUser((prev) => {
+          if (prev?.id && nextUser?.id && prev.id !== nextUser.id) {
+            clearAllApiCache();
+          }
+          return nextUser;
+        });
+        writeCachedSessionUser(nextUser);
+        if (nextUser?.id) {
+          hydrateUserQueryCache(nextUser.id);
+        } else {
+          clearAllApiCache();
+          clearPersistedQueryCache();
+        }
       } else {
         if (res.status === 401 || res.status === 403) {
           localStorage.removeItem("erp_token");
+          writeCachedSessionUser(null);
+          clearAllApiCache();
+          clearPersistedQueryCache();
         }
         setUser(null);
       }
     } catch {
-      setUser(null);
+      // Keep cached user on transient offline blip only if token exists; otherwise sign out cleanly
+      if (!localStorage.getItem("erp_token")) {
+        setUser(null);
+      }
     } finally {
       setLoading(false);
     }
@@ -122,6 +180,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     try {
       localStorage.removeItem("erp_token");
+      writeCachedSessionUser(null);
+      clearAllApiCache();
+      clearPersistedQueryCache();
       await fetch("/api/logout", { method: "POST", credentials: "include" });
     } catch {
       // Ignore network errors during logout cleanup

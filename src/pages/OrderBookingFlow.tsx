@@ -60,50 +60,50 @@ const UNIT_STYLE: Record<
   }
 > = {
   core: {
-    card: "bg-blue-50/60 border-blue-200 hover:border-blue-400",
-    activeCard: "bg-blue-50 border-blue-600 ring-2 ring-blue-500/25",
+    card: "bg-blue-50 border-blue-300 hover:border-blue-500 hover:bg-blue-100/70",
+    activeCard: "bg-blue-100 border-blue-700 ring-2 ring-blue-500/45 shadow-sm",
     headerBg: "bg-blue-600 text-white",
-    badgeText: "text-blue-700",
+    badgeText: "text-blue-800",
     dotBg: "bg-blue-600",
     label: "Merchandising / Core",
   },
   textile: {
-    card: "bg-indigo-50/60 border-indigo-200 hover:border-indigo-400",
-    activeCard: "bg-indigo-50 border-indigo-600 ring-2 ring-indigo-500/25",
+    card: "bg-indigo-50 border-indigo-300 hover:border-indigo-500 hover:bg-indigo-100/70",
+    activeCard: "bg-indigo-100 border-indigo-700 ring-2 ring-indigo-500/45 shadow-sm",
     headerBg: "bg-indigo-600 text-white",
-    badgeText: "text-indigo-700",
+    badgeText: "text-indigo-800",
     dotBg: "bg-indigo-600",
     label: "Textile Unit",
   },
   garments: {
-    card: "bg-emerald-50/60 border-emerald-200 hover:border-emerald-400",
-    activeCard: "bg-emerald-50 border-emerald-600 ring-2 ring-emerald-500/25",
+    card: "bg-emerald-50 border-emerald-300 hover:border-emerald-500 hover:bg-emerald-100/70",
+    activeCard: "bg-emerald-100 border-emerald-700 ring-2 ring-emerald-500/45 shadow-sm",
     headerBg: "bg-emerald-600 text-white",
-    badgeText: "text-emerald-700",
+    badgeText: "text-emerald-800",
     dotBg: "bg-emerald-600",
     label: "Garments Unit",
   },
   "print-emb": {
-    card: "bg-violet-50/60 border-violet-200 hover:border-violet-400",
-    activeCard: "bg-violet-50 border-violet-600 ring-2 ring-violet-500/25",
+    card: "bg-violet-50 border-violet-300 hover:border-violet-500 hover:bg-violet-100/70",
+    activeCard: "bg-violet-100 border-violet-700 ring-2 ring-violet-500/45 shadow-sm",
     headerBg: "bg-violet-600 text-white",
-    badgeText: "text-violet-700",
+    badgeText: "text-violet-800",
     dotBg: "bg-violet-600",
     label: "Print / Emb Unit",
   },
   wash: {
-    card: "bg-cyan-50/60 border-cyan-200 hover:border-cyan-400",
-    activeCard: "bg-cyan-50 border-cyan-600 ring-2 ring-cyan-500/25",
+    card: "bg-cyan-50 border-cyan-300 hover:border-cyan-500 hover:bg-cyan-100/70",
+    activeCard: "bg-cyan-100 border-cyan-700 ring-2 ring-cyan-500/45 shadow-sm",
     headerBg: "bg-cyan-600 text-white",
-    badgeText: "text-cyan-700",
+    badgeText: "text-cyan-800",
     dotBg: "bg-cyan-600",
     label: "Wash Unit",
   },
   logistics: {
-    card: "bg-rose-50/60 border-rose-200 hover:border-rose-400",
-    activeCard: "bg-rose-50 border-rose-600 ring-2 ring-rose-500/25",
+    card: "bg-rose-50 border-rose-300 hover:border-rose-500 hover:bg-rose-100/70",
+    activeCard: "bg-rose-100 border-rose-700 ring-2 ring-rose-500/45 shadow-sm",
     headerBg: "bg-rose-600 text-white",
-    badgeText: "text-rose-700",
+    badgeText: "text-rose-800",
     dotBg: "bg-rose-600",
     label: "Logistics & Export",
   },
@@ -819,7 +819,9 @@ export default function OrderBookingFlow() {
                         setSelectedStageKey(ord.currentStageKey || "order_booking");
                       }}
                       className={`cursor-pointer transition-colors ${
-                        isSelected ? "bg-blue-50/75" : "hover:bg-slate-50"
+                        isSelected
+                          ? "bg-blue-100 ring-1 ring-inset ring-blue-500"
+                          : "bg-white even:bg-slate-50 hover:bg-blue-50/70"
                       }`}
                     >
                       <td className="px-4 py-3">

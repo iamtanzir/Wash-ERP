@@ -1,0 +1,26 @@
+# Cloudflare Workers Assets & Cloudflare Pages — Global Edge CDN (330+ Free PoPs)
+# Content-hashed Vite JS/CSS bundles are immutable forever at the edge & browser
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+  X-Content-Type-Options: nosniff
+
+# Service Worker must always revalidate so instant updates ship cleanly
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+  Service-Worker-Allowed: /
+
+# Brand logos, banners & templates: fast edge cache + background refresh
+/logo.svg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/banner.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/*.xlsx
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+# SPA HTML & default security hardening
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

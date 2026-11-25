@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   Globe, ShieldAlert, Radio, Server, Lock, Unlock, Users, 
   Terminal, RefreshCw, Cpu, HardDrive, Wifi, Send, AlertTriangle, 
-  CheckCircle2, Power, Eye, Zap, Shield, Key, Sparkles, Activity
+  CheckCircle2, Power, Eye, Zap, Shield, Key, Activity
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '../lib/utils';

@@ -3,6 +3,9 @@ const prefetchedRoutes = new Set<string>();
 
 const routeImporters: Record<string, () => Promise<unknown>> = {
   "/": () => import("../pages/IndustrialErpSuite"),
+  "/login": () => import("../pages/Login"),
+  "/order-booking": () => import("../pages/OrderBookingFlow"),
+  "/flow-architecture": () => import("../pages/ErpFlowArchitecture"),
   "/wash-dashboard": () => import("../pages/Dashboard"),
   "/wash-floor-live": () => import("../pages/WashFloorLive"),
   "/new-plan": () => import("../pages/NewERPPlan"),
@@ -52,15 +55,15 @@ export function scheduleIdleRoutePrefetch(routes: string[]): void {
   if (conn?.saveData || conn?.effectiveType === "slow-2g" || conn?.effectiveType === "2g") {
     return;
   }
-  const unique = Array.from(new Set(routes.map((r) => r.split("?")[0]))).slice(0, 4);
+  const unique = Array.from(new Set(routes.map((r) => r.split("?")[0]))).slice(0, 6);
   const run = () => {
     unique.forEach((route, idx) => {
-      window.setTimeout(() => prefetchRoute(route), idx * 350);
+      window.setTimeout(() => prefetchRoute(route), idx * 240);
     });
   };
   if (typeof window.requestIdleCallback === "function") {
-    window.requestIdleCallback(run, { timeout: 2500 });
+    window.requestIdleCallback(run, { timeout: 2000 });
   } else {
-    globalThis.setTimeout(run, 1500);
+    globalThis.setTimeout(run, 1000);
   }
 }

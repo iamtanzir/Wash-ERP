@@ -316,7 +316,7 @@ export default function ModuleUsers() {
               {isSuperAdmin ? "Super Admin Direct" : accessibleModules.map(getModuleLabel).join(", ")}
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs font-medium text-slate-700 mt-1">
             {isSuperAdmin
               ? "Direct Super Admin control across every module. Create Module Admins, Operators (Data Entry), Reporters (Report Editor), and Viewers (Read Only)."
               : "Strictly scoped to your assigned module. Create & manage Operator (Data Entry), Reporter (Report Editor), and Viewer (Read Only) IDs — zero cross-module access."}
@@ -335,27 +335,27 @@ export default function ModuleUsers() {
 
       {/* Role Hierarchy Legend */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Module Admin</p>
-          <p className="text-xs text-slate-600 mt-1">
+        <div className="bg-indigo-50/70 border border-indigo-200 rounded-xl p-4">
+          <p className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-800">Module Admin</p>
+          <p className="text-xs font-medium text-slate-800 mt-1">
             Creates Operator, Reporter &amp; Viewer IDs inside own module + approves workflows.
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-purple-700">Operator (Data Entry)</p>
-          <p className="text-xs text-slate-600 mt-1">
+        <div className="bg-purple-50/70 border border-purple-200 rounded-xl p-4">
+          <p className="text-[11px] font-extrabold uppercase tracking-wider text-purple-800">Operator (Data Entry)</p>
+          <p className="text-xs font-medium text-slate-800 mt-1">
             Enters daily floor &amp; production records strictly inside assigned module. No delete.
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-teal-700">Reporter (Report Editor)</p>
-          <p className="text-xs text-slate-600 mt-1">
+        <div className="bg-teal-50/70 border border-teal-200 rounded-xl p-4">
+          <p className="text-[11px] font-extrabold uppercase tracking-wider text-teal-800">Reporter (Report Editor)</p>
+          <p className="text-xs font-medium text-slate-800 mt-1">
             Edits, updates &amp; exports reports inside assigned module. No delete or user admin.
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700">Viewer (Read Only)</p>
-          <p className="text-xs text-slate-600 mt-1">
+        <div className="bg-blue-50/70 border border-blue-200 rounded-xl p-4">
+          <p className="text-[11px] font-extrabold uppercase tracking-wider text-blue-800">Viewer (Read Only)</p>
+          <p className="text-xs font-medium text-slate-800 mt-1">
             View-only dashboard &amp; records inside assigned module. Cannot add, edit, or delete.
           </p>
         </div>
@@ -363,7 +363,7 @@ export default function ModuleUsers() {
 
       {/* Stats + Module Filter */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-4 text-xs text-slate-600 font-semibold">
+        <div className="flex items-center gap-4 text-xs text-slate-800 font-bold">
           <span className="inline-flex items-center gap-1.5">
             <Users size={15} className="text-blue-600" />
             {filteredUsers.length} Users
@@ -385,10 +385,10 @@ export default function ModuleUsers() {
                 type="button"
                 onClick={() => setModuleFilter("all")}
                 className={cn(
-                  "px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer",
+                  "px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer",
                   moduleFilter === "all"
-                    ? "bg-slate-900 text-white border-slate-900"
-                    : "bg-white text-slate-600 border-slate-200 hover:border-slate-400"
+                    ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                    : "bg-slate-200/80 text-slate-800 border-slate-300 hover:bg-slate-300 hover:border-slate-400"
                 )}
               >
                 All Modules
@@ -400,10 +400,10 @@ export default function ModuleUsers() {
                 type="button"
                 onClick={() => setModuleFilter(mod.key)}
                 className={cn(
-                  "px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer",
+                  "px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer",
                   moduleFilter === mod.key
-                    ? "bg-blue-600 text-white border-blue-600"
-                    : "bg-white text-slate-600 border-slate-200 hover:border-blue-300"
+                    ? "bg-blue-600 text-white border-blue-700 shadow-xs"
+                    : "bg-slate-200/80 text-slate-800 border-slate-300 hover:bg-blue-100 hover:text-blue-900 hover:border-blue-400"
                 )}
               >
                 {mod.shortLabel}
@@ -529,10 +529,10 @@ export default function ModuleUsers() {
                                   disabled={!canModifyRow}
                                   onClick={() => handleToggleModule(u, mod.key)}
                                   className={cn(
-                                    "px-2 py-0.5 rounded text-[10px] font-semibold border transition-colors",
+                                    "px-2.5 py-1 rounded-md text-[11px] font-bold border transition-colors",
                                     active
-                                      ? "bg-blue-600 text-white border-blue-600"
-                                      : "bg-white text-slate-500 border-slate-200 hover:border-blue-300",
+                                      ? "bg-blue-600 text-white border-blue-700 shadow-xs"
+                                      : "bg-slate-200/80 text-slate-800 border-slate-300 hover:bg-blue-100 hover:text-blue-900 hover:border-blue-400",
                                     canModifyRow ? "cursor-pointer" : "cursor-default"
                                   )}
                                 >

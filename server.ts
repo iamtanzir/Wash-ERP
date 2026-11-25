@@ -7,6 +7,7 @@ import http from "http";
 import path from "path";
 import os from "node:os";
 import fs from "node:fs";
+import zlib from "node:zlib";
 import multer from "multer";
 import "./src/server/xlsxRuntimePolyfill.js";
 import * as XLSX from "xlsx";
@@ -249,6 +250,40 @@ const IS_PRODUCTION = process.env.NODE_ENV === "production";
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser(JWT_SECRET_KEY));
+
+// Zero-dependency Brotli (br) & Gzip compression middleware for JSON/API/HTML/text responses >= 1 KB
+app.use((req, res, next) => {
+    const acceptEncoding = String(req.headers["accept-encoding"] || "");
+    const useBrotli = /\bbr\b/i.test(acceptEncoding);
+    const useGzip = !useBrotli && /\bgzip\b/i.test(acceptEncoding);
+    if (!useBrotli && !useGzip) return next();
+
+    const origJson = res.json.bind(res);
+    res.json = ((body: any) => {
+        try {
+            const raw = JSON.stringify(body);
+            if (!raw || raw.length < 1024 || res.headersSent || res.getHeader("Content-Encoding")) {
+                return origJson(body);
+            }
+            const buf = Buffer.from(raw, "utf-8");
+            const compressed = useBrotli
+                ? zlib.brotliCompressSync(buf, {
+                      params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 },
+                  })
+                : zlib.gzipSync(buf, { level: 6 });
+
+            res.setHeader("Content-Type", "application/json; charset=utf-8");
+            res.setHeader("Content-Encoding", useBrotli ? "br" : "gzip");
+            res.setHeader("Vary", "Accept-Encoding");
+            res.setHeader("Content-Length", String(compressed.length));
+            return res.end(compressed);
+        } catch {
+            return origJson(body);
+        }
+    }) as any;
+
+    next();
+});
 
 // Health check API endpoint (First API route for container/proxy health checks)
 app.get(["/api/health", "/health"], (req, res) => {
@@ -4173,8 +4208,8 @@ async function startServer() {
             express.static(distPath, {
                 maxAge: "1h",
                 setHeaders(res, filePath) {
-                    if (filePath.endsWith(".html")) {
-                        res.setHeader("Cache-Control", "no-cache");
+                    if (filePath.endsWith(".html") || filePath.endsWith("sw.js")) {
+                        res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
                     }
                 },
             })

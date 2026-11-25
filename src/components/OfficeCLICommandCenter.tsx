@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { 
-  Terminal, Sparkles, Play, Download, Copy, RefreshCw, FileSpreadsheet, 
+  Terminal, Play, Download, Copy, RefreshCw, FileSpreadsheet, 
   FileText, CheckCheck, ShieldAlert, Calculator, Code2, Check, 
   HelpCircle, Zap, Cpu, CornerDownLeft, Layers, ArrowUpRight
 } from 'lucide-react';
@@ -71,7 +71,7 @@ export default function OfficeCLICommandCenter() {
       case 'FileSpreadsheet': return <FileSpreadsheet className="w-4 h-4 text-emerald-400" />;
       case 'FileCheck': return <FileText className="w-4 h-4 text-blue-400" />;
       case 'CheckCheck': return <CheckCheck className="w-4 h-4 text-purple-400" />;
-      case 'Sparkles': return <Sparkles className="w-4 h-4 text-amber-400" />;
+      case 'Cpu': return <Cpu className="w-4 h-4 text-amber-400" />;
       case 'ShieldAlert': return <ShieldAlert className="w-4 h-4 text-rose-400" />;
       case 'Calculator': return <Calculator className="w-4 h-4 text-cyan-400" />;
       default: return <Code2 className="w-4 h-4 text-slate-400" />;

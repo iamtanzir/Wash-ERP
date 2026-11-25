@@ -10,7 +10,6 @@ import {
   Printer, 
   Droplets, 
   Cpu, 
-  Sparkles,
   FileSpreadsheet
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -884,7 +883,7 @@ export default function WashMcLoadPlan() {
               {/* Quick Select from Active ERP Order */}
               <div className="bg-blue-50/70 p-3 rounded-xl border border-blue-200/80">
                 <label className="block text-[10px] font-bold text-blue-900 uppercase mb-1 flex items-center gap-1">
-                  <Sparkles size={12} className="text-blue-600" /> Auto-Fill from Active ERP Order (Optional)
+                  <Cpu size={12} className="text-blue-600" /> Auto-Fill from Active ERP Order (Optional)
                 </label>
                 <select
                   value={selectedOrderId}

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash, Settings, Sparkles, Check, Info } from "lucide-react";
+import { Plus, Trash, Settings, Check, Info } from "lucide-react";
 import { toast } from "sonner";
 
 interface CustomField {
@@ -110,7 +110,7 @@ export default function ErpCustomizer() {
         </div>
         <div className="relative z-10">
           <span className="bg-blue-500/20 text-blue-400 text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider inline-flex items-center gap-1.5 mb-3">
-            <Sparkles size={12} /> Customizer Workspace
+            <Settings size={12} /> Customizer Workspace
           </span>
           <h2 className="text-2xl font-black tracking-tight">Frappe DocType Customizer</h2>
           <p className="text-slate-400 text-sm mt-1 max-w-2xl">
