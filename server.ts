@@ -8,8 +8,8 @@ import path from "path";
 import os from "node:os";
 import fs from "node:fs";
 import multer from "multer";
-import pkgXLSX from "xlsx";
-const XLSX = pkgXLSX;
+import "./src/server/xlsxRuntimePolyfill.js";
+import * as XLSX from "xlsx";
 import cookieParser from "cookie-parser";
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
@@ -25,6 +25,14 @@ import {
     generateModuleScopedExcelWorkbook,
     recordAiAccessAudit,
 } from "./src/server/aiModuleAccessSkill.js";
+import {
+    checkModuleAccess,
+    checkModuleAccessAny,
+    checkCollectionAccess,
+    createExpressModuleAccessMiddleware,
+    createExpressCollectionAccessMiddleware,
+    type ModuleAccessType,
+} from "./src/server/moduleAccessControl.js";
 import {
     buildParquetBuffer,
     writeParquetFileAtomic,
@@ -97,6 +105,33 @@ import {
     buildAccessAccdbPowerShell,
     type AccessExportFormat
 } from "./src/server/accessBackupEngine.js";
+import {
+    ensureMerchandisingOrdersSeeded,
+    createMerchandisingOrder,
+    updateMerchandisingOrderStage,
+    updateMerchandisingOrderRouting,
+    closeMerchandisingOrder,
+    sanitizeMerchandisingOrderForRole,
+    type MasterStageKey,
+} from "./src/server/merchandisingOrderEngine.js";
+import {
+    ERP_MODULE_LINK_TARGETS,
+    getUnitMicroFlowBlueprints,
+    saveUnitMicroFlowBlueprint,
+    resetUnitMicroFlowBlueprint,
+    hydrateOrderWithMicroFlows,
+    updateOrderMicroStep,
+    sanitizeTraceabilityAlertsForRole,
+} from "./src/server/unitMicroFlowEngine.js";
+import {
+    getOrderRdbState,
+    issueRdbTransferLot,
+    acknowledgeSubcontractLot,
+    receiveRdbTransferLot,
+    recordRdbLotQc,
+    updateRdbJobFlags,
+    type RdbTransferJob,
+} from "./src/server/rdbTransferEngine.js";
 import type { DiagramPresetId } from "./src/erp-root/routingTypes.js";
 import {
     ASSIGNABLE_ROLES,
@@ -295,6 +330,14 @@ const requireSuperAdmin = (req: any, res: any, next: any) => {
     }
     next();
 };
+
+const requireModuleAccess = (
+    moduleSpec: string | string[] | ((req: any) => string | string[]),
+    accessType: ModuleAccessType = "read"
+) => createExpressModuleAccessMiddleware(() => db, moduleSpec, accessType);
+
+const requireCollectionAccess = (accessType: ModuleAccessType = "read") =>
+    createExpressCollectionAccessMiddleware(() => db, accessType);
 
 const setAuthCookie = (req: any, res: any, token: string) => {
     const isHttps = IS_PRODUCTION || Boolean(req.secure) || req.headers["x-forwarded-proto"] === "https";
@@ -1310,6 +1353,11 @@ app.get("/api/backup/parquet/export/:table", authenticate, async (req: any, res)
         if (!PARQUET_TABLES.includes(table as any)) {
             return res.status(400).json({ error: `Unsupported table "${table}"` });
         }
+        const userId = String(req.user?.id || req.user?.username || "");
+        const access = await checkCollectionAccess(userId, table, { accessType: "read", db, userHint: req.user });
+        if (!access.allowed) {
+            return res.status(access.statusCode).json({ error: access.reason, code: "MODULE_ACCESS_DENIED" });
+        }
         const codecInput = String(req.query?.codec || "GZIP").toUpperCase();
         const codec: ParquetCodec = codecInput === "SNAPPY" || codecInput === "UNCOMPRESSED" ? codecInput : "GZIP";
 
@@ -2084,7 +2132,7 @@ app.post("/api/open-erp/freesql/quicksql", authenticate, requireSuperAdmin, (req
 });
 
 // Dashboard Oracle APEX SQL Workshop (Live ERP SYSTEM SQL + Optional FreeSQL for Super Admin)
-app.post("/api/apex/sql-query", authenticate, async (req, res) => {
+app.post("/api/apex/sql-query", authenticate, requireModuleAccess(["core", "wash", "shared"], "read"), async (req, res) => {
     try {
         const sql = String(req.body?.sql || "").trim();
         const target = String(req.body?.target || "wash-erp").toLowerCase();
@@ -2355,7 +2403,7 @@ app.delete("/api/admin/users/:id", authenticate, authorize(["module_admin"]), as
 });
 
 // ERP API
-app.post("/api/erp/upload", authenticate, authorize(["admin", "editor"]), upload.single("file"), async (req: any, res) => {
+app.post("/api/erp/upload", authenticate, requireModuleAccess(["wash", "garments", "textile"], "write"), upload.single("file"), async (req: any, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: "No file uploaded" });
     const workbook = XLSX.read(req.file.buffer, { type: "buffer" });
@@ -2428,16 +2476,9 @@ app.post("/api/erp/upload", authenticate, authorize(["admin", "editor"]), upload
 });
 
 // ProactivePlan & Built-in Zero-Setup Free AI (FLM Free + OmniRoute + CPM)
-// Strictly enforces Wash / Shared module access based on verified User ID
-app.post("/api/ai/proactive-plan", authenticate, async (req: any, res) => {
+// Strictly enforces Garments / Wash / Shared module access via checkModuleAccess(userId, moduleId)
+app.post("/api/ai/proactive-plan", authenticate, requireModuleAccess(["garments", "wash", "shared"], "write"), async (req: any, res) => {
     try {
-        const userScope = resolveAiUserScope(req.user);
-        if (!userScope.authorizedModules.includes("wash") && !userScope.authorizedModules.includes("shared")) {
-            return res.status(403).json({
-                error: `Access denied for User ID "${userScope.username}". Proactive Wash Planning requires Wash or Shared module access.`,
-                authorizedModules: userScope.authorizedModules
-            });
-        }
         const { orders, provider, options } = req.body || {};
         let ordersToPlan = orders;
         if (!ordersToPlan || !Array.isArray(ordersToPlan) || ordersToPlan.length === 0) {
@@ -2457,15 +2498,8 @@ app.post("/api/ai/proactive-plan", authenticate, async (req: any, res) => {
     }
 });
 
-app.get("/api/ai/proactive-plan/latest", authenticate, async (req: any, res) => {
+app.get("/api/ai/proactive-plan/latest", authenticate, requireModuleAccess(["garments", "wash", "shared"], "read"), async (req: any, res) => {
     try {
-        const userScope = resolveAiUserScope(req.user);
-        if (!userScope.authorizedModules.includes("wash") && !userScope.authorizedModules.includes("shared")) {
-            return res.status(403).json({
-                error: `Access denied for User ID "${userScope.username}".`,
-                authorizedModules: userScope.authorizedModules
-            });
-        }
         const plan = await db.getDoc("proactive_plans", "latest");
         if (!plan) return res.status(404).json({ error: "No saved plan found" });
         res.json(plan);
@@ -2474,15 +2508,8 @@ app.get("/api/ai/proactive-plan/latest", authenticate, async (req: any, res) => 
     }
 });
 
-app.post("/api/ai/scenario-simulate", authenticate, async (req: any, res) => {
+app.post("/api/ai/scenario-simulate", authenticate, requireModuleAccess(["garments", "wash", "shared"], "read"), async (req: any, res) => {
     try {
-        const userScope = resolveAiUserScope(req.user);
-        if (!userScope.authorizedModules.includes("wash") && !userScope.authorizedModules.includes("shared")) {
-            return res.status(403).json({
-                error: `Access denied for User ID "${userScope.username}". Scenario simulation requires Wash or Shared module access.`,
-                authorizedModules: userScope.authorizedModules
-            });
-        }
         const { prompt, orders, currentPlan, provider } = req.body || {};
         if (!prompt) return res.status(400).json({ error: "Scenario prompt is required" });
         let ordersList = orders;
@@ -2912,7 +2939,7 @@ app.post("/api/support/feedback", authenticate, async (req: any, res) => {
 // ============================================================================
 // OPENREMOTE CORE IoT SMART TRACKING ENGINE (/api/iot/openremote/*)
 // ============================================================================
-app.get("/api/iot/openremote/state", authenticate, async (req, res) => {
+app.get("/api/iot/openremote/state", authenticate, requireModuleAccess(["garments", "wash"], "read"), async (req, res) => {
     try {
         const state = await ensureOpenRemoteSeeded(db);
         const sortedEvents = [...state.events]
@@ -2929,7 +2956,7 @@ app.get("/api/iot/openremote/state", authenticate, async (req, res) => {
     }
 });
 
-app.post("/api/iot/openremote/pulse", authenticate, async (req, res) => {
+app.post("/api/iot/openremote/pulse", authenticate, requireModuleAccess(["garments", "wash"], "write"), async (req, res) => {
     try {
         const { assets, triggeredEvents } = await simulateTelemetryPulse(db);
         const state = await ensureOpenRemoteSeeded(db);
@@ -2947,7 +2974,7 @@ app.post("/api/iot/openremote/pulse", authenticate, async (req, res) => {
     }
 });
 
-app.post("/api/iot/openremote/asset", authenticate, async (req, res) => {
+app.post("/api/iot/openremote/asset", authenticate, requireModuleAccess(["garments", "wash"], "write"), async (req, res) => {
     try {
         const { name, type, protocol, zone, parentId, linkedOrderRef, linkedBuyer, initialAttributeName, initialAttributeValue, initialAttributeUnit } = req.body || {};
         if (!name || !String(name).trim()) {
@@ -2971,7 +2998,7 @@ app.post("/api/iot/openremote/asset", authenticate, async (req, res) => {
     }
 });
 
-app.delete("/api/iot/openremote/asset/:id", authenticate, async (req, res) => {
+app.delete("/api/iot/openremote/asset/:id", authenticate, requireModuleAccess(["garments", "wash"], "delete"), async (req, res) => {
     try {
         if (req.params.id === "or-asset-plant-root") {
             return res.status(400).json({ error: "Root factory asset cannot be deleted" });
@@ -2983,7 +3010,7 @@ app.delete("/api/iot/openremote/asset/:id", authenticate, async (req, res) => {
     }
 });
 
-app.patch("/api/iot/openremote/asset/:id/attribute", authenticate, async (req, res) => {
+app.patch("/api/iot/openremote/asset/:id/attribute", authenticate, requireModuleAccess(["garments", "wash"], "write"), async (req, res) => {
     try {
         const { attributeName, value, source, linkedOrderRef } = req.body || {};
         if (!attributeName) {
@@ -3002,7 +3029,7 @@ app.patch("/api/iot/openremote/asset/:id/attribute", authenticate, async (req, r
     }
 });
 
-app.post("/api/iot/openremote/ingest", authenticate, async (req, res) => {
+app.post("/api/iot/openremote/ingest", authenticate, requireModuleAccess(["garments", "wash"], "write"), async (req, res) => {
     try {
         const { assetId, attributeName, value, source, linkedOrderRef, autoLogBundlePcs } = req.body || {};
         if (!assetId || !attributeName) {
@@ -3050,7 +3077,7 @@ app.post("/api/iot/openremote/ingest", authenticate, async (req, res) => {
     }
 });
 
-app.post("/api/iot/openremote/rule", authenticate, async (req, res) => {
+app.post("/api/iot/openremote/rule", authenticate, requireModuleAccess(["garments", "wash"], "write"), async (req, res) => {
     try {
         const { id, name, enabled, assetId, assetName, attributeName, operator, threshold, thenAction, severity } = req.body || {};
         if (!name || !assetId || !attributeName) {
@@ -3080,7 +3107,7 @@ app.post("/api/iot/openremote/rule", authenticate, async (req, res) => {
     }
 });
 
-app.delete("/api/iot/openremote/rule/:id", authenticate, async (req, res) => {
+app.delete("/api/iot/openremote/rule/:id", authenticate, requireModuleAccess(["garments", "wash"], "delete"), async (req, res) => {
     try {
         await db.deleteDoc("iot_rules", req.params.id);
         res.json({ success: true });
@@ -3089,7 +3116,7 @@ app.delete("/api/iot/openremote/rule/:id", authenticate, async (req, res) => {
     }
 });
 
-app.post("/api/iot/openremote/bridge/sync", authenticate, async (req, res) => {
+app.post("/api/iot/openremote/bridge/sync", authenticate, requireModuleAccess(["garments", "wash"], "write"), async (req, res) => {
     try {
         const result = await syncExternalOpenRemoteManager(db, req.body || {});
         res.json(result);
@@ -3099,7 +3126,7 @@ app.post("/api/iot/openremote/bridge/sync", authenticate, async (req, res) => {
 });
 
 // Generic Database API & Core Aliases
-app.get("/api/orders", authenticate, async (req, res) => {
+app.get("/api/orders", authenticate, requireModuleAccess(["wash", "textile", "garments"], "read"), async (req, res) => {
     try {
         const data = await db.getDocs("erp_orders");
         res.json(data);
@@ -3191,7 +3218,7 @@ function buildWashRejectionDoc(body: any, username: string) {
     };
 }
 
-app.get("/api/wash-rejections", authenticate, async (req, res) => {
+app.get("/api/wash-rejections", authenticate, requireModuleAccess("wash", "read"), async (req, res) => {
     try {
         const [entries, configDocs] = await Promise.all([
             db.getDocs("wash_rejections").catch(() => []),
@@ -3218,7 +3245,7 @@ app.get("/api/wash-rejections", authenticate, async (req, res) => {
     }
 });
 
-app.post("/api/wash-rejections", authenticate, authorize(["admin", "editor"]), async (req: any, res) => {
+app.post("/api/wash-rejections", authenticate, requireModuleAccess("wash", "write"), async (req: any, res) => {
     try {
         const doc = buildWashRejectionDoc(req.body || {}, req.user?.username || "operator");
         await db.setDoc("wash_rejections", doc.id, doc);
@@ -3228,7 +3255,7 @@ app.post("/api/wash-rejections", authenticate, authorize(["admin", "editor"]), a
     }
 });
 
-app.post("/api/wash-rejections/batch", authenticate, authorize(["admin", "editor"]), async (req: any, res) => {
+app.post("/api/wash-rejections/batch", authenticate, requireModuleAccess("wash", "write"), async (req: any, res) => {
     try {
         const { entries } = req.body || {};
         if (!Array.isArray(entries)) {
@@ -3246,7 +3273,7 @@ app.post("/api/wash-rejections/batch", authenticate, authorize(["admin", "editor
     }
 });
 
-app.post("/api/wash-rejections/config", authenticate, authorize(["admin", "editor"]), async (req: any, res) => {
+app.post("/api/wash-rejections/config", authenticate, requireModuleAccess("wash", "write"), async (req: any, res) => {
     try {
         const body = req.body || {};
         const existing = await db.getDoc("wash_rejection_config", "master_config").catch(() => null);
@@ -3269,7 +3296,7 @@ app.post("/api/wash-rejections/config", authenticate, authorize(["admin", "edito
     }
 });
 
-app.delete("/api/wash-rejections/:id", authenticate, authorize(["admin", "editor"]), async (req, res) => {
+app.delete("/api/wash-rejections/:id", authenticate, requireModuleAccess("wash", "delete"), async (req, res) => {
     try {
         await db.deleteDoc("wash_rejections", req.params.id);
         res.json({ success: true });
@@ -3278,7 +3305,7 @@ app.delete("/api/wash-rejections/:id", authenticate, authorize(["admin", "editor
     }
 });
 
-app.get("/api/db/:collection", authenticate, async (req, res) => {
+app.get("/api/db/:collection", authenticate, requireCollectionAccess("read"), async (req, res) => {
     try {
         const data = await db.getDocs(req.params.collection);
         res.json(data);
@@ -3287,7 +3314,7 @@ app.get("/api/db/:collection", authenticate, async (req, res) => {
     }
 });
 
-app.get("/api/db/:collection/:id", authenticate, async (req, res) => {
+app.get("/api/db/:collection/:id", authenticate, requireCollectionAccess("read"), async (req, res) => {
     try {
         const data = await db.getDoc(req.params.collection, req.params.id);
         if (!data) return res.status(404).json({ error: "Not found" });
@@ -3297,7 +3324,7 @@ app.get("/api/db/:collection/:id", authenticate, async (req, res) => {
     }
 });
 
-app.post("/api/db/:collection", authenticate, async (req, res) => {
+app.post("/api/db/:collection", authenticate, requireCollectionAccess("write"), async (req, res) => {
     try {
         const id = await db.addDoc(req.params.collection, req.body);
         res.status(201).json({ id });
@@ -3306,7 +3333,7 @@ app.post("/api/db/:collection", authenticate, async (req, res) => {
     }
 });
 
-app.patch("/api/db/:collection/:id", authenticate, async (req, res) => {
+app.patch("/api/db/:collection/:id", authenticate, requireCollectionAccess("write"), async (req, res) => {
     try {
         await db.updateDoc(req.params.collection, req.params.id, req.body);
         res.json({ success: true });
@@ -3315,7 +3342,7 @@ app.patch("/api/db/:collection/:id", authenticate, async (req, res) => {
     }
 });
 
-app.delete("/api/db/:collection/:id", authenticate, authorize(["admin"]), async (req, res) => {
+app.delete("/api/db/:collection/:id", authenticate, requireCollectionAccess("delete"), async (req, res) => {
     try {
         await db.deleteDoc(req.params.collection, req.params.id);
         res.json({ success: true });
@@ -3324,7 +3351,7 @@ app.delete("/api/db/:collection/:id", authenticate, authorize(["admin"]), async 
     }
 });
 
-app.post("/api/db/batch/:collection", authenticate, async (req, res) => {
+app.post("/api/db/batch/:collection", authenticate, requireCollectionAccess("write"), async (req, res) => {
     try {
         const { operations } = req.body;
         if (!Array.isArray(operations)) return res.status(400).json({ error: "Operations must be an array" });
@@ -3345,29 +3372,64 @@ app.post("/api/db/batch/:collection", authenticate, async (req, res) => {
 // ============================================================================
 app.get("/api/erp-suite/state", authenticate, async (req: any, res) => {
     try {
+        const userId = String(req.user?.id || req.user?.username || "");
+        const requestedUnit = typeof req.query?.unit === "string" ? req.query.unit.trim().toLowerCase() : "";
+        if (requestedUnit && requestedUnit !== "all") {
+            const access = await checkModuleAccess(userId, requestedUnit, { accessType: "read", db, userHint: req.user });
+            if (!access.allowed) {
+                return res.status(access.statusCode).json({ error: access.reason, code: "MODULE_ACCESS_DENIED" });
+            }
+        }
         const state = await getIndustrialErpState(db);
         if (isSuperAdminUser(req.user)) {
             return res.json(state);
         }
-        const userRole = normalizeRole(req.user?.role, req.user?.username);
-        const units = req.user?.allowed_units;
 
-        // Strict server-side module isolation: non-Super-Admin users ONLY receive data for their assigned module(s)
-        const filteredRecords = (state.records || []).filter((r: any) =>
-            canAccessUnitScope(userRole, units, String(r.unit || "core").toLowerCase() as ErpUnitScope)
-        );
-        const filteredWorkflows = (state.workflows || []).filter((w: any) =>
-            canAccessUnitScope(userRole, units, "shared") ||
-            canAccessUnitScope(userRole, units, String(w.sourceUnit || "").toLowerCase() as ErpUnitScope) ||
-            canAccessUnitScope(userRole, units, String(w.targetUnit || "").toLowerCase() as ErpUnitScope)
-        );
-        const filteredAuditLogs = (state.auditLogs || []).filter((a: any) => {
-            if (canAccessUnitScope(userRole, units, "shared")) return true;
+        // Strict server-side module isolation via checkModuleAccess(userId, moduleId)
+        const moduleCheckCache = new Map<string, boolean>();
+        const canReadModule = async (mod: string) => {
+            const key = String(mod || "core").toLowerCase();
+            if (moduleCheckCache.has(key)) return moduleCheckCache.get(key)!;
+            const decision = await checkModuleAccess(userId, key, { accessType: "read", db, userHint: req.user });
+            moduleCheckCache.set(key, decision.allowed);
+            return decision.allowed;
+        };
+
+        const filteredRecords: any[] = [];
+        for (const r of state.records || []) {
+            if (await canReadModule(String(r.unit || "core"))) {
+                filteredRecords.push(r);
+            }
+        }
+
+        const hasShared = await canReadModule("shared");
+        const filteredWorkflows: any[] = [];
+        for (const w of state.workflows || []) {
+            if (
+                hasShared ||
+                (w.sourceUnit && (await canReadModule(String(w.sourceUnit)))) ||
+                (w.targetUnit && (await canReadModule(String(w.targetUnit))))
+            ) {
+                filteredWorkflows.push(w);
+            }
+        }
+
+        const filteredAuditLogs: any[] = [];
+        for (const a of state.auditLogs || []) {
+            if (hasShared) {
+                filteredAuditLogs.push(a);
+                continue;
+            }
             const pathLower = String(a.modulePath || "").toLowerCase();
-            return (["core", "textile", "garments", "print-emb", "wash", "logistics"] as ErpUnitScope[]).some(
-                (u) => pathLower.includes(u) && canAccessUnitScope(userRole, units, u)
-            );
-        });
+            let allowedLog = false;
+            for (const u of ["core", "textile", "garments", "print-emb", "wash", "logistics"]) {
+                if (pathLower.includes(u) && (await canReadModule(u))) {
+                    allowedLog = true;
+                    break;
+                }
+            }
+            if (allowedLog) filteredAuditLogs.push(a);
+        }
 
         const unitCounts: Record<string, number> = {};
         for (const r of filteredRecords) {
@@ -3386,12 +3448,13 @@ app.get("/api/erp-suite/state", authenticate, async (req: any, res) => {
     }
 });
 
-app.post("/api/erp-suite/records", authenticate, authorize(["editor"]), async (req: any, res) => {
+app.post("/api/erp-suite/records", authenticate, async (req: any, res) => {
     try {
-        const targetUnit = String(req.body?.unit || "core").toLowerCase() as ErpUnitScope;
-        const userRole = normalizeRole(req.user?.role, req.user?.username);
-        if (!canAccessUnitScope(userRole, req.user?.allowed_units, targetUnit)) {
-            return res.status(403).json({ error: `Forbidden: Your role cannot write to the '${targetUnit}' module.` });
+        const userId = String(req.user?.id || req.user?.username || "");
+        const targetUnit = String(req.body?.unit || "core").toLowerCase();
+        const access = await checkModuleAccess(userId, targetUnit, { accessType: "write", db, userHint: req.user });
+        if (!access.allowed) {
+            return res.status(access.statusCode).json({ error: access.reason, code: "MODULE_ACCESS_DENIED" });
         }
         const actor = req.user?.username || "operator";
         const created = await createIndustrialErpRecord(db, req.body || {}, actor);
@@ -3401,20 +3464,24 @@ app.post("/api/erp-suite/records", authenticate, authorize(["editor"]), async (r
     }
 });
 
-app.patch("/api/erp-suite/records/:id", authenticate, authorize(["editor"]), async (req: any, res) => {
+app.patch("/api/erp-suite/records/:id", authenticate, async (req: any, res) => {
     try {
-        const userRole = normalizeRole(req.user?.role, req.user?.username);
+        const userId = String(req.user?.id || req.user?.username || "");
         const existingRecord: any = await db.getDoc("erp_suite_records", req.params.id).catch(() => null);
         if (!existingRecord) {
             return res.status(404).json({ error: "Record not found" });
         }
-        const existingUnit = String(existingRecord.unit || "core").toLowerCase() as ErpUnitScope;
-        if (!canAccessUnitScope(userRole, req.user?.allowed_units, existingUnit)) {
-            return res.status(403).json({ error: `Forbidden: Your role cannot edit records in '${existingUnit}'.` });
+        const existingUnit = String(existingRecord.unit || "core").toLowerCase();
+        const existingAccess = await checkModuleAccess(userId, existingUnit, { accessType: "write", db, userHint: req.user });
+        if (!existingAccess.allowed) {
+            return res.status(existingAccess.statusCode).json({ error: existingAccess.reason, code: "MODULE_ACCESS_DENIED" });
         }
-        const targetUnit = req.body?.unit ? (String(req.body.unit).toLowerCase() as ErpUnitScope) : null;
-        if (targetUnit && !canAccessUnitScope(userRole, req.user?.allowed_units, targetUnit)) {
-            return res.status(403).json({ error: `Forbidden: Your role cannot move records to '${targetUnit}'.` });
+        const targetUnit = req.body?.unit ? String(req.body.unit).toLowerCase() : null;
+        if (targetUnit && targetUnit !== existingUnit) {
+            const targetAccess = await checkModuleAccess(userId, targetUnit, { accessType: "write", db, userHint: req.user });
+            if (!targetAccess.allowed) {
+                return res.status(targetAccess.statusCode).json({ error: targetAccess.reason, code: "MODULE_ACCESS_DENIED" });
+            }
         }
         const actor = req.user?.username || "operator";
         const updated = await updateIndustrialErpRecord(db, req.params.id, req.body || {}, actor);
@@ -3424,16 +3491,17 @@ app.patch("/api/erp-suite/records/:id", authenticate, authorize(["editor"]), asy
     }
 });
 
-app.delete("/api/erp-suite/records/:id", authenticate, authorize(["deleter"]), async (req: any, res) => {
+app.delete("/api/erp-suite/records/:id", authenticate, async (req: any, res) => {
     try {
-        const userRole = normalizeRole(req.user?.role, req.user?.username);
+        const userId = String(req.user?.id || req.user?.username || "");
         const existingRecord: any = await db.getDoc("erp_suite_records", req.params.id).catch(() => null);
         if (!existingRecord) {
             return res.status(404).json({ error: "Record not found" });
         }
-        const existingUnit = String(existingRecord.unit || "core").toLowerCase() as ErpUnitScope;
-        if (!canAccessUnitScope(userRole, req.user?.allowed_units, existingUnit)) {
-            return res.status(403).json({ error: `Forbidden: Your role cannot delete records in '${existingUnit}'.` });
+        const existingUnit = String(existingRecord.unit || "core").toLowerCase();
+        const access = await checkModuleAccess(userId, existingUnit, { accessType: "delete", db, userHint: req.user });
+        if (!access.allowed) {
+            return res.status(access.statusCode).json({ error: access.reason, code: "MODULE_ACCESS_DENIED" });
         }
         const actor = req.user?.username || "admin";
         await deleteIndustrialErpRecord(db, req.params.id, actor);
@@ -3443,20 +3511,21 @@ app.delete("/api/erp-suite/records/:id", authenticate, authorize(["deleter"]), a
     }
 });
 
-app.post("/api/erp-suite/handoff", authenticate, authorize(["editor"]), async (req: any, res) => {
+app.post("/api/erp-suite/handoff", authenticate, async (req: any, res) => {
     try {
         const { sourceRecordId, handoffType } = req.body || {};
         if (!sourceRecordId || !handoffType) {
             return res.status(400).json({ error: "sourceRecordId and handoffType are required" });
         }
-        const userRole = normalizeRole(req.user?.role, req.user?.username);
+        const userId = String(req.user?.id || req.user?.username || "");
         const sourceRecord: any = await db.getDoc("erp_suite_records", String(sourceRecordId)).catch(() => null);
         if (!sourceRecord) {
             return res.status(404).json({ error: "Source record not found" });
         }
-        const sourceUnit = String(sourceRecord.unit || "core").toLowerCase() as ErpUnitScope;
-        if (!canAccessUnitScope(userRole, req.user?.allowed_units, sourceUnit)) {
-            return res.status(403).json({ error: `Forbidden: Your role cannot handoff records from '${sourceUnit}'.` });
+        const sourceUnit = String(sourceRecord.unit || "core").toLowerCase();
+        const access = await checkModuleAccess(userId, sourceUnit, { accessType: "write", db, userHint: req.user });
+        if (!access.allowed) {
+            return res.status(access.statusCode).json({ error: access.reason, code: "MODULE_ACCESS_DENIED" });
         }
         const actor = req.user?.username || "operator";
         const result = await executeCrossUnitHandoff(db, String(sourceRecordId), handoffType, actor);
@@ -3466,19 +3535,25 @@ app.post("/api/erp-suite/handoff", authenticate, authorize(["editor"]), async (r
     }
 });
 
-app.post("/api/erp-suite/workflow/:id/decide", authenticate, authorize(["approver"]), async (req: any, res) => {
+app.post("/api/erp-suite/workflow/:id/decide", authenticate, async (req: any, res) => {
     try {
-        const userRole = normalizeRole(req.user?.role, req.user?.username);
+        const userId = String(req.user?.id || req.user?.username || "");
         const workflowItem: any = await db.getDoc("erp_suite_workflows", req.params.id).catch(() => null);
         if (!workflowItem) {
             return res.status(404).json({ error: "Workflow item not found" });
         }
-        const allowedForWorkflow =
-            canAccessUnitScope(userRole, req.user?.allowed_units, "shared") ||
-            canAccessUnitScope(userRole, req.user?.allowed_units, String(workflowItem.sourceUnit || "").toLowerCase() as ErpUnitScope) ||
-            canAccessUnitScope(userRole, req.user?.allowed_units, String(workflowItem.targetUnit || "").toLowerCase() as ErpUnitScope);
-        if (!allowedForWorkflow) {
-            return res.status(403).json({ error: "Forbidden: Your role cannot approve workflows outside your module." });
+        const candidateUnits = [
+            "shared",
+            String(workflowItem.sourceUnit || "").toLowerCase(),
+            String(workflowItem.targetUnit || "").toLowerCase(),
+        ].filter(Boolean);
+        const access = await checkModuleAccessAny(userId, candidateUnits, {
+            accessType: "approve",
+            db,
+            userHint: req.user,
+        });
+        if (!access.allowed) {
+            return res.status(access.statusCode).json({ error: access.reason, code: "MODULE_ACCESS_DENIED" });
         }
         const decision = req.body?.decision === "Rejected" ? "Rejected" : "Approved";
         const actor = req.user?.username || "admin";
@@ -3486,6 +3561,438 @@ app.post("/api/erp-suite/workflow/:id/decide", authenticate, authorize(["approve
         res.json(updated);
     } catch (error: any) {
         res.status(400).json({ error: error.message || "Workflow decision failed" });
+    }
+});
+
+// ============================================================================
+// MERCHANDISING ORDER BOOKING & 13-STAGE MASTER FLOW API (ROLE & MODULE SCOPED)
+// ============================================================================
+const ALL_MASTER_FLOW_UNITS: PrimaryErpModule[] = [
+    "core",
+    "textile",
+    "garments",
+    "print-emb",
+    "wash",
+    "logistics",
+    "shared",
+];
+
+app.get("/api/merchandising/orders", authenticate, async (req: any, res) => {
+    try {
+        const userId = String(req.user?.id || req.user?.username || "");
+        const access = await checkModuleAccessAny(userId, ALL_MASTER_FLOW_UNITS, {
+            accessType: "read",
+            db,
+            userHint: req.user,
+        });
+        if (!access.allowed) {
+            return res.status(access.statusCode).json({ error: access.reason, code: "MODULE_ACCESS_DENIED" });
+        }
+        const canViewFin = getRoleMeta(req.user?.role, req.user?.username).canViewFinancials;
+        const [orders, blueprints] = await Promise.all([
+            ensureMerchandisingOrdersSeeded(db),
+            getUnitMicroFlowBlueprints(db),
+        ]);
+        res.json({
+            orders: orders.map((o) => {
+                const hydrated = hydrateOrderWithMicroFlows(o, blueprints);
+                return {
+                    ...sanitizeMerchandisingOrderForRole(hydrated, canViewFin),
+                    traceabilityAlerts: sanitizeTraceabilityAlertsForRole(hydrated.traceabilityAlerts, canViewFin),
+                };
+            }),
+            blueprints,
+            linkTargets: ERP_MODULE_LINK_TARGETS,
+            canViewFinancials: canViewFin,
+        });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to load merchandising orders" });
+    }
+});
+
+app.get("/api/merchandising/microflows", authenticate, async (req: any, res) => {
+    try {
+        const blueprints = await getUnitMicroFlowBlueprints(db);
+        res.json({ blueprints, linkTargets: ERP_MODULE_LINK_TARGETS });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to load unit micro-flows" });
+    }
+});
+
+app.put("/api/merchandising/microflows/:stageKey", authenticate, requireSuperAdmin, async (req: any, res) => {
+    try {
+        const stageKey = String(req.params.stageKey || "").trim() as MasterStageKey;
+        const actor = req.user?.username || "super_admin";
+        const result = await saveUnitMicroFlowBlueprint(db, stageKey, req.body || {}, actor);
+        res.json(result);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to save micro-flow blueprint" });
+    }
+});
+
+app.post("/api/merchandising/microflows/:stageKey/reset", authenticate, requireSuperAdmin, async (req: any, res) => {
+    try {
+        const stageKey = String(req.params.stageKey || "").trim() as MasterStageKey;
+        const actor = req.user?.username || "super_admin";
+        const blueprint = await resetUnitMicroFlowBlueprint(db, stageKey, actor);
+        res.json({ blueprint });
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to reset micro-flow blueprint" });
+    }
+});
+
+app.post("/api/merchandising/orders", authenticate, async (req: any, res) => {
+    try {
+        const userId = String(req.user?.id || req.user?.username || "");
+        const access = await checkModuleAccessAny(userId, ["core", "garments", "wash"], {
+            accessType: "write",
+            db,
+            userHint: req.user,
+        });
+        if (!access.allowed) {
+            return res.status(access.statusCode).json({ error: access.reason, code: "MODULE_ACCESS_DENIED" });
+        }
+        const actor = req.user?.username || "merchandiser";
+        const [created, blueprints] = await Promise.all([
+            createMerchandisingOrder(db, req.body || {}, actor),
+            getUnitMicroFlowBlueprints(db),
+        ]);
+        const canViewFin = getRoleMeta(req.user?.role, req.user?.username).canViewFinancials;
+        const hydrated = hydrateOrderWithMicroFlows(created, blueprints);
+        res.status(201).json({
+            ...sanitizeMerchandisingOrderForRole(hydrated, canViewFin),
+            traceabilityAlerts: sanitizeTraceabilityAlertsForRole(hydrated.traceabilityAlerts, canViewFin),
+        });
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to book merchandising order" });
+    }
+});
+
+app.patch("/api/merchandising/orders/:id/routing", authenticate, async (req: any, res) => {
+    try {
+        const userId = String(req.user?.id || req.user?.username || "");
+        const access = await checkModuleAccessAny(userId, ["core", "garments", "wash"], {
+            accessType: "write",
+            db,
+            userHint: req.user,
+        });
+        if (!access.allowed) {
+            return res.status(access.statusCode).json({ error: access.reason, code: "MODULE_ACCESS_DENIED" });
+        }
+        const actor = req.user?.username || "merchandiser";
+        const [updated, blueprints] = await Promise.all([
+            updateMerchandisingOrderRouting(db, req.params.id, req.body || {}, actor),
+            getUnitMicroFlowBlueprints(db),
+        ]);
+        const canViewFin = getRoleMeta(req.user?.role, req.user?.username).canViewFinancials;
+        const hydrated = hydrateOrderWithMicroFlows(updated, blueprints);
+        res.json({
+            ...sanitizeMerchandisingOrderForRole(hydrated, canViewFin),
+            traceabilityAlerts: sanitizeTraceabilityAlertsForRole(hydrated.traceabilityAlerts, canViewFin),
+        });
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to update process routing" });
+    }
+});
+
+app.patch("/api/merchandising/orders/:id/stage/:stageKey", authenticate, async (req: any, res) => {
+    try {
+        const userId = String(req.user?.id || req.user?.username || "");
+        const existing: any = await db.getDoc("merchandising_orders", req.params.id).catch(() => null);
+        if (!existing) {
+            return res.status(404).json({ error: "Merchandising order not found" });
+        }
+        const stageKey = String(req.params.stageKey || "").trim() as MasterStageKey;
+        const blueprints = await getUnitMicroFlowBlueprints(db);
+        const bp = blueprints.find((b) => b.stageKey === stageKey);
+        const targetStage = Array.isArray(existing.stages)
+            ? existing.stages.find((s: any) => s.stageKey === stageKey)
+            : null;
+        if (!targetStage) {
+            return res.status(404).json({ error: "Stage not found in this order's routing" });
+        }
+        const stageUnit = String(bp?.ownerUnit || targetStage.unit || "core").toLowerCase();
+        const access = await checkModuleAccessAny(userId, [stageUnit, "core"], {
+            accessType: "write",
+            db,
+            userHint: req.user,
+        });
+        if (!access.allowed) {
+            return res.status(access.statusCode).json({ error: access.reason, code: "MODULE_ACCESS_DENIED" });
+        }
+        const actor = req.user?.username || "operator";
+        const updated = await updateMerchandisingOrderStage(db, req.params.id, stageKey, req.body || {}, actor);
+        const canViewFin = getRoleMeta(req.user?.role, req.user?.username).canViewFinancials;
+        const hydrated = hydrateOrderWithMicroFlows(updated, blueprints);
+        res.json({
+            ...sanitizeMerchandisingOrderForRole(hydrated, canViewFin),
+            traceabilityAlerts: sanitizeTraceabilityAlertsForRole(hydrated.traceabilityAlerts, canViewFin),
+        });
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to update production stage" });
+    }
+});
+
+app.patch("/api/merchandising/orders/:id/stage/:stageKey/micro-step/:stepId", authenticate, async (req: any, res) => {
+    try {
+        const userId = String(req.user?.id || req.user?.username || "");
+        const existing: any = await db.getDoc("merchandising_orders", req.params.id).catch(() => null);
+        if (!existing) {
+            return res.status(404).json({ error: "Merchandising order not found" });
+        }
+        const stageKey = String(req.params.stageKey || "").trim() as MasterStageKey;
+        const stepId = String(req.params.stepId || "").trim();
+        const blueprints = await getUnitMicroFlowBlueprints(db);
+        const hydrated = hydrateOrderWithMicroFlows(existing, blueprints);
+        const targetStage = hydrated.stages.find((s) => s.stageKey === stageKey);
+        if (!targetStage) {
+            return res.status(404).json({ error: "Stage not found in this order's routing" });
+        }
+        const targetStep = (targetStage.details?.microSteps || []).find((ms: any) => ms.id === stepId);
+        if (!targetStep) {
+            return res.status(404).json({ error: "Micro-step not found in this unit flow" });
+        }
+        const allowedModules = Array.from(
+            new Set([String(targetStep.linkedModule || "").toLowerCase(), String(targetStage.unit || "core").toLowerCase(), "core"].filter(Boolean))
+        );
+        const access = await checkModuleAccessAny(userId, allowedModules, {
+            accessType: "write",
+            db,
+            userHint: req.user,
+        });
+        if (!access.allowed) {
+            return res.status(access.statusCode).json({ error: access.reason, code: "MODULE_ACCESS_DENIED" });
+        }
+        const actor = req.user?.username || "operator";
+        const { order, syncedRecordId } = await updateOrderMicroStep(
+            db,
+            req.params.id,
+            stageKey,
+            stepId,
+            req.body || {},
+            actor,
+            blueprints
+        );
+        const canViewFin = getRoleMeta(req.user?.role, req.user?.username).canViewFinancials;
+        res.json({
+            order: {
+                ...sanitizeMerchandisingOrderForRole(order, canViewFin),
+                traceabilityAlerts: sanitizeTraceabilityAlertsForRole(order.traceabilityAlerts, canViewFin),
+            },
+            syncedRecordId,
+        });
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to execute micro-flow step" });
+    }
+});
+
+app.post("/api/merchandising/orders/:id/close", authenticate, async (req: any, res) => {
+    try {
+        const userId = String(req.user?.id || req.user?.username || "");
+        const access = await checkModuleAccess(userId, "core", {
+            accessType: "approve",
+            db,
+            userHint: req.user,
+        });
+        if (!access.allowed) {
+            return res.status(access.statusCode).json({ error: access.reason, code: "MODULE_ACCESS_DENIED" });
+        }
+        const actor = req.user?.username || "admin";
+        const [closed, blueprints] = await Promise.all([
+            closeMerchandisingOrder(db, req.params.id, req.body || {}, actor),
+            getUnitMicroFlowBlueprints(db),
+        ]);
+        const canViewFin = getRoleMeta(req.user?.role, req.user?.username).canViewFinancials;
+        const hydrated = hydrateOrderWithMicroFlows(closed, blueprints);
+        res.json({
+            ...sanitizeMerchandisingOrderForRole(hydrated, canViewFin),
+            traceabilityAlerts: sanitizeTraceabilityAlertsForRole(hydrated.traceabilityAlerts, canViewFin),
+        });
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to close & reconcile order" });
+    }
+});
+
+app.delete("/api/merchandising/orders/:id", authenticate, async (req: any, res) => {
+    try {
+        const userId = String(req.user?.id || req.user?.username || "");
+        const access = await checkModuleAccess(userId, "core", {
+            accessType: "delete",
+            db,
+            userHint: req.user,
+        });
+        if (!access.allowed) {
+            return res.status(access.statusCode).json({ error: access.reason, code: "MODULE_ACCESS_DENIED" });
+        }
+        await db.deleteDoc("merchandising_orders", req.params.id);
+        res.json({ success: true });
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to delete merchandising order" });
+    }
+});
+
+// ============================================================================
+// RDB (RECEIVE - DELIVERY - BALANCE) DEPENDENCY LOOP & WAITING GATE ENGINE
+// ============================================================================
+async function loadMerchandisingOrderForRdb(orderId: string) {
+    let order = await db.getDoc("merchandising_orders", orderId).catch(() => null);
+    if (!order) {
+        const seeded = await ensureMerchandisingOrdersSeeded(db);
+        order = seeded.find((o) => o.id === orderId) || null;
+    }
+    return order;
+}
+
+app.get("/api/rdb/orders/:orderId/jobs", authenticate, async (req: any, res) => {
+    try {
+        const userId = String(req.user?.id || req.user?.username || "");
+        const access = await checkModuleAccessAny(userId, ALL_MASTER_FLOW_UNITS, {
+            accessType: "read",
+            db,
+            userHint: req.user,
+        });
+        if (!access.allowed) {
+            return res.status(access.statusCode).json({ error: access.reason, code: "MODULE_ACCESS_DENIED" });
+        }
+        const order = await loadMerchandisingOrderForRdb(req.params.orderId);
+        if (!order) {
+            return res.status(404).json({ error: "Merchandising order not found" });
+        }
+        const state = await getOrderRdbState(db, order);
+        res.json(state);
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to load RDB Transfer Jobs" });
+    }
+});
+
+app.post("/api/rdb/orders/:orderId/jobs/:jobId/issue", authenticate, async (req: any, res) => {
+    try {
+        const job = (await db.getDoc("rdb_transfer_jobs", req.params.jobId).catch(() => null)) as RdbTransferJob | null;
+        if (!job || job.orderId !== req.params.orderId) {
+            return res.status(404).json({ error: "Transfer Job not found for this order" });
+        }
+        const userId = String(req.user?.id || req.user?.username || "");
+        const access = await checkModuleAccessAny(userId, [job.fromUnit, "core"], {
+            accessType: "write",
+            db,
+            userHint: req.user,
+        });
+        if (!access.allowed) {
+            return res.status(access.statusCode).json({ error: access.reason, code: "MODULE_ACCESS_DENIED" });
+        }
+        const actor = String(req.user?.username || "admin");
+        await issueRdbTransferLot(db, job.id, req.body || {}, actor);
+        const order = await loadMerchandisingOrderForRdb(req.params.orderId);
+        const state = await getOrderRdbState(db, order);
+        res.json(state);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to issue transfer lot" });
+    }
+});
+
+app.post("/api/rdb/orders/:orderId/jobs/:jobId/lots/:lotId/vendor-ack", authenticate, async (req: any, res) => {
+    try {
+        const job = (await db.getDoc("rdb_transfer_jobs", req.params.jobId).catch(() => null)) as RdbTransferJob | null;
+        if (!job || job.orderId !== req.params.orderId) {
+            return res.status(404).json({ error: "Transfer Job not found for this order" });
+        }
+        const userId = String(req.user?.id || req.user?.username || "");
+        const access = await checkModuleAccessAny(userId, [job.fromUnit, job.toUnit, "core"], {
+            accessType: "write",
+            db,
+            userHint: req.user,
+        });
+        if (!access.allowed) {
+            return res.status(access.statusCode).json({ error: access.reason, code: "MODULE_ACCESS_DENIED" });
+        }
+        const actor = String(req.user?.username || "admin");
+        await acknowledgeSubcontractLot(
+            db,
+            job.id,
+            req.params.lotId,
+            String(req.body?.vendorBillRef || ""),
+            actor
+        );
+        const order = await loadMerchandisingOrderForRdb(req.params.orderId);
+        const state = await getOrderRdbState(db, order);
+        res.json(state);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to record vendor acknowledgement" });
+    }
+});
+
+app.post("/api/rdb/orders/:orderId/jobs/:jobId/lots/:lotId/receive", authenticate, async (req: any, res) => {
+    try {
+        const job = (await db.getDoc("rdb_transfer_jobs", req.params.jobId).catch(() => null)) as RdbTransferJob | null;
+        if (!job || job.orderId !== req.params.orderId) {
+            return res.status(404).json({ error: "Transfer Job not found for this order" });
+        }
+        const userId = String(req.user?.id || req.user?.username || "");
+        const access = await checkModuleAccessAny(userId, [job.toUnit, "core"], {
+            accessType: "write",
+            db,
+            userHint: req.user,
+        });
+        if (!access.allowed) {
+            return res.status(access.statusCode).json({ error: access.reason, code: "MODULE_ACCESS_DENIED" });
+        }
+        const actor = String(req.user?.username || "admin");
+        const isSuperAdmin = normalizeRole(req.user?.role, req.user?.username) === "super_admin";
+        await receiveRdbTransferLot(db, job.id, req.params.lotId, req.body || {}, actor, isSuperAdmin);
+        const order = await loadMerchandisingOrderForRdb(req.params.orderId);
+        const state = await getOrderRdbState(db, order);
+        res.json(state);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to confirm lot receive" });
+    }
+});
+
+app.post("/api/rdb/orders/:orderId/jobs/:jobId/lots/:lotId/qc", authenticate, async (req: any, res) => {
+    try {
+        const job = (await db.getDoc("rdb_transfer_jobs", req.params.jobId).catch(() => null)) as RdbTransferJob | null;
+        if (!job || job.orderId !== req.params.orderId) {
+            return res.status(404).json({ error: "Transfer Job not found for this order" });
+        }
+        const userId = String(req.user?.id || req.user?.username || "");
+        const access = await checkModuleAccessAny(userId, [job.toUnit, "core"], {
+            accessType: "write",
+            db,
+            userHint: req.user,
+        });
+        if (!access.allowed) {
+            return res.status(access.statusCode).json({ error: access.reason, code: "MODULE_ACCESS_DENIED" });
+        }
+        const actor = String(req.user?.username || "admin");
+        await recordRdbLotQc(db, job.id, req.params.lotId, req.body || {}, actor);
+        const order = await loadMerchandisingOrderForRdb(req.params.orderId);
+        const state = await getOrderRdbState(db, order);
+        res.json(state);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to record lot QC" });
+    }
+});
+
+app.patch("/api/rdb/orders/:orderId/jobs/:jobId/flags", authenticate, async (req: any, res) => {
+    try {
+        const job = (await db.getDoc("rdb_transfer_jobs", req.params.jobId).catch(() => null)) as RdbTransferJob | null;
+        if (!job || job.orderId !== req.params.orderId) {
+            return res.status(404).json({ error: "Transfer Job not found for this order" });
+        }
+        const userId = String(req.user?.id || req.user?.username || "");
+        const access = await checkModuleAccessAny(userId, [job.fromUnit, job.toUnit, "core"], {
+            accessType: "write",
+            db,
+            userHint: req.user,
+        });
+        if (!access.allowed) {
+            return res.status(access.statusCode).json({ error: access.reason, code: "MODULE_ACCESS_DENIED" });
+        }
+        await updateRdbJobFlags(db, job.id, req.body || {});
+        const order = await loadMerchandisingOrderForRdb(req.params.orderId);
+        const state = await getOrderRdbState(db, order);
+        res.json(state);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to update transfer gate settings" });
     }
 });
 

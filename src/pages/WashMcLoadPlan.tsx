@@ -67,7 +67,8 @@ const DEFAULT_MACHINES: MachineMaster[] = [
 
 export default function WashMcLoadPlan() {
   const queryClient = useQueryClient();
-  const { isViewer, user } = useAuth();
+  const { isViewer, isAdmin, isEditor, user } = useAuth();
+  const [confirmDeleteMachineId, setConfirmDeleteMachineId] = useState<string | null>(null);
 
   // Tab State
   const [viewMode, setViewMode] = useState<'schedule' | 'machines' | 'floor_board'>('schedule');
@@ -1237,26 +1238,46 @@ export default function WashMcLoadPlan() {
                     <span className="font-mono font-bold text-blue-700 bg-blue-50 px-2 py-1 rounded border border-blue-200">
                       {m.capacity_kg} Kg Cap
                     </span>
-                    {user?.role === 'admin' && m.id && (
-                      <button
-                        onClick={() => {
-                          if (window.confirm('Are you sure you want to remove this washing machine?')) {
-                            deleteMachineMutation.mutate(m.id!);
-                          }
-                        }}
-                        disabled={deleteMachineMutation.isPending}
-                        className="text-red-400 hover:text-red-600 p-1 opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-50"
-                        title="Remove Machine"
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                    {isAdmin && m.id && (
+                      confirmDeleteMachineId === m.id ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              deleteMachineMutation.mutate(m.id!);
+                              setConfirmDeleteMachineId(null);
+                            }}
+                            disabled={deleteMachineMutation.isPending}
+                            className="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold hover:bg-red-700 disabled:opacity-50"
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteMachineId(null)}
+                            className="px-2 py-0.5 rounded border border-slate-300 bg-white text-slate-600 text-[10px] font-semibold"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteMachineId(m.id!)}
+                          disabled={deleteMachineMutation.isPending}
+                          className="text-red-400 hover:text-red-600 p-1 opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-50"
+                          title="Remove Machine"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )
                     )}
                   </div>
                 </div>
               ))}
             </div>
 
-            {(user?.role === 'admin' || user?.role === 'editor') && (
+            {(isAdmin || isEditor) && (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

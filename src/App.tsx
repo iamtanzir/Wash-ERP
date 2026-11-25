@@ -3,13 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, Suspense } from 'react';
+import { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { Toaster } from 'sonner';
-import { Loader2 } from 'lucide-react';
+import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
 
 // Code-splitting with Rollup dynamic imports
 const Login = lazy(() => import('./pages/Login'));
@@ -31,6 +31,7 @@ const ErpTools = lazy(() => import('./pages/ErpTools'));
 const IndustrialErpSuite = lazy(() => import('./pages/IndustrialErpSuite'));
 const DynamicRoutingStudio = lazy(() => import('./pages/DynamicRoutingStudio'));
 const ErpFlowArchitecture = lazy(() => import('./pages/ErpFlowArchitecture'));
+const OrderBookingFlow = lazy(() => import('./pages/OrderBookingFlow'));
 const ModuleUsers = lazy(() => import('./pages/ModuleUsers'));
 const Admin = lazy(() => import('./pages/Admin'));
 
@@ -55,13 +56,70 @@ function RootHomeRedirect() {
   return <Navigate to={defaultHomeRoute} replace />;
 }
 
+class AppErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean; message: string }
+> {
+  declare props: { children: ReactNode };
+  declare setState: (next: { hasError: boolean; message: string }) => void;
+  state = { hasError: false, message: '' };
+
+  constructor(props: { children: ReactNode }) {
+    super(props);
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || 'Unexpected rendering error' };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('[ERP ErrorBoundary]', error, info.componentStack);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+            <div className="flex items-center gap-2.5 text-rose-600">
+              <AlertTriangle className="w-5 h-5 shrink-0" />
+              <h2 className="text-base font-bold text-slate-900">Module failed to load</h2>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed font-mono bg-slate-50 border border-slate-200 rounded-lg p-3">
+              {this.state.message}
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => this.setState({ hasError: false, message: '' })}
+                className="px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 cursor-pointer"
+              >
+                Retry Module
+              </button>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-bold hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" /> Reload ERP
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Toaster position="top-right" richColors />
-        <Suspense fallback={<PageFallback />}>
-          <Routes>
+    <AppErrorBoundary>
+      <AuthProvider>
+        <BrowserRouter>
+          <Toaster position="top-right" richColors />
+          <Suspense fallback={<PageFallback />}>
+            <Routes>
             <Route path="/login" element={<Login />} />
 
             <Route element={<ProtectedRoute />}>
@@ -102,6 +160,9 @@ export default function App() {
                 <Route path="erp-suite" element={<IndustrialErpSuite />} />
                 <Route path="erp-suite/:unitKey" element={<IndustrialErpSuite />} />
 
+                {/* Merchandising Order Booking & 13-Stage Traceable Master Flow */}
+                <Route path="order-booking" element={<OrderBookingFlow />} />
+
                 {/* Shared engineering calculators */}
                 <Route path="erp-tools" element={<ErpTools />} />
 
@@ -125,5 +186,6 @@ export default function App() {
         </Suspense>
       </BrowserRouter>
     </AuthProvider>
+    </AppErrorBoundary>
   );
 }

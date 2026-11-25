@@ -8,6 +8,13 @@ export default defineConfig(() => {
 
   return {
     plugins: [react(), tailwindcss()],
+    define: {
+      global: 'globalThis',
+      'process.browser': 'true',
+    },
+    optimizeDeps: {
+      include: ['xlsx'],
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

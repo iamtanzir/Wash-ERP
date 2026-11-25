@@ -72,9 +72,9 @@ export const BUSINESS_UNITS: BusinessUnitDefinition[] = [
     folderPath: "/erp-root/units/print-emb",
     routePath: "/erp-suite/print-emb",
     summary: "Print Design & CAD, Screen/Digital Print, Multi-Head Embroidery & Rejection QC.",
-    accentText: "text-amber-700",
-    accentBorder: "border-amber-200",
-    accentBg: "bg-amber-50",
+    accentText: "text-violet-700",
+    accentBorder: "border-violet-200",
+    accentBg: "bg-violet-50",
   },
   {
     key: "wash",
@@ -94,9 +94,9 @@ export const BUSINESS_UNITS: BusinessUnitDefinition[] = [
     folderPath: "/erp-root/units/logistics",
     routePath: "/erp-suite/logistics",
     summary: "Finished Goods Intake, Carton Packing Manifest, Export LC/Commercial Docs & Container Dispatch.",
-    accentText: "text-slate-700",
-    accentBorder: "border-slate-300",
-    accentBg: "bg-slate-100",
+    accentText: "text-rose-700",
+    accentBorder: "border-rose-200",
+    accentBg: "bg-rose-50",
   },
   {
     key: "shared",
@@ -105,9 +105,9 @@ export const BUSINESS_UNITS: BusinessUnitDefinition[] = [
     folderPath: "/erp-root/shared",
     routePath: "/erp-suite/shared",
     summary: "Cross-unit Workflow Approvals, Notification Feed, Immutable Audit Log & Report Engine.",
-    accentText: "text-violet-700",
-    accentBorder: "border-violet-200",
-    accentBg: "bg-violet-50",
+    accentText: "text-purple-700",
+    accentBorder: "border-purple-200",
+    accentBg: "bg-purple-50",
   },
 ];
 

@@ -68,6 +68,17 @@ h1, h2, h3, h4, h5, h6 {
   contain-intrinsic-size: 0 360px;
 }
 
+/* Fluid Full-Width ERP Workspace Fit across Zoom-In (125%-175%) & Zoom-Out (50%-90%) */
+.erp-fluid-canvas > div,
+.erp-fluid-canvas > section,
+.erp-fluid-canvas > main {
+  width: 100%;
+  max-width: 100% !important;
+  min-width: 0;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
 /* ============================================================================
    Glowing Neon Glassmorphism Buttons (freefrontend.com + moderncss.dev)
    Compositor-only spring transitions, accessible contrast, zero layout shift
@@ -316,38 +327,54 @@ html.dark-mode .text-gray-500 {
   color: #94a3b8 !important;
 }
 
-/* Vivid translucent jewel tints for colorful badges & callouts on pure black */
+/* Vivid translucent jewel tints for colorful badges, module cards & section headers on pure black */
 html.dark-mode .bg-blue-50,
+html.dark-mode .bg-blue-50\/70,
+html.dark-mode .bg-blue-50\/85,
 html.dark-mode .bg-blue-100,
 html.dark-mode .bg-sky-50,
+html.dark-mode .bg-sky-50\/70,
 html.dark-mode .bg-sky-100 {
   background-color: rgba(37, 99, 235, 0.16) !important;
   border-color: rgba(59, 130, 246, 0.35) !important;
 }
 
 html.dark-mode .bg-indigo-50,
+html.dark-mode .bg-indigo-50\/60,
+html.dark-mode .bg-indigo-50\/70,
+html.dark-mode .bg-indigo-50\/85,
 html.dark-mode .bg-indigo-100 {
   background-color: rgba(99, 102, 241, 0.16) !important;
   border-color: rgba(129, 140, 248, 0.35) !important;
 }
 
 html.dark-mode .bg-cyan-50,
+html.dark-mode .bg-cyan-50\/60,
+html.dark-mode .bg-cyan-50\/70,
+html.dark-mode .bg-cyan-50\/85,
 html.dark-mode .bg-cyan-100 {
   background-color: rgba(6, 182, 212, 0.16) !important;
   border-color: rgba(34, 211, 238, 0.35) !important;
 }
 
 html.dark-mode .bg-emerald-50,
+html.dark-mode .bg-emerald-50\/60,
+html.dark-mode .bg-emerald-50\/70,
+html.dark-mode .bg-emerald-50\/85,
 html.dark-mode .bg-emerald-100,
 html.dark-mode .bg-green-50,
 html.dark-mode .bg-green-100,
 html.dark-mode .bg-teal-50,
+html.dark-mode .bg-teal-50\/70,
 html.dark-mode .bg-teal-100 {
   background-color: rgba(16, 185, 129, 0.16) !important;
   border-color: rgba(52, 211, 153, 0.35) !important;
 }
 
 html.dark-mode .bg-amber-50,
+html.dark-mode .bg-amber-50\/60,
+html.dark-mode .bg-amber-50\/70,
+html.dark-mode .bg-amber-50\/85,
 html.dark-mode .bg-amber-100,
 html.dark-mode .bg-yellow-50,
 html.dark-mode .bg-orange-50 {
@@ -356,6 +383,8 @@ html.dark-mode .bg-orange-50 {
 }
 
 html.dark-mode .bg-rose-50,
+html.dark-mode .bg-rose-50\/70,
+html.dark-mode .bg-rose-50\/85,
 html.dark-mode .bg-rose-100,
 html.dark-mode .bg-red-50,
 html.dark-mode .bg-red-100 {
@@ -364,12 +393,27 @@ html.dark-mode .bg-red-100 {
 }
 
 html.dark-mode .bg-purple-50,
+html.dark-mode .bg-purple-50\/70,
 html.dark-mode .bg-purple-100,
 html.dark-mode .bg-violet-50,
+html.dark-mode .bg-violet-50\/70,
+html.dark-mode .bg-violet-50\/85,
 html.dark-mode .bg-violet-100 {
   background-color: rgba(168, 85, 247, 0.16) !important;
   border-color: rgba(192, 132, 252, 0.35) !important;
 }
+
+/* Luminous title text on AMOLED for colored section headers */
+html.dark-mode .text-blue-950,
+html.dark-mode .text-sky-950 { color: #dbeafe !important; }
+html.dark-mode .text-indigo-950 { color: #e0e7ff !important; }
+html.dark-mode .text-violet-950,
+html.dark-mode .text-purple-950 { color: #f3e8ff !important; }
+html.dark-mode .text-emerald-950,
+html.dark-mode .text-teal-950 { color: #d1fae5 !important; }
+html.dark-mode .text-cyan-950 { color: #cffafe !important; }
+html.dark-mode .text-amber-950 { color: #fef3c7 !important; }
+html.dark-mode .text-rose-950 { color: #ffe4e6 !important; }
 
 /* Luminous colored text accents in AMOLED Night Mode */
 html.dark-mode .text-blue-700,

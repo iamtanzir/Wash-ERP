@@ -1,9 +1,16 @@
+import "../src/server/xlsxRuntimePolyfill.js";
 import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { D1Database, Fetcher } from "@cloudflare/workers-types";
 import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { CloudflareD1Adapter, sanitizeD1Bookmark } from "./d1Adapter.js";
+import {
+  checkModuleAccess,
+  checkModuleAccessAny,
+  checkCollectionAccess,
+  type ModuleAccessType,
+} from "../src/server/moduleAccessControl.js";
 import {
   ASSIGNABLE_ROLES,
   MODULE_ADMIN_CREATABLE_ROLES,
@@ -40,6 +47,55 @@ import {
   buildAccessAccdbPowerShell,
   type AccessExportFormat,
 } from "../src/server/accessBackupEngine.js";
+import { chatWithErpAi } from "../src/server/aiPlanner.js";
+import { DEFAULT_SUPPORT_KNOWLEDGE } from "../src/server/excelSkillEngine.js";
+import {
+  resolveAiUserScope,
+  detectCrossModuleViolation,
+  loadScopedErpDataForUser,
+  sanitizeBrowserCacheContext,
+  getModuleExcelTemplatesForUser,
+  generateModuleScopedExcelWorkbook,
+  recordAiAccessAudit,
+} from "../src/server/aiModuleAccessSkill.js";
+import {
+  ensureMerchandisingOrdersSeeded,
+  createMerchandisingOrder,
+  updateMerchandisingOrderStage,
+  updateMerchandisingOrderRouting,
+  closeMerchandisingOrder,
+  sanitizeMerchandisingOrderForRole,
+  type MasterStageKey,
+} from "../src/server/merchandisingOrderEngine.js";
+import {
+  ERP_MODULE_LINK_TARGETS,
+  getUnitMicroFlowBlueprints,
+  saveUnitMicroFlowBlueprint,
+  resetUnitMicroFlowBlueprint,
+  hydrateOrderWithMicroFlows,
+  updateOrderMicroStep,
+  sanitizeTraceabilityAlertsForRole,
+} from "../src/server/unitMicroFlowEngine.js";
+import {
+  getOrderRdbState,
+  issueRdbTransferLot,
+  acknowledgeSubcontractLot,
+  receiveRdbTransferLot,
+  recordRdbLotQc,
+  updateRdbJobFlags,
+  type RdbTransferJob,
+} from "../src/server/rdbTransferEngine.js";
+import {
+  generateProactivePlan,
+  simulatePlanningScenario,
+} from "../src/server/aiPlanner.js";
+import {
+  ensureOpenRemoteSeeded,
+  simulateTelemetryPulse,
+  writeAssetAttribute,
+  createOpenRemoteAsset,
+  syncExternalOpenRemoteManager,
+} from "../src/server/openRemoteIot.js";
 
 export interface Env {
   DB: D1Database;
@@ -209,6 +265,60 @@ function hasRoleCapability(user: AuthedUser, roles: string[]): boolean {
     (roles.includes("deleter") && meta.canDeleteRecords) ||
     (roles.includes("approver") && meta.canApprove)
   );
+}
+
+async function enforceWorkerModuleAccess(
+  c: Context<{ Bindings: Env; Variables: AppVariables }>,
+  moduleSpec: string | string[],
+  accessType: ModuleAccessType = "read"
+): Promise<Response | null> {
+  const user = c.get("user");
+  const userId = String(user?.id || user?.username || "").trim();
+  const db = c.get("db");
+  const decision = Array.isArray(moduleSpec)
+    ? await checkModuleAccessAny(userId, moduleSpec, { accessType, db, userHint: user })
+    : await checkModuleAccess(userId, moduleSpec, { accessType, db, userHint: user });
+
+  if (!decision.allowed) {
+    return c.json(
+      {
+        error: decision.reason,
+        code: "MODULE_ACCESS_DENIED",
+        requestedModule: moduleSpec,
+        accessType,
+        authorizedModules: decision.allowedModules,
+      },
+      decision.statusCode
+    );
+  }
+  return null;
+}
+
+async function enforceWorkerCollectionAccess(
+  c: Context<{ Bindings: Env; Variables: AppVariables }>,
+  collection: string,
+  accessType: ModuleAccessType = "read"
+): Promise<Response | null> {
+  const user = c.get("user");
+  const userId = String(user?.id || user?.username || "").trim();
+  const decision = await checkCollectionAccess(userId, collection, {
+    accessType,
+    db: c.get("db"),
+    userHint: user,
+  });
+  if (!decision.allowed) {
+    return c.json(
+      {
+        error: decision.reason,
+        code: "MODULE_ACCESS_DENIED",
+        collection,
+        accessType,
+        authorizedModules: decision.allowedModules,
+      },
+      decision.statusCode
+    );
+  }
+  return null;
 }
 
 function setSessionCookie(c: Context<{ Bindings: Env; Variables: AppVariables }>, token: string) {
@@ -576,24 +686,55 @@ app.delete("/api/admin/users/:id", requireAuth, async (c) => {
 // ============================================================================
 app.get("/api/erp-suite/state", requireAuth, async (c) => {
   const user = c.get("user");
+  const userId = String(user.id || user.username);
   const db = c.get("db");
+  const requestedUnit = String(c.req.query("unit") || "").trim().toLowerCase();
+  if (requestedUnit && requestedUnit !== "all") {
+    const denied = await enforceWorkerModuleAccess(c, requestedUnit, "read");
+    if (denied) return denied;
+  }
+
   const state = await getIndustrialErpState(db);
   if (isSuperAdminUser(user)) return c.json(state);
 
-  const canSee = (u: string) => canAccessUnitScope(user.role, user.allowed_units, u as ErpUnitScope);
-  const filteredRecords = state.records.filter((r: any) => canSee(r.unit));
-  const filteredWorkflows = state.workflows.filter(
-    (w: any) =>
-      canSee("shared") ||
-      canSee(String(w.sourceUnit || "").toLowerCase()) ||
-      canSee(String(w.targetUnit || "").toLowerCase())
-  );
-  const filteredAuditLogs = state.auditLogs.filter((a: any) => {
+  const cache = new Map<string, boolean>();
+  const canRead = async (u: string) => {
+    const key = String(u || "core").toLowerCase();
+    if (cache.has(key)) return cache.get(key)!;
+    const dec = await checkModuleAccess(userId, key, { accessType: "read", db, userHint: user });
+    cache.set(key, dec.allowed);
+    return dec.allowed;
+  };
+
+  const filteredRecords: any[] = [];
+  for (const r of state.records || []) {
+    if (await canRead(r.unit)) filteredRecords.push(r);
+  }
+  const hasShared = await canRead("shared");
+  const filteredWorkflows: any[] = [];
+  for (const w of state.workflows || []) {
+    if (
+      hasShared ||
+      (w.sourceUnit && (await canRead(w.sourceUnit))) ||
+      (w.targetUnit && (await canRead(w.targetUnit)))
+    ) {
+      filteredWorkflows.push(w);
+    }
+  }
+  const filteredAuditLogs: any[] = [];
+  for (const a of state.auditLogs || []) {
+    if (hasShared) {
+      filteredAuditLogs.push(a);
+      continue;
+    }
     const pathLower = String(a.modulePath || "").toLowerCase();
-    return (["core", "textile", "garments", "print-emb", "wash", "logistics"] as ErpUnitScope[]).some(
-      (u) => pathLower.includes(u) && canSee(u)
-    );
-  });
+    for (const u of ["core", "textile", "garments", "print-emb", "wash", "logistics"]) {
+      if (pathLower.includes(u) && (await canRead(u))) {
+        filteredAuditLogs.push(a);
+        break;
+      }
+    }
+  }
   const unitCounts: Record<string, number> = {};
   for (const r of filteredRecords) {
     unitCounts[r.unit] = (unitCounts[r.unit] || 0) + 1;
@@ -610,43 +751,44 @@ app.get("/api/erp-suite/state", requireAuth, async (c) => {
 
 app.post("/api/erp-suite/records", requireAuth, async (c) => {
   const user = c.get("user");
-  if (!hasRoleCapability(user, ["editor"])) return c.json({ error: "Forbidden" }, 403);
   const body = await c.req.json().catch(() => ({}));
-  if (body?.unit && !canAccessUnitScope(user.role, user.allowed_units, body.unit)) {
-    return c.json({ error: "Forbidden: Module access restricted" }, 403);
-  }
+  const targetUnit = String(body?.unit || "core").toLowerCase();
+  const denied = await enforceWorkerModuleAccess(c, targetUnit, "write");
+  if (denied) return denied;
   const record = await createIndustrialErpRecord(c.get("db"), body, user.username);
   return c.json(record, 201);
 });
 
 app.patch("/api/erp-suite/records/:id", requireAuth, async (c) => {
   const user = c.get("user");
-  if (!hasRoleCapability(user, ["editor"])) return c.json({ error: "Forbidden" }, 403);
   const id = c.req.param("id");
   const existing = await c.get("db").getDoc("erp_suite_records", id).catch(() => null);
-  if (existing?.unit && !canAccessUnitScope(user.role, user.allowed_units, existing.unit)) {
-    return c.json({ error: "Forbidden: Module access restricted" }, 403);
-  }
+  if (!existing) return c.json({ error: "Record not found" }, 404);
+  const existingUnit = String(existing.unit || "core").toLowerCase();
+  const deniedExisting = await enforceWorkerModuleAccess(c, existingUnit, "write");
+  if (deniedExisting) return deniedExisting;
   const body = await c.req.json().catch(() => ({}));
+  if (body?.unit && String(body.unit).toLowerCase() !== existingUnit) {
+    const deniedTarget = await enforceWorkerModuleAccess(c, String(body.unit).toLowerCase(), "write");
+    if (deniedTarget) return deniedTarget;
+  }
   const updated = await updateIndustrialErpRecord(c.get("db"), id, body, user.username);
   return c.json(updated);
 });
 
 app.delete("/api/erp-suite/records/:id", requireAuth, async (c) => {
   const user = c.get("user");
-  if (!hasRoleCapability(user, ["deleter"])) return c.json({ error: "Forbidden" }, 403);
   const id = c.req.param("id");
   const existing = await c.get("db").getDoc("erp_suite_records", id).catch(() => null);
-  if (existing?.unit && !canAccessUnitScope(user.role, user.allowed_units, existing.unit)) {
-    return c.json({ error: "Forbidden: Module access restricted" }, 403);
-  }
+  if (!existing) return c.json({ error: "Record not found" }, 404);
+  const denied = await enforceWorkerModuleAccess(c, String(existing.unit || "core").toLowerCase(), "delete");
+  if (denied) return denied;
   await deleteIndustrialErpRecord(c.get("db"), id, user.username);
   return c.json({ success: true });
 });
 
 app.post("/api/erp-suite/handoff", requireAuth, async (c) => {
   const user = c.get("user");
-  if (!hasRoleCapability(user, ["editor"])) return c.json({ error: "Forbidden" }, 403);
   const body = await c.req.json().catch(() => ({}));
   const { sourceRecordId, handoffType } = body || {};
   if (!sourceRecordId || !handoffType) {
@@ -654,16 +796,23 @@ app.post("/api/erp-suite/handoff", requireAuth, async (c) => {
   }
   const sourceRecord = await c.get("db").getDoc("erp_suite_records", String(sourceRecordId)).catch(() => null);
   if (!sourceRecord) return c.json({ error: "Source record not found" }, 404);
-  if (sourceRecord.unit && !canAccessUnitScope(user.role, user.allowed_units, sourceRecord.unit)) {
-    return c.json({ error: "Forbidden: Module access restricted" }, 403);
-  }
+  const denied = await enforceWorkerModuleAccess(c, String(sourceRecord.unit || "core").toLowerCase(), "write");
+  if (denied) return denied;
   const result = await executeCrossUnitHandoff(c.get("db"), String(sourceRecordId), handoffType, user.username);
   return c.json(result, 201);
 });
 
 app.post("/api/erp-suite/workflow/:id/decide", requireAuth, async (c) => {
   const user = c.get("user");
-  if (!hasRoleCapability(user, ["approver"])) return c.json({ error: "Forbidden" }, 403);
+  const wf = await c.get("db").getDoc("erp_suite_workflows", c.req.param("id")).catch(() => null);
+  if (!wf) return c.json({ error: "Workflow item not found" }, 404);
+  const candidateUnits = [
+    "shared",
+    String(wf.sourceUnit || "").toLowerCase(),
+    String(wf.targetUnit || "").toLowerCase(),
+  ].filter(Boolean);
+  const denied = await enforceWorkerModuleAccess(c, candidateUnits, "approve");
+  if (denied) return denied;
   const body = await c.req.json().catch(() => ({}));
   const result = await decideWorkflowItem(
     c.get("db"),
@@ -809,6 +958,235 @@ app.post("/api/backup/access/download", requireAuth, async (c) => {
   });
 });
 
+// ============================================================================
+// MODULE-SCOPED AI AUTO-EXCEL SKILL & AI CHAT (STRICT USER-ID ACCESS ISOLATION)
+// ============================================================================
+app.get("/api/ai/excel-skill/scope", requireAuth, async (c) => {
+  const userScope = resolveAiUserScope(c.get("user"));
+  return c.json({
+    userScope,
+    templates: getModuleExcelTemplatesForUser(userScope),
+    isolationMode: "strict-user-id-module-rbac",
+  });
+});
+
+app.post("/api/ai/excel-skill/generate", requireAuth, async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const result = await generateModuleScopedExcelWorkbook(c.get("db"), c.get("user"), {
+    prompt: typeof body?.prompt === "string" ? body.prompt : "",
+    modules: Array.isArray(body?.modules) ? body.modules : undefined,
+    status: typeof body?.status === "string" ? body.status : "ALL",
+    search: typeof body?.search === "string" ? body.search : "",
+  });
+
+  if (!result.allowed && "violation" in result) {
+    return c.json(
+      {
+        accessDenied: true,
+        error: result.violation.refusalMessage || "Cross-module access denied.",
+        deniedModules: result.violation.deniedModules,
+        deniedModuleLabels: result.violation.deniedModuleLabels,
+        authorizedModules: result.userScope.authorizedModules,
+        authorizedModuleLabels: result.userScope.authorizedModuleLabels,
+        userId: result.userScope.username,
+      },
+      403
+    );
+  }
+  if (!("workbookBuffer" in result)) {
+    return c.json({ accessDenied: true, error: "Cross-module access denied." }, 403);
+  }
+
+  return c.json({
+    accessDenied: false,
+    generatedAt: result.generatedAt,
+    fileName: result.fileName,
+    userScope: result.userScope,
+    selectedModules: result.selectedModules,
+    totalRows: result.totalRows,
+    sheetCount: result.tables.length,
+    sheets: result.tables.map((t) => ({
+      sheetName: t.sheetName,
+      module: t.module,
+      moduleLabel: t.moduleLabel,
+      title: t.title,
+      rowCount: t.rowCount,
+      columns: t.columns,
+      sampleRows: t.rows.slice(0, 15),
+      summaryRow: t.summaryRow,
+    })),
+    previewSheet: result.previewSheet,
+  });
+});
+
+app.post("/api/ai/excel-skill/download", requireAuth, async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const result = await generateModuleScopedExcelWorkbook(c.get("db"), c.get("user"), {
+    prompt: typeof body?.prompt === "string" ? body.prompt : "",
+    modules: Array.isArray(body?.modules) ? body.modules : undefined,
+    status: typeof body?.status === "string" ? body.status : "ALL",
+    search: typeof body?.search === "string" ? body.search : "",
+  });
+
+  if (!result.allowed && "violation" in result) {
+    return c.json(
+      {
+        accessDenied: true,
+        error: result.violation.refusalMessage || "Cross-module Excel download denied.",
+        deniedModules: result.violation.deniedModules,
+        authorizedModules: result.userScope.authorizedModules,
+      },
+      403
+    );
+  }
+  if (!("workbookBuffer" in result)) {
+    return c.json({ accessDenied: true, error: "Cross-module Excel download denied." }, 403);
+  }
+
+  return new Response(new Uint8Array(result.workbookBuffer), {
+    headers: {
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": `attachment; filename="${result.fileName}"`,
+      "X-ERP-User-Scope": result.selectedModules.join(","),
+    },
+  });
+});
+
+app.post("/api/ai/chat", requireAuth, async (c) => {
+  const db = c.get("db");
+  const body = await c.req.json().catch(() => ({}));
+  const messages = body?.messages;
+  if (!Array.isArray(messages) || messages.length === 0) {
+    return c.json({ error: "Messages array is required" }, 400);
+  }
+
+  const userScope = resolveAiUserScope(c.get("user"));
+  const lastUserText = [...messages].reverse().find((m: any) => m?.role === "user")?.content || "";
+
+  const violation = detectCrossModuleViolation(lastUserText, userScope);
+  if (violation.blocked) {
+    await recordAiAccessAudit(db, userScope, "AI_CHAT_CROSS_MODULE_BLOCKED", {
+      query: String(lastUserText).slice(0, 180),
+      deniedModules: violation.deniedModules,
+      authorizedModules: userScope.authorizedModules,
+    });
+    return c.json({
+      reply: violation.refusalMessage,
+      engineUsed: "RBAC Module Isolation Guard",
+      model: "access-guard",
+      matchedOrdersCount: 0,
+      latencyMs: 2,
+      appliedRulesCount: 0,
+      intentDomain: "access_denied",
+      fiveYearHitsCount: 0,
+      authorizedModules: userScope.authorizedModules,
+      accessDenied: true,
+    });
+  }
+
+  const scopedData = await loadScopedErpDataForUser(db, userScope);
+  const safeBrowserCache = sanitizeBrowserCacheContext(body?.browserCacheContext, userScope);
+  const knowledgeRules = [...DEFAULT_SUPPORT_KNOWLEDGE, ...scopedData.customKnowledge];
+
+  const result = await chatWithErpAi({
+    messages,
+    orders: scopedData.orders,
+    logs: scopedData.logs,
+    archivedOrders: scopedData.archivedOrders,
+    mcPlans: scopedData.mcPlans,
+    iotAssets: scopedData.iotAssets,
+    iotEvents: scopedData.iotEvents,
+    shiftReports: scopedData.shiftReports,
+    washRejections: scopedData.washRejections,
+    suiteRecords: scopedData.suiteRecords,
+    suiteWorkflows: scopedData.suiteWorkflows,
+    cplFabricOrders: scopedData.cplFabricOrders,
+    knowledgeRules,
+    fiveYearMemories: scopedData.fiveYearMemories,
+    browserCacheContext: safeBrowserCache,
+    provider: body?.provider,
+    canViewFinancials: userScope.canViewFinancials,
+    userScope,
+  });
+
+  return c.json(result);
+});
+
+app.get("/api/support/cache-snapshot", requireAuth, async (c) => {
+  const userScope = resolveAiUserScope(c.get("user"));
+  const cutoffYear = new Date(Date.now() + 6 * 3600 * 1000).getUTCFullYear() - 5;
+  const minDateIso = `${cutoffYear}-01-01`;
+  const scopedData = await loadScopedErpDataForUser(c.get("db"), userScope);
+  return c.json({
+    syncedAt: new Date().toISOString(),
+    retentionWindowStart: minDateIso,
+    maxBrowserCacheMb: 100,
+    userId: userScope.userId,
+    username: userScope.username,
+    authorizedModules: userScope.authorizedModules,
+    orders: scopedData.orders,
+    logs: scopedData.logs.filter((l: any) => !l.log_date || String(l.log_date) >= minDateIso),
+    archivedOrders: scopedData.archivedOrders,
+    shiftReports: scopedData.shiftReports.filter((s: any) => !s.date || String(s.date) >= minDateIso),
+    washRejections: scopedData.washRejections,
+    suiteRecords: scopedData.suiteRecords,
+    cplFabricOrders: scopedData.cplFabricOrders,
+    skills: scopedData.customKnowledge,
+    memories: scopedData.fiveYearMemories.filter((m: any) => !m.date || String(m.date) >= minDateIso),
+  });
+});
+
+app.get("/api/support/skills", requireAuth, async (c) => {
+  const userScope = resolveAiUserScope(c.get("user"));
+  const scopedData = await loadScopedErpDataForUser(c.get("db"), userScope);
+  return c.json({
+    userScope,
+    excelTemplates: getModuleExcelTemplatesForUser(userScope),
+    builtInRules: DEFAULT_SUPPORT_KNOWLEDGE,
+    learnedRules: scopedData.customKnowledge,
+    stats: { upvotes: 0, downvotes: 0, learnedCount: scopedData.customKnowledge.length },
+  });
+});
+
+app.get("/api/support/memory-5yr", requireAuth, async (c) => {
+  const userScope = resolveAiUserScope(c.get("user"));
+  const cutoffYear = new Date(Date.now() + 6 * 3600 * 1000).getUTCFullYear() - 5;
+  const minDateIso = `${cutoffYear}-01-01`;
+  const scopedData = await loadScopedErpDataForUser(c.get("db"), userScope);
+  const filtered = scopedData.fiveYearMemories.filter((m: any) => !m.date || String(m.date) >= minDateIso);
+  return c.json({
+    count: filtered.length,
+    retentionStart: minDateIso,
+    authorizedModules: userScope.authorizedModules,
+    memories: filtered.slice(0, 100),
+  });
+});
+
+app.get("/api/support/history", requireAuth, async (c) => {
+  const key = String(c.get("user")?.username || "default").toLowerCase();
+  const doc = await c.get("db").getDoc("support_history", `thread_${key}`).catch(() => null);
+  return c.json({ messages: Array.isArray(doc?.messages) ? doc.messages : [] });
+});
+
+app.post("/api/support/history", requireAuth, async (c) => {
+  const key = String(c.get("user")?.username || "default").toLowerCase();
+  const body = await c.req.json().catch(() => ({}));
+  const messages = Array.isArray(body?.messages) ? body.messages.slice(-60) : [];
+  await c.get("db").setDoc("support_history", `thread_${key}`, {
+    id: `thread_${key}`,
+    username: key,
+    messages,
+    updatedAt: new Date().toISOString(),
+  });
+  return c.json({ success: true, count: messages.length });
+});
+
+app.delete("/api/support/history", requireAuth, async (c) => {
+  const key = String(c.get("user")?.username || "default").toLowerCase();
+  await c.get("db").deleteDoc("support_history", `thread_${key}`).catch(() => {});
+  return c.json({ success: true });
+});
+
 app.get("/api/backup/export", requireAuth, async (c) => {
   const user = c.get("user");
   if (!isSuperAdminUser(user)) {
@@ -844,10 +1222,400 @@ app.get("/api/backup/export", requireAuth, async (c) => {
 const PROTECTED_COLLECTIONS = new Set(["users"]);
 
 app.get("/api/orders", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ["wash", "textile", "garments"], "read");
+  if (denied) return denied;
   return c.json(await c.get("db").getDocs("erp_orders"));
 });
 
+// ============================================================================
+// MERCHANDISING ORDER BOOKING & 13-STAGE MASTER FLOW API (CLOUDFLARE D1)
+// ============================================================================
+const ALL_MASTER_FLOW_UNITS: PrimaryErpModule[] = [
+  "core",
+  "textile",
+  "garments",
+  "print-emb",
+  "wash",
+  "logistics",
+  "shared",
+];
+
+app.get("/api/merchandising/orders", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ALL_MASTER_FLOW_UNITS, "read");
+  if (denied) return denied;
+  const user = c.get("user");
+  const canViewFin = getRoleMeta(user.role, user.username).canViewFinancials;
+  const db = c.get("db");
+  const [orders, blueprints] = await Promise.all([
+    ensureMerchandisingOrdersSeeded(db),
+    getUnitMicroFlowBlueprints(db),
+  ]);
+  return c.json({
+    orders: orders.map((o) => {
+      const hydrated = hydrateOrderWithMicroFlows(o, blueprints);
+      return {
+        ...sanitizeMerchandisingOrderForRole(hydrated, canViewFin),
+        traceabilityAlerts: sanitizeTraceabilityAlertsForRole(hydrated.traceabilityAlerts, canViewFin),
+      };
+    }),
+    blueprints,
+    linkTargets: ERP_MODULE_LINK_TARGETS,
+    canViewFinancials: canViewFin,
+  });
+});
+
+app.get("/api/merchandising/microflows", requireAuth, async (c) => {
+  const blueprints = await getUnitMicroFlowBlueprints(c.get("db"));
+  return c.json({ blueprints, linkTargets: ERP_MODULE_LINK_TARGETS });
+});
+
+app.put("/api/merchandising/microflows/:stageKey", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (!isSuperAdminUser(user)) {
+    return c.json({ error: "Super Admin permission required to modify unit micro-flows." }, 403);
+  }
+  try {
+    const stageKey = String(c.req.param("stageKey") || "").trim() as MasterStageKey;
+    const body = await c.req.json().catch(() => ({}));
+    const result = await saveUnitMicroFlowBlueprint(
+      c.get("db"),
+      stageKey,
+      body,
+      user.username || "super_admin"
+    );
+    return c.json(result);
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to save micro-flow blueprint" }, 400);
+  }
+});
+
+app.post("/api/merchandising/microflows/:stageKey/reset", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (!isSuperAdminUser(user)) {
+    return c.json({ error: "Super Admin permission required to reset unit micro-flows." }, 403);
+  }
+  try {
+    const stageKey = String(c.req.param("stageKey") || "").trim() as MasterStageKey;
+    const blueprint = await resetUnitMicroFlowBlueprint(
+      c.get("db"),
+      stageKey,
+      user.username || "super_admin"
+    );
+    return c.json({ blueprint });
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to reset micro-flow blueprint" }, 400);
+  }
+});
+
+app.post("/api/merchandising/orders", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ["core", "garments", "wash"], "write");
+  if (denied) return denied;
+  try {
+    const user = c.get("user");
+    const body = await c.req.json().catch(() => ({}));
+    const db = c.get("db");
+    const [created, blueprints] = await Promise.all([
+      createMerchandisingOrder(db, body, user.username || "merchandiser"),
+      getUnitMicroFlowBlueprints(db),
+    ]);
+    const canViewFin = getRoleMeta(user.role, user.username).canViewFinancials;
+    const hydrated = hydrateOrderWithMicroFlows(created, blueprints);
+    return c.json(
+      {
+        ...sanitizeMerchandisingOrderForRole(hydrated, canViewFin),
+        traceabilityAlerts: sanitizeTraceabilityAlertsForRole(hydrated.traceabilityAlerts, canViewFin),
+      },
+      201
+    );
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to book merchandising order" }, 400);
+  }
+});
+
+app.patch("/api/merchandising/orders/:id/routing", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ["core", "garments", "wash"], "write");
+  if (denied) return denied;
+  try {
+    const user = c.get("user");
+    const body = await c.req.json().catch(() => ({}));
+    const db = c.get("db");
+    const [updated, blueprints] = await Promise.all([
+      updateMerchandisingOrderRouting(db, c.req.param("id"), body, user.username || "merchandiser"),
+      getUnitMicroFlowBlueprints(db),
+    ]);
+    const canViewFin = getRoleMeta(user.role, user.username).canViewFinancials;
+    const hydrated = hydrateOrderWithMicroFlows(updated, blueprints);
+    return c.json({
+      ...sanitizeMerchandisingOrderForRole(hydrated, canViewFin),
+      traceabilityAlerts: sanitizeTraceabilityAlertsForRole(hydrated.traceabilityAlerts, canViewFin),
+    });
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to update process routing" }, 400);
+  }
+});
+
+app.patch("/api/merchandising/orders/:id/stage/:stageKey", requireAuth, async (c) => {
+  try {
+    const db = c.get("db");
+    const user = c.get("user");
+    const existing: any = await db.getDoc("merchandising_orders", c.req.param("id")).catch(() => null);
+    if (!existing) {
+      return c.json({ error: "Merchandising order not found" }, 404);
+    }
+    const stageKey = String(c.req.param("stageKey") || "").trim() as MasterStageKey;
+    const blueprints = await getUnitMicroFlowBlueprints(db);
+    const bp = blueprints.find((b) => b.stageKey === stageKey);
+    const targetStage = Array.isArray(existing.stages)
+      ? existing.stages.find((s: any) => s.stageKey === stageKey)
+      : null;
+    if (!targetStage) {
+      return c.json({ error: "Stage not found in this order's routing" }, 404);
+    }
+    const stageUnit = String(bp?.ownerUnit || targetStage.unit || "core").toLowerCase();
+    const denied = await enforceWorkerModuleAccess(c, [stageUnit, "core"], "write");
+    if (denied) return denied;
+
+    const body = await c.req.json().catch(() => ({}));
+    const updated = await updateMerchandisingOrderStage(
+      db,
+      c.req.param("id"),
+      stageKey,
+      body,
+      user.username || "operator"
+    );
+    const canViewFin = getRoleMeta(user.role, user.username).canViewFinancials;
+    const hydrated = hydrateOrderWithMicroFlows(updated, blueprints);
+    return c.json({
+      ...sanitizeMerchandisingOrderForRole(hydrated, canViewFin),
+      traceabilityAlerts: sanitizeTraceabilityAlertsForRole(hydrated.traceabilityAlerts, canViewFin),
+    });
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to update production stage" }, 400);
+  }
+});
+
+app.patch("/api/merchandising/orders/:id/stage/:stageKey/micro-step/:stepId", requireAuth, async (c) => {
+  try {
+    const db = c.get("db");
+    const user = c.get("user");
+    const existing: any = await db.getDoc("merchandising_orders", c.req.param("id")).catch(() => null);
+    if (!existing) {
+      return c.json({ error: "Merchandising order not found" }, 404);
+    }
+    const stageKey = String(c.req.param("stageKey") || "").trim() as MasterStageKey;
+    const stepId = String(c.req.param("stepId") || "").trim();
+    const blueprints = await getUnitMicroFlowBlueprints(db);
+    const hydrated = hydrateOrderWithMicroFlows(existing, blueprints);
+    const targetStage = hydrated.stages.find((s) => s.stageKey === stageKey);
+    if (!targetStage) {
+      return c.json({ error: "Stage not found in this order's routing" }, 404);
+    }
+    const targetStep = (targetStage.details?.microSteps || []).find((ms: any) => ms.id === stepId);
+    if (!targetStep) {
+      return c.json({ error: "Micro-step not found in this unit flow" }, 404);
+    }
+    const allowedModules = Array.from(
+      new Set([String(targetStep.linkedModule || "").toLowerCase(), String(targetStage.unit || "core").toLowerCase(), "core"].filter(Boolean))
+    );
+    const denied = await enforceWorkerModuleAccess(c, allowedModules, "write");
+    if (denied) return denied;
+
+    const body = await c.req.json().catch(() => ({}));
+    const { order, syncedRecordId } = await updateOrderMicroStep(
+      db,
+      c.req.param("id"),
+      stageKey,
+      stepId,
+      body,
+      user.username || "operator",
+      blueprints
+    );
+    const canViewFin = getRoleMeta(user.role, user.username).canViewFinancials;
+    return c.json({
+      order: {
+        ...sanitizeMerchandisingOrderForRole(order, canViewFin),
+        traceabilityAlerts: sanitizeTraceabilityAlertsForRole(order.traceabilityAlerts, canViewFin),
+      },
+      syncedRecordId,
+    });
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to execute micro-flow step" }, 400);
+  }
+});
+
+app.post("/api/merchandising/orders/:id/close", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, "core", "approve");
+  if (denied) return denied;
+  try {
+    const user = c.get("user");
+    const body = await c.req.json().catch(() => ({}));
+    const db = c.get("db");
+    const [closed, blueprints] = await Promise.all([
+      closeMerchandisingOrder(db, c.req.param("id"), body, user.username || "admin"),
+      getUnitMicroFlowBlueprints(db),
+    ]);
+    const canViewFin = getRoleMeta(user.role, user.username).canViewFinancials;
+    const hydrated = hydrateOrderWithMicroFlows(closed, blueprints);
+    return c.json({
+      ...sanitizeMerchandisingOrderForRole(hydrated, canViewFin),
+      traceabilityAlerts: sanitizeTraceabilityAlertsForRole(hydrated.traceabilityAlerts, canViewFin),
+    });
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to close & reconcile order" }, 400);
+  }
+});
+
+app.delete("/api/merchandising/orders/:id", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, "core", "delete");
+  if (denied) return denied;
+  await c.get("db").deleteDoc("merchandising_orders", c.req.param("id"));
+  return c.json({ success: true });
+});
+
+async function loadWorkerOrderForRdb(db: any, orderId: string) {
+  let order = await db.getDoc("merchandising_orders", orderId).catch(() => null);
+  if (!order) {
+    const seeded = await ensureMerchandisingOrdersSeeded(db);
+    order = seeded.find((o) => o.id === orderId) || null;
+  }
+  return order;
+}
+
+app.get("/api/rdb/orders/:orderId/jobs", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ALL_MASTER_FLOW_UNITS, "read");
+  if (denied) return denied;
+  try {
+    const db = c.get("db");
+    const order = await loadWorkerOrderForRdb(db, c.req.param("orderId"));
+    if (!order) return c.json({ error: "Merchandising order not found" }, 404);
+    const state = await getOrderRdbState(db, order);
+    return c.json(state);
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to load RDB Transfer Jobs" }, 500);
+  }
+});
+
+app.post("/api/rdb/orders/:orderId/jobs/:jobId/issue", requireAuth, async (c) => {
+  const db = c.get("db");
+  const orderId = c.req.param("orderId");
+  const job = (await db.getDoc("rdb_transfer_jobs", c.req.param("jobId")).catch(() => null)) as RdbTransferJob | null;
+  if (!job || job.orderId !== orderId) {
+    return c.json({ error: "Transfer Job not found for this order" }, 404);
+  }
+  const denied = await enforceWorkerModuleAccess(c, [job.fromUnit, "core"], "write");
+  if (denied) return denied;
+  try {
+    const user = c.get("user");
+    const body = await c.req.json().catch(() => ({}));
+    await issueRdbTransferLot(db, job.id, body, user.username || "admin");
+    const order = await loadWorkerOrderForRdb(db, orderId);
+    const state = await getOrderRdbState(db, order);
+    return c.json(state);
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to issue transfer lot" }, 400);
+  }
+});
+
+app.post("/api/rdb/orders/:orderId/jobs/:jobId/lots/:lotId/vendor-ack", requireAuth, async (c) => {
+  const db = c.get("db");
+  const orderId = c.req.param("orderId");
+  const job = (await db.getDoc("rdb_transfer_jobs", c.req.param("jobId")).catch(() => null)) as RdbTransferJob | null;
+  if (!job || job.orderId !== orderId) {
+    return c.json({ error: "Transfer Job not found for this order" }, 404);
+  }
+  const denied = await enforceWorkerModuleAccess(c, [job.fromUnit, job.toUnit, "core"], "write");
+  if (denied) return denied;
+  try {
+    const user = c.get("user");
+    const body = await c.req.json().catch(() => ({}));
+    await acknowledgeSubcontractLot(
+      db,
+      job.id,
+      c.req.param("lotId"),
+      String(body?.vendorBillRef || ""),
+      user.username || "admin"
+    );
+    const order = await loadWorkerOrderForRdb(db, orderId);
+    const state = await getOrderRdbState(db, order);
+    return c.json(state);
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to record vendor acknowledgement" }, 400);
+  }
+});
+
+app.post("/api/rdb/orders/:orderId/jobs/:jobId/lots/:lotId/receive", requireAuth, async (c) => {
+  const db = c.get("db");
+  const orderId = c.req.param("orderId");
+  const job = (await db.getDoc("rdb_transfer_jobs", c.req.param("jobId")).catch(() => null)) as RdbTransferJob | null;
+  if (!job || job.orderId !== orderId) {
+    return c.json({ error: "Transfer Job not found for this order" }, 404);
+  }
+  const denied = await enforceWorkerModuleAccess(c, [job.toUnit, "core"], "write");
+  if (denied) return denied;
+  try {
+    const user = c.get("user");
+    const body = await c.req.json().catch(() => ({}));
+    const isSuperAdmin = normalizeRole(user.role, user.username) === "super_admin";
+    await receiveRdbTransferLot(
+      db,
+      job.id,
+      c.req.param("lotId"),
+      body,
+      user.username || "admin",
+      isSuperAdmin
+    );
+    const order = await loadWorkerOrderForRdb(db, orderId);
+    const state = await getOrderRdbState(db, order);
+    return c.json(state);
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to confirm lot receive" }, 400);
+  }
+});
+
+app.post("/api/rdb/orders/:orderId/jobs/:jobId/lots/:lotId/qc", requireAuth, async (c) => {
+  const db = c.get("db");
+  const orderId = c.req.param("orderId");
+  const job = (await db.getDoc("rdb_transfer_jobs", c.req.param("jobId")).catch(() => null)) as RdbTransferJob | null;
+  if (!job || job.orderId !== orderId) {
+    return c.json({ error: "Transfer Job not found for this order" }, 404);
+  }
+  const denied = await enforceWorkerModuleAccess(c, [job.toUnit, "core"], "write");
+  if (denied) return denied;
+  try {
+    const user = c.get("user");
+    const body = await c.req.json().catch(() => ({}));
+    await recordRdbLotQc(db, job.id, c.req.param("lotId"), body, user.username || "admin");
+    const order = await loadWorkerOrderForRdb(db, orderId);
+    const state = await getOrderRdbState(db, order);
+    return c.json(state);
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to record lot QC" }, 400);
+  }
+});
+
+app.patch("/api/rdb/orders/:orderId/jobs/:jobId/flags", requireAuth, async (c) => {
+  const db = c.get("db");
+  const orderId = c.req.param("orderId");
+  const job = (await db.getDoc("rdb_transfer_jobs", c.req.param("jobId")).catch(() => null)) as RdbTransferJob | null;
+  if (!job || job.orderId !== orderId) {
+    return c.json({ error: "Transfer Job not found for this order" }, 404);
+  }
+  const denied = await enforceWorkerModuleAccess(c, [job.fromUnit, job.toUnit, "core"], "write");
+  if (denied) return denied;
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    await updateRdbJobFlags(db, job.id, body);
+    const order = await loadWorkerOrderForRdb(db, orderId);
+    const state = await getOrderRdbState(db, order);
+    return c.json(state);
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to update transfer gate settings" }, 400);
+  }
+});
+
 app.get("/api/wash-rejections", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, "wash", "read");
+  if (denied) return denied;
   const db = c.get("db");
   const [entries, configDocs] = await Promise.all([
     db.getDocs("wash_rejections").catch(() => []),
@@ -857,19 +1625,308 @@ app.get("/api/wash-rejections", requireAuth, async (c) => {
 });
 
 app.post("/api/wash-rejections", requireAuth, async (c) => {
-  if (!hasRoleCapability(c.get("user"), ["editor"])) return c.json({ error: "Forbidden" }, 403);
+  const denied = await enforceWorkerModuleAccess(c, "wash", "write");
+  if (denied) return denied;
   const body = await c.req.json().catch(() => ({}));
-  const id = await c.get("db").addDoc("wash_rejections", {
+  const id = body.id || `rej-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const doc = {
     ...body,
+    id,
     updatedBy: c.get("user").username,
-  });
-  return c.json({ success: true, id }, 201);
+    updatedAt: new Date().toISOString(),
+  };
+  await c.get("db").setDoc("wash_rejections", id, doc);
+  return c.json(doc, 201);
+});
+
+app.post("/api/wash-rejections/batch", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, "wash", "write");
+  if (denied) return denied;
+  const body = await c.req.json().catch(() => ({}));
+  const entries = Array.isArray(body?.entries) ? body.entries : [];
+  const db = c.get("db");
+  const username = c.get("user").username || "operator";
+  const saved: any[] = [];
+  for (const item of entries) {
+    const id = item.id || `rej-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const doc = { ...item, id, updatedBy: username, updatedAt: new Date().toISOString() };
+    await db.setDoc("wash_rejections", id, doc);
+    saved.push(doc);
+  }
+  return c.json({ count: saved.length, entries: saved }, 201);
+});
+
+app.post("/api/wash-rejections/config", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, "wash", "write");
+  if (denied) return denied;
+  const db = c.get("db");
+  const body = await c.req.json().catch(() => ({}));
+  const existing = await db.getDoc("wash_rejection_config", "master_config").catch(() => null);
+  const doc = {
+    id: "master_config",
+    sizeColumns: Array.isArray(body.sizeColumns) ? body.sizeColumns : (existing?.sizeColumns || ["XS", "S", "M", "L", "XL", "XXL", "No Size"]),
+    sizeRatios: body.sizeRatios || existing?.sizeRatios || { XS: 5, S: 10, M: 20, L: 25, XL: 25, XXL: 15, "No Size": 0 },
+    recvOverrides: body.recvOverrides || existing?.recvOverrides || {},
+    customErpMasters: Array.isArray(body.customErpMasters) ? body.customErpMasters : (existing?.customErpMasters || []),
+    buyerSizeLists: body.buyerSizeLists && typeof body.buyerSizeLists === "object"
+      ? body.buyerSizeLists
+      : (existing?.buyerSizeLists || {}),
+    updatedBy: c.get("user").username || "operator",
+    updatedAt: new Date().toISOString(),
+  };
+  await db.setDoc("wash_rejection_config", "master_config", doc);
+  return c.json(doc);
 });
 
 app.delete("/api/wash-rejections/:id", requireAuth, async (c) => {
-  if (!hasRoleCapability(c.get("user"), ["editor"])) return c.json({ error: "Forbidden" }, 403);
+  const denied = await enforceWorkerModuleAccess(c, "wash", "delete");
+  if (denied) return denied;
   await c.get("db").deleteDoc("wash_rejections", c.req.param("id"));
   return c.json({ success: true });
+});
+
+// ProactivePlan & Scenario Simulation (Worker parity)
+app.post("/api/ai/proactive-plan", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ["garments", "wash", "core"], "write");
+  if (denied) return denied;
+  try {
+    const db = c.get("db");
+    const { orders, provider, options } = await c.req.json().catch(() => ({}));
+    let ordersToPlan = orders;
+    if (!Array.isArray(ordersToPlan) || ordersToPlan.length === 0) {
+      ordersToPlan = await db.getDocs("erp_orders");
+    }
+    const plan = await generateProactivePlan({ orders: ordersToPlan, provider, options });
+    await db.setDoc("proactive_plans", "latest", plan).catch(() => {});
+    return c.json(plan);
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to generate AI plan" }, 500);
+  }
+});
+
+app.get("/api/ai/proactive-plan/latest", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ["garments", "wash", "core"], "read");
+  if (denied) return denied;
+  const plan = await c.get("db").getDoc("proactive_plans", "latest").catch(() => null);
+  if (!plan) return c.json({ error: "No saved plan found" }, 404);
+  return c.json(plan);
+});
+
+app.post("/api/ai/scenario-simulate", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ["garments", "wash", "core"], "read");
+  if (denied) return denied;
+  try {
+    const db = c.get("db");
+    const { prompt, orders, currentPlan, provider } = await c.req.json().catch(() => ({}));
+    if (!prompt) return c.json({ error: "Scenario prompt is required" }, 400);
+    const ordersList = Array.isArray(orders) ? orders : await db.getDocs("erp_orders");
+    const result = await simulatePlanningScenario({ prompt, orders: ordersList, currentPlan, provider });
+    return c.json(result);
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to simulate scenario" }, 500);
+  }
+});
+
+// Support Skills & Feedback (Worker parity with User ID isolation)
+app.post("/api/support/skills", requireAuth, async (c) => {
+  const userScope = resolveAiUserScope(c.get("user"));
+  const { trigger, ruleText, category } = await c.req.json().catch(() => ({}));
+  if (!ruleText || !String(ruleText).trim()) return c.json({ error: "ruleText is required" }, 400);
+  const id = `skill-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const ruleDoc = {
+    id,
+    trigger: String(trigger || "general").trim(),
+    ruleText: String(ruleText).trim(),
+    category: category || "buyer_rule",
+    confidenceScore: 95,
+    usageCount: 0,
+    moduleScope: userScope.authorizedModules,
+    createdByUserId: userScope.userId,
+    createdBy: userScope.username,
+    createdAt: new Date().toISOString(),
+  };
+  await c.get("db").setDoc("support_knowledge", id, ruleDoc);
+  return c.json(ruleDoc, 201);
+});
+
+app.delete("/api/support/skills/:id", requireAuth, async (c) => {
+  const userScope = resolveAiUserScope(c.get("user"));
+  const db = c.get("db");
+  const existing = await db.getDoc("support_knowledge", c.req.param("id")).catch(() => null);
+  if (existing && !userScope.isUnrestricted) {
+    const owner = String(existing.createdByUserId || existing.createdBy || "").toLowerCase();
+    if (owner && owner !== userScope.userId && owner !== userScope.username.toLowerCase()) {
+      return c.json({ error: "Forbidden: You can only remove rules created by your User ID." }, 403);
+    }
+  }
+  await db.deleteDoc("support_knowledge", c.req.param("id"));
+  return c.json({ success: true });
+});
+
+app.post("/api/support/feedback", requireAuth, async (c) => {
+  const userScope = resolveAiUserScope(c.get("user"));
+  const db = c.get("db");
+  const { messageId, query, reply, rating, correctionNote } = await c.req.json().catch(() => ({}));
+  const fbId = `fb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  await db.setDoc("support_feedback", fbId, {
+    id: fbId,
+    messageId: messageId || "",
+    query: query || "",
+    reply: reply || "",
+    rating: rating === "down" ? "down" : "up",
+    correctionNote: correctionNote || "",
+    userId: userScope.userId,
+    username: userScope.username,
+    moduleScope: userScope.authorizedModules,
+    createdAt: new Date().toISOString(),
+  });
+  return c.json({ success: true, learnedRule: null });
+});
+
+// OpenRemote IoT Smart Tracking Engine (Worker parity)
+app.get("/api/iot/openremote/state", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ["garments", "wash"], "read");
+  if (denied) return denied;
+  const state = await ensureOpenRemoteSeeded(c.get("db") as any);
+  const sortedEvents = [...state.events].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 35);
+  return c.json({ assets: state.assets, rules: state.rules, events: sortedEvents, config: state.config });
+});
+
+app.post("/api/iot/openremote/pulse", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ["garments", "wash"], "write");
+  if (denied) return denied;
+  const db = c.get("db") as any;
+  const { assets, triggeredEvents } = await simulateTelemetryPulse(db);
+  const state = await ensureOpenRemoteSeeded(db);
+  const sortedEvents = [...state.events].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 35);
+  return c.json({ assets, triggeredEvents, rules: state.rules, events: sortedEvents });
+});
+
+app.post("/api/iot/openremote/asset", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ["garments", "wash"], "write");
+  if (denied) return denied;
+  const body = await c.req.json().catch(() => ({}));
+  if (!body?.name || !String(body.name).trim()) return c.json({ error: "Asset name is required" }, 400);
+  const asset = await createOpenRemoteAsset(c.get("db") as any, {
+    name: String(body.name),
+    type: body.type || "WashMachineAsset",
+    protocol: body.protocol || "MQTT",
+    zone: body.zone || "Wash Floor",
+    parentId: body.parentId,
+    linkedOrderRef: body.linkedOrderRef,
+    linkedBuyer: body.linkedBuyer,
+    initialAttributeName: body.initialAttributeName,
+    initialAttributeValue: body.initialAttributeValue,
+    initialAttributeUnit: body.initialAttributeUnit,
+  });
+  return c.json(asset, 201);
+});
+
+app.delete("/api/iot/openremote/asset/:id", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ["garments", "wash"], "delete");
+  if (denied) return denied;
+  if (c.req.param("id") === "or-asset-plant-root") return c.json({ error: "Root factory asset cannot be deleted" }, 400);
+  await c.get("db").deleteDoc("iot_assets", c.req.param("id"));
+  return c.json({ success: true });
+});
+
+app.patch("/api/iot/openremote/asset/:id/attribute", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ["garments", "wash"], "write");
+  if (denied) return denied;
+  const body = await c.req.json().catch(() => ({}));
+  if (!body?.attributeName) return c.json({ error: "attributeName is required" }, 400);
+  try {
+    const result = await writeAssetAttribute(c.get("db") as any, {
+      assetId: c.req.param("id"),
+      attributeName: body.attributeName,
+      value: body.value,
+      source: body.source || "OpenRemote UI",
+      linkedOrderRef: body.linkedOrderRef,
+    });
+    return c.json(result);
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to write attribute" }, 400);
+  }
+});
+
+app.post("/api/iot/openremote/ingest", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ["garments", "wash"], "write");
+  if (denied) return denied;
+  const body = await c.req.json().catch(() => ({}));
+  if (!body?.assetId || !body?.attributeName) return c.json({ error: "assetId and attributeName are required" }, 400);
+  try {
+    const result = await writeAssetAttribute(c.get("db") as any, {
+      assetId: body.assetId,
+      attributeName: body.attributeName,
+      value: body.value,
+      source: body.source || "HTTP-Agent Ingest",
+      linkedOrderRef: body.linkedOrderRef,
+    });
+    return c.json({ ...result, loggedOrder: null });
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Telemetry ingest failed" }, 400);
+  }
+});
+
+app.post("/api/iot/openremote/rule", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ["garments", "wash"], "write");
+  if (denied) return denied;
+  const body = await c.req.json().catch(() => ({}));
+  if (!body?.name || !body?.assetId || !body?.attributeName) {
+    return c.json({ error: "Rule name, assetId and attributeName are required" }, 400);
+  }
+  const db = c.get("db");
+  const ruleId = body.id || `or-rule-${Date.now()}`;
+  const existing = body.id ? await db.getDoc("iot_rules", body.id).catch(() => null) : null;
+  const ruleDoc = {
+    ...(existing || {}),
+    id: ruleId,
+    name: body.name,
+    realm: "wash-factory",
+    enabled: typeof body.enabled === "boolean" ? body.enabled : true,
+    assetId: body.assetId,
+    assetName: body.assetName || body.assetId,
+    attributeName: body.attributeName,
+    operator: body.operator || ">",
+    threshold: body.threshold,
+    thenAction: body.thenAction || "Send Supervisor Alert",
+    severity: body.severity || "warning",
+    triggerCount: existing?.triggerCount || 0,
+  };
+  await db.setDoc("iot_rules", ruleId, ruleDoc);
+  return c.json(ruleDoc);
+});
+
+app.delete("/api/iot/openremote/rule/:id", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ["garments", "wash"], "delete");
+  if (denied) return denied;
+  await c.get("db").deleteDoc("iot_rules", c.req.param("id"));
+  return c.json({ success: true });
+});
+
+app.post("/api/iot/openremote/bridge/sync", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ["garments", "wash"], "write");
+  if (denied) return denied;
+  const body = await c.req.json().catch(() => ({}));
+  const result = await syncExternalOpenRemoteManager(c.get("db") as any, body);
+  return c.json(result);
+});
+
+// System Public URL (Super Admin, Worker parity)
+app.get("/api/system/public-url", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (normalizeRole(user.role, user.username) !== "super_admin") return c.json({ error: "Super Admin required" }, 403);
+  const doc = await c.get("db").getDoc("system_settings", "public_url").catch(() => null);
+  return c.json({ url: doc?.url || new URL(c.req.url).origin });
+});
+
+app.post("/api/system/public-url", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (normalizeRole(user.role, user.username) !== "super_admin") return c.json({ error: "Super Admin required" }, 403);
+  const body = await c.req.json().catch(() => ({}));
+  const url = String(body?.url || "").trim();
+  await c.get("db").setDoc("system_settings", "public_url", { id: "public_url", url, updatedAt: new Date().toISOString() });
+  return c.json({ success: true, url });
 });
 
 app.get("/api/db/:collection", requireAuth, async (c) => {
@@ -877,12 +1934,16 @@ app.get("/api/db/:collection", requireAuth, async (c) => {
   if (PROTECTED_COLLECTIONS.has(collection)) {
     return c.json({ error: "Direct collection access denied. Use /api/admin/users." }, 403);
   }
+  const denied = await enforceWorkerCollectionAccess(c, collection, "read");
+  if (denied) return denied;
   return c.json(await c.get("db").getDocs(collection));
 });
 
 app.get("/api/db/:collection/:id", requireAuth, async (c) => {
   const collection = c.req.param("collection");
   if (PROTECTED_COLLECTIONS.has(collection)) return c.json({ error: "Forbidden" }, 403);
+  const denied = await enforceWorkerCollectionAccess(c, collection, "read");
+  if (denied) return denied;
   const doc = await c.get("db").getDoc(collection, c.req.param("id"));
   if (!doc) return c.json({ error: "Not found" }, 404);
   return c.json(doc);
@@ -891,7 +1952,8 @@ app.get("/api/db/:collection/:id", requireAuth, async (c) => {
 app.post("/api/db/:collection", requireAuth, async (c) => {
   const collection = c.req.param("collection");
   if (PROTECTED_COLLECTIONS.has(collection)) return c.json({ error: "Forbidden" }, 403);
-  if (!hasRoleCapability(c.get("user"), ["editor"])) return c.json({ error: "Forbidden" }, 403);
+  const denied = await enforceWorkerCollectionAccess(c, collection, "write");
+  if (denied) return denied;
   const body = await c.req.json().catch(() => ({}));
   const id = await c.get("db").addDoc(collection, body);
   return c.json({ id, ...body }, 201);
@@ -900,7 +1962,8 @@ app.post("/api/db/:collection", requireAuth, async (c) => {
 app.patch("/api/db/:collection/:id", requireAuth, async (c) => {
   const collection = c.req.param("collection");
   if (PROTECTED_COLLECTIONS.has(collection)) return c.json({ error: "Forbidden" }, 403);
-  if (!hasRoleCapability(c.get("user"), ["editor"])) return c.json({ error: "Forbidden" }, 403);
+  const denied = await enforceWorkerCollectionAccess(c, collection, "write");
+  if (denied) return denied;
   const body = await c.req.json().catch(() => ({}));
   await c.get("db").updateDoc(collection, c.req.param("id"), body);
   return c.json({ success: true });
@@ -909,7 +1972,8 @@ app.patch("/api/db/:collection/:id", requireAuth, async (c) => {
 app.delete("/api/db/:collection/:id", requireAuth, async (c) => {
   const collection = c.req.param("collection");
   if (PROTECTED_COLLECTIONS.has(collection)) return c.json({ error: "Forbidden" }, 403);
-  if (!hasRoleCapability(c.get("user"), ["admin", "deleter"])) return c.json({ error: "Forbidden" }, 403);
+  const denied = await enforceWorkerCollectionAccess(c, collection, "delete");
+  if (denied) return denied;
   await c.get("db").deleteDoc(collection, c.req.param("id"));
   return c.json({ success: true });
 });
@@ -917,10 +1981,26 @@ app.delete("/api/db/:collection/:id", requireAuth, async (c) => {
 app.post("/api/db/batch/:collection", requireAuth, async (c) => {
   const collection = c.req.param("collection");
   if (PROTECTED_COLLECTIONS.has(collection)) return c.json({ error: "Forbidden" }, 403);
-  if (!hasRoleCapability(c.get("user"), ["editor"])) return c.json({ error: "Forbidden" }, 403);
+  const denied = await enforceWorkerCollectionAccess(c, collection, "write");
+  if (denied) return denied;
+  const db = c.get("db");
   const body = await c.req.json().catch(() => ({}));
+  if (Array.isArray(body?.operations)) {
+    let count = 0;
+    for (const op of body.operations) {
+      if (op.type === "delete" && op.id) {
+        await db.deleteDoc(collection, String(op.id));
+        count++;
+      } else if (op.data) {
+        const docId = String(op.id || op.data.id || `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+        await db.setDoc(collection, docId, { ...op.data, id: docId });
+        count++;
+      }
+    }
+    return c.json({ success: true, count });
+  }
   const items = Array.isArray(body) ? body : Array.isArray(body?.items) ? body.items : [];
-  const count = await c.get("db").batchSetDocs(collection, items);
+  const count = await db.batchSetDocs(collection, items);
   return c.json({ success: true, count });
 });
 

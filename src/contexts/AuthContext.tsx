@@ -33,6 +33,7 @@ export interface AuthContextType {
   accessibleModules: PrimaryErpModule[];
   defaultHomeRoute: string;
   canAccessUnit: (unit: ErpUnitScope) => boolean;
+  canEditModule: (unit: ErpUnitScope) => boolean;
   isAdmin: boolean;
   isSuperAdmin: boolean;
   isModuleAdmin: boolean;
@@ -64,6 +65,7 @@ const AuthContext = createContext<AuthContextType>({
   accessibleModules: ["wash"],
   defaultHomeRoute: "/erp-suite/wash",
   canAccessUnit: () => false,
+  canEditModule: () => false,
   isAdmin: false,
   isSuperAdmin: false,
   isModuleAdmin: false,
@@ -169,6 +171,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isAdmin = roleMeta.isAdminLevel;
   const canManageModuleUsers = roleMeta.canManageModuleUsers;
   const isEditor = roleMeta.canEdit;
+  const canEditModule = useCallback(
+    (unit: ErpUnitScope) => isSuperAdmin || (isEditor && canAccessUnit(unit)),
+    [isSuperAdmin, isEditor, canAccessUnit]
+  );
   const canEnterData = roleMeta.canEnterData;
   const canEditReports = roleMeta.canEditReports;
   const canDeleteRecords = roleMeta.canDeleteRecords;
@@ -187,6 +193,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       accessibleModules,
       defaultHomeRoute,
       canAccessUnit,
+      canEditModule,
       isAdmin,
       isSuperAdmin,
       isModuleAdmin,
@@ -215,6 +222,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       accessibleModules,
       defaultHomeRoute,
       canAccessUnit,
+      canEditModule,
       isAdmin,
       isSuperAdmin,
       isModuleAdmin,
@@ -239,4 +247,4 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return <AuthContext.Provider value={value}>{!loading && children}</AuthContext.Provider>;
 }
 
-export const useAuth = () => useContext(AuthContext);
+export const useAuth = (): AuthContextType => useContext(AuthContext) as AuthContextType;

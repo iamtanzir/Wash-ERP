@@ -1,14 +1,24 @@
 import {
   ArrowRight,
+  BarChart3,
+  Bell,
+  Boxes,
   Building2,
+  ClipboardList,
+  DollarSign,
   FolderTree,
+  GitBranch,
   Layers,
   PackageCheck,
   Palette,
   RefreshCw,
   Scissors,
   ShieldCheck,
+  ShoppingBag,
+  ShoppingCart,
+  TrendingUp,
   Truck,
+  Users,
   WashingMachine,
   Workflow,
 } from "lucide-react";
@@ -23,18 +33,145 @@ interface ArchitectureMapProps {
   onSelectUnit: (unit: Exclude<BusinessUnitKey, "all">, subModule?: ErpSubModuleKey) => void;
 }
 
+interface SectionColorTheme {
+  cardSurface: string;
+  headerBg: string;
+  headerBorder: string;
+  iconBox: string;
+  titleText: string;
+  subText: string;
+  countText: string;
+  rowHover: string;
+  buttonCls: string;
+}
+
+const CORE_MODULE_THEMES: Record<
+  string,
+  {
+    icon: typeof ShieldCheck;
+    cardCls: string;
+    iconBoxCls: string;
+    titleCls: string;
+    countCls: string;
+    pathCls: string;
+  }
+> = {
+  "core-auth": {
+    icon: ShieldCheck,
+    cardCls: "bg-blue-50/70 border-blue-200 hover:bg-blue-50 hover:border-blue-400",
+    iconBoxCls: "bg-blue-600 text-white",
+    titleCls: "text-blue-950 group-hover:text-blue-700",
+    countCls: "text-blue-700",
+    pathCls: "text-blue-700/75",
+  },
+  "core-master-data": {
+    icon: Building2,
+    cardCls: "bg-indigo-50/70 border-indigo-200 hover:bg-indigo-50 hover:border-indigo-400",
+    iconBoxCls: "bg-indigo-600 text-white",
+    titleCls: "text-indigo-950 group-hover:text-indigo-700",
+    countCls: "text-indigo-700",
+    pathCls: "text-indigo-700/75",
+  },
+  "core-hr": {
+    icon: Users,
+    cardCls: "bg-violet-50/70 border-violet-200 hover:bg-violet-50 hover:border-violet-400",
+    iconBoxCls: "bg-violet-600 text-white",
+    titleCls: "text-violet-950 group-hover:text-violet-700",
+    countCls: "text-violet-700",
+    pathCls: "text-violet-700/75",
+  },
+  "core-finance": {
+    icon: DollarSign,
+    cardCls: "bg-emerald-50/70 border-emerald-200 hover:bg-emerald-50 hover:border-emerald-400",
+    iconBoxCls: "bg-emerald-600 text-white",
+    titleCls: "text-emerald-950 group-hover:text-emerald-700",
+    countCls: "text-emerald-700",
+    pathCls: "text-emerald-700/75",
+  },
+  "core-inventory": {
+    icon: Boxes,
+    cardCls: "bg-cyan-50/70 border-cyan-200 hover:bg-cyan-50 hover:border-cyan-400",
+    iconBoxCls: "bg-cyan-600 text-white",
+    titleCls: "text-cyan-950 group-hover:text-cyan-700",
+    countCls: "text-cyan-700",
+    pathCls: "text-cyan-700/75",
+  },
+  "core-purchase": {
+    icon: ShoppingCart,
+    cardCls: "bg-amber-50/70 border-amber-200 hover:bg-amber-50 hover:border-amber-400",
+    iconBoxCls: "bg-amber-600 text-white",
+    titleCls: "text-amber-950 group-hover:text-amber-700",
+    countCls: "text-amber-700",
+    pathCls: "text-amber-700/75",
+  },
+  "core-sales": {
+    icon: TrendingUp,
+    cardCls: "bg-rose-50/70 border-rose-200 hover:bg-rose-50 hover:border-rose-400",
+    iconBoxCls: "bg-rose-600 text-white",
+    titleCls: "text-rose-950 group-hover:text-rose-700",
+    countCls: "text-rose-700",
+    pathCls: "text-rose-700/75",
+  },
+  "shared-workflow": {
+    icon: GitBranch,
+    cardCls: "bg-purple-50/70 border-purple-200 hover:bg-purple-50 hover:border-purple-400",
+    iconBoxCls: "bg-purple-600 text-white",
+    titleCls: "text-purple-950 group-hover:text-purple-700",
+    countCls: "text-purple-700",
+    pathCls: "text-purple-700/75",
+  },
+  "shared-audit": {
+    icon: Bell,
+    cardCls: "bg-teal-50/70 border-teal-200 hover:bg-teal-50 hover:border-teal-400",
+    iconBoxCls: "bg-teal-600 text-white",
+    titleCls: "text-teal-950 group-hover:text-teal-700",
+    countCls: "text-teal-700",
+    pathCls: "text-teal-700/75",
+  },
+  "shared-reports": {
+    icon: BarChart3,
+    cardCls: "bg-sky-50/70 border-sky-200 hover:bg-sky-50 hover:border-sky-400",
+    iconBoxCls: "bg-sky-600 text-white",
+    titleCls: "text-sky-950 group-hover:text-sky-700",
+    countCls: "text-sky-700",
+    pathCls: "text-sky-700/75",
+  },
+};
+
+const DEFAULT_CORE_THEME = {
+  icon: ClipboardList,
+  cardCls: "bg-blue-50/70 border-blue-200 hover:bg-blue-50 hover:border-blue-400",
+  iconBoxCls: "bg-blue-600 text-white",
+  titleCls: "text-slate-900 group-hover:text-blue-700",
+  countCls: "text-blue-700",
+  pathCls: "text-slate-500",
+};
+
 const FLOW_STAGES: Array<{
   unit: Exclude<BusinessUnitKey, "all">;
   title: string;
   handoffLabel: string;
   nodes: Array<{ label: string; subKey: ErpSubModuleKey }>;
   icon: typeof Layers;
+  theme: SectionColorTheme;
 }> = [
   {
     unit: "textile",
     title: "Textile Unit",
     handoffLabel: "Fabric Issue",
     icon: Layers,
+    theme: {
+      cardSurface: "bg-white border-indigo-200 hover:border-indigo-400",
+      headerBg: "bg-indigo-50/85",
+      headerBorder: "border-indigo-200/80",
+      iconBox: "bg-indigo-600 text-white",
+      titleText: "text-indigo-950 group-hover:text-indigo-700",
+      subText: "text-indigo-700",
+      countText: "text-indigo-700",
+      rowHover: "hover:bg-indigo-50/75 hover:text-indigo-800",
+      buttonCls:
+        "bg-indigo-50 border-indigo-200 text-indigo-800 hover:bg-indigo-600 hover:text-white hover:border-indigo-600",
+    },
     nodes: [
       { label: "Yarn Store", subKey: "textile-yarn-store" },
       { label: "Knitting / Weaving", subKey: "textile-knitting" },
@@ -49,6 +186,18 @@ const FLOW_STAGES: Array<{
     title: "Garments Unit",
     handoffLabel: "Semi-Finished",
     icon: Scissors,
+    theme: {
+      cardSurface: "bg-white border-emerald-200 hover:border-emerald-400",
+      headerBg: "bg-emerald-50/85",
+      headerBorder: "border-emerald-200/80",
+      iconBox: "bg-emerald-600 text-white",
+      titleText: "text-emerald-950 group-hover:text-emerald-700",
+      subText: "text-emerald-700",
+      countText: "text-emerald-700",
+      rowHover: "hover:bg-emerald-50/75 hover:text-emerald-800",
+      buttonCls:
+        "bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-600 hover:text-white hover:border-emerald-600",
+    },
     nodes: [
       { label: "Cutting Section", subKey: "garments-cutting" },
       { label: "Sewing / Production Line", subKey: "garments-sewing" },
@@ -61,6 +210,18 @@ const FLOW_STAGES: Array<{
     title: "Print & Emb Unit",
     handoffLabel: "Printed Body",
     icon: Palette,
+    theme: {
+      cardSurface: "bg-white border-violet-200 hover:border-violet-400",
+      headerBg: "bg-violet-50/85",
+      headerBorder: "border-violet-200/80",
+      iconBox: "bg-violet-600 text-white",
+      titleText: "text-violet-950 group-hover:text-violet-700",
+      subText: "text-violet-700",
+      countText: "text-violet-700",
+      rowHover: "hover:bg-violet-50/75 hover:text-violet-800",
+      buttonCls:
+        "bg-violet-50 border-violet-200 text-violet-800 hover:bg-violet-600 hover:text-white hover:border-violet-600",
+    },
     nodes: [
       { label: "Print Design & CAD", subKey: "print-cad" },
       { label: "Screen / Digital Print", subKey: "print-screen-digital" },
@@ -73,6 +234,18 @@ const FLOW_STAGES: Array<{
     title: "Wash Unit",
     handoffLabel: "Washed",
     icon: WashingMachine,
+    theme: {
+      cardSurface: "bg-white border-cyan-200 hover:border-cyan-400",
+      headerBg: "bg-cyan-50/85",
+      headerBorder: "border-cyan-200/80",
+      iconBox: "bg-cyan-600 text-white",
+      titleText: "text-cyan-950 group-hover:text-cyan-700",
+      subText: "text-cyan-700",
+      countText: "text-cyan-700",
+      rowHover: "hover:bg-cyan-50/75 hover:text-cyan-800",
+      buttonCls:
+        "bg-cyan-50 border-cyan-200 text-cyan-800 hover:bg-cyan-600 hover:text-white hover:border-cyan-600",
+    },
     nodes: [
       { label: "Wash Recipe", subKey: "wash-recipe" },
       { label: "Wash Batch Process", subKey: "wash-batch" },
@@ -85,6 +258,18 @@ const FLOW_STAGES: Array<{
     title: "Finishing & Packing",
     handoffLabel: "Finished Goods",
     icon: PackageCheck,
+    theme: {
+      cardSurface: "bg-white border-amber-200 hover:border-amber-400",
+      headerBg: "bg-amber-50/85",
+      headerBorder: "border-amber-200/80",
+      iconBox: "bg-amber-600 text-white",
+      titleText: "text-amber-950 group-hover:text-amber-700",
+      subText: "text-amber-700",
+      countText: "text-amber-700",
+      rowHover: "hover:bg-amber-50/75 hover:text-amber-800",
+      buttonCls:
+        "bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-600 hover:text-white hover:border-amber-600",
+    },
     nodes: [{ label: "Finishing & Packing", subKey: "garments-finishing" }],
   },
   {
@@ -92,6 +277,18 @@ const FLOW_STAGES: Array<{
     title: "Logistics & Export",
     handoffLabel: "Export Dispatch",
     icon: Truck,
+    theme: {
+      cardSurface: "bg-white border-rose-200 hover:border-rose-400",
+      headerBg: "bg-rose-50/85",
+      headerBorder: "border-rose-200/80",
+      iconBox: "bg-rose-600 text-white",
+      titleText: "text-rose-950 group-hover:text-rose-700",
+      subText: "text-rose-700",
+      countText: "text-rose-700",
+      rowHover: "hover:bg-rose-50/75 hover:text-rose-800",
+      buttonCls:
+        "bg-rose-50 border-rose-200 text-rose-800 hover:bg-rose-600 hover:text-white hover:border-rose-600",
+    },
     nodes: [{ label: "Export & Container Dispatch", subKey: "logistics-export" }],
   },
 ];
@@ -108,186 +305,214 @@ export default function ArchitectureMap({ state, userRoleLabel, onSelectUnit }: 
   };
 
   return (
-    <div className="space-y-6">
-      {/* Top KPI Strip (Single Elevation, Tabular Figures) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Central Yarn &amp; Fabric Sync</p>
+    <div className="space-y-5 w-full min-w-0">
+      {/* Top KPI Strip (Single Elevation, Section-Coded, Tabular Figures) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <div className="bg-indigo-50/60 border border-indigo-200 rounded-xl p-4">
+          <p className="text-xs font-semibold text-indigo-700">Central Yarn &amp; Fabric Sync</p>
           <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
             {(state.syncSummary.centralYarnKg + state.syncSummary.centralFabricKg).toLocaleString()} Kg
           </p>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-600 mt-1">
             Yarn {state.syncSummary.centralYarnKg.toLocaleString()} Kg · Fabric {state.syncSummary.centralFabricKg.toLocaleString()} Kg
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Finished Goods &amp; Export</p>
+        <div className="bg-cyan-50/60 border border-cyan-200 rounded-xl p-4">
+          <p className="text-xs font-semibold text-cyan-700">Finished Goods &amp; Export</p>
           <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
             {state.syncSummary.centralFinishedPcs.toLocaleString()} Pcs
           </p>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-600 mt-1">
             Live ERP Orders: {state.syncSummary.liveOrdersCount} · Wash Loads: {state.syncSummary.liveWashLoadsCount}
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Finance Cost Sync Rate</p>
+        <div className="bg-emerald-50/60 border border-emerald-200 rounded-xl p-4">
+          <p className="text-xs font-semibold text-emerald-700">Finance Cost Sync Rate</p>
           <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
             ${state.syncSummary.financeCostPerPcUsd.toFixed(2)} / pc
           </p>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-600 mt-1">
             Accounts &amp; Finance → Garments Costing Engine
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <p className="text-xs font-medium text-slate-500">Workflow Approvals &amp; Syncs</p>
+        <div className="bg-amber-50/60 border border-amber-200 rounded-xl p-4">
+          <p className="text-xs font-semibold text-amber-700">Workflow Approvals &amp; Syncs</p>
           <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
             {state.syncSummary.pendingApprovals} Pending
           </p>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-600 mt-1">
             {state.syncSummary.activeTransfers} cross-unit handoffs logged
           </p>
         </div>
       </div>
 
       {/* Interactive Auth -> Role/Unit Select -> Core & Business Units Flow Map */}
-      <section className="bg-white border border-slate-200 rounded-xl p-5 md:p-6 space-y-5">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-slate-100 pb-4">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">
-              Industrial ERP System — End-to-End Flow Architecture
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Click any Core Module or Business Unit stage to open its live operational ledger and cross-unit handoffs.
-            </p>
-          </div>
+      <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 lg:p-6 space-y-5 w-full min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 whitespace-nowrap">
+            ERP System - Flow
+          </h2>
           <div className="flex flex-wrap items-center gap-3">
             {isSuperAdmin && (
               <button
                 type="button"
                 onClick={() => navigate("/dynamic-routing")}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Workflow size={14} className="text-sky-400" />
-                <span>Open DrawDB Dynamic Routing Studio</span>
+                <span>Routing Studio</span>
               </button>
             )}
-            <div className="text-xs text-slate-600 font-mono tabular-nums">
-              Active Role: <span className="font-semibold text-slate-900">{userRoleLabel}</span>
+            <div className="text-xs text-slate-600 font-mono tabular-nums whitespace-nowrap">
+              Role: <span className="font-semibold text-slate-900">{userRoleLabel}</span>
             </div>
           </div>
         </div>
 
-        {/* Gateway Header Row: ERP Login/Auth -> Role & Unit Select */}
-        <div className="flex flex-wrap items-center justify-center gap-3 py-2">
+        {/* Gateway Header Row */}
+        <div className="flex flex-wrap items-center justify-center gap-2.5 py-1">
           <button
             type="button"
             onClick={() => onSelectUnit("core", "core-auth")}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap"
           >
-            <ShieldCheck size={15} />
-            <span>ERP Login / Auth</span>
+            <ShieldCheck size={14} className="text-sky-400" />
+            <span>Login / Auth</span>
           </button>
-          <ArrowRight size={16} className="text-slate-400 shrink-0" />
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 text-xs font-semibold">
-            <Building2 size={15} className="text-blue-600" />
-            <span>User Role &amp; Unit Select ({BUSINESS_UNITS.length} Domains)</span>
+          <ArrowRight size={15} className="text-slate-400 shrink-0" />
+          <button
+            type="button"
+            onClick={() => navigate("/order-booking")}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <ShoppingBag size={14} />
+            <span>Order Booking</span>
+          </button>
+          <ArrowRight size={15} className="text-slate-400 shrink-0" />
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 text-xs font-semibold whitespace-nowrap">
+            <Building2 size={14} className="text-blue-600" />
+            <span>Role &amp; Units ({BUSINESS_UNITS.length})</span>
           </div>
         </div>
 
         {/* Core / Shared Modules Bar */}
-        <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/70 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">Core / Shared Modules</h3>
-              <p className="text-xs text-slate-500">
-                Central Inventory Stock Sync (Yarn, Fabric, Finished Goods) · PO → Master Data · Accounts Cost Sync → Costing Engine
-              </p>
-            </div>
+        <div className="border border-blue-200/80 rounded-xl p-4 bg-slate-50/70 space-y-3.5 w-full min-w-0">
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70">
+            <h3 className="text-sm font-bold text-slate-900">Core Modules</h3>
             <button
               type="button"
               onClick={() => onSelectUnit("core")}
               className="text-xs font-semibold text-blue-600 hover:text-blue-800 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Open Core Workspace →
+              Open Core →
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-            {SUB_MODULES.filter((m) => m.unit === "core" || m.unit === "shared").map((mod) => (
-              <button
-                key={mod.key}
-                type="button"
-                onClick={() => onSelectUnit(mod.unit, mod.key)}
-                className="text-left bg-white border border-slate-200 hover:border-blue-400 rounded-lg p-3 transition-colors cursor-pointer group"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-900 group-hover:text-blue-700 truncate">
-                    {mod.label}
-                  </span>
-                  <span className="text-[11px] font-mono tabular-nums text-slate-500 shrink-0">
-                    {mod.key === "shared-workflow"
-                      ? state.workflows.length
-                      : mod.key === "shared-audit"
-                        ? state.auditLogs.length
-                        : countBySub(mod.key)}
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 mt-1 line-clamp-1">{mod.folderPath}</p>
-              </button>
-            ))}
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-3">
+            {SUB_MODULES.filter((m) => m.unit === "core" || m.unit === "shared").map((mod) => {
+              const theme = CORE_MODULE_THEMES[mod.key] || DEFAULT_CORE_THEME;
+              const ModIcon = theme.icon;
+              const recCount =
+                mod.key === "shared-workflow"
+                  ? state.workflows.length
+                  : mod.key === "shared-audit"
+                    ? state.auditLogs.length
+                    : countBySub(mod.key);
+              return (
+                <button
+                  key={mod.key}
+                  type="button"
+                  onClick={() =>
+                    mod.key === "core-sales"
+                      ? navigate("/order-booking")
+                      : onSelectUnit(mod.unit, mod.key)
+                  }
+                  className={`text-left border rounded-xl p-3.5 transition-all duration-150 cursor-pointer group flex flex-col justify-between gap-2 min-w-0 ${theme.cardCls}`}
+                >
+                  <div className="flex items-start justify-between gap-2.5 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${theme.iconBoxCls}`}
+                      >
+                        <ModIcon size={14} />
+                      </span>
+                      <span className={`text-xs font-bold leading-snug truncate ${theme.titleCls}`}>
+                        {mod.label}
+                      </span>
+                    </div>
+                    <span className={`text-xs font-mono font-bold tabular-nums shrink-0 ${theme.countCls}`}>
+                      {recCount}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pl-9 min-w-0">
+                    <p className={`text-[11px] font-mono truncate ${theme.pathCls}`}>{mod.folderPath}</p>
+                    <span className="text-[10px] font-semibold text-slate-500 shrink-0">
+                      {mod.unit === "shared" ? "Shared" : "Core"}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Pluggable Business Units Production Pipeline */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900">
-              Pluggable Business Units Pipeline (Textile → Garments → Print &amp; Emb → Wash → Finishing → Logistics)
-            </h3>
-            <span className="text-xs text-slate-500 flex items-center gap-1">
-              <RefreshCw size={12} />
-              Live DB Synced
+        {/* Pluggable Business Units Production Pipeline — Section-Wise Colour-Coded */}
+        <div className="space-y-3.5 w-full min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-slate-900">Business Units</h3>
+            <span className="text-xs text-slate-500 flex items-center gap-1.5 whitespace-nowrap shrink-0">
+              <RefreshCw size={12} className="text-emerald-600" />
+              Live Sync
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {FLOW_STAGES.map((stage, idx) => {
               const Icon = stage.icon;
+              const t = stage.theme;
               return (
                 <div
                   key={`${stage.title}-${idx}`}
-                  className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between gap-3"
+                  className={`border rounded-xl overflow-hidden flex flex-col justify-between transition-colors duration-150 min-w-0 ${t.cardSurface}`}
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                  <div className="flex flex-col flex-1">
+                    {/* Section-Colored Unit Header Strip */}
+                    <div
+                      className={`px-4 py-3 border-b flex items-center justify-between gap-2 ${t.headerBg} ${t.headerBorder}`}
+                    >
                       <button
                         type="button"
                         onClick={() => onSelectUnit(stage.unit, stage.nodes[0]?.subKey)}
-                        className="flex items-center gap-2 text-left group cursor-pointer"
+                        className="flex items-center gap-2.5 text-left group cursor-pointer min-w-0"
                       >
-                        <Icon size={16} className="text-blue-600 shrink-0" />
-                        <span className="text-sm font-bold text-slate-900 group-hover:text-blue-700">
+                        <span
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${t.iconBox}`}
+                        >
+                          <Icon size={15} />
+                        </span>
+                        <span className={`text-sm font-bold truncate ${t.titleText}`}>
                           {idx + 1}. {stage.title}
                         </span>
                       </button>
-                      <span className="text-[11px] text-slate-500 font-mono">
+                      <span className={`text-[11px] font-mono font-semibold whitespace-nowrap shrink-0 ${t.subText}`}>
                         → {stage.handoffLabel}
                       </span>
                     </div>
 
-                    <div className="mt-3 space-y-1.5">
+                    {/* Sub-Module Interactive Rows */}
+                    <div className="p-3 space-y-1 flex-1">
                       {stage.nodes.map((node) => (
                         <button
                           key={node.subKey}
                           type="button"
                           onClick={() => onSelectUnit(stage.unit, node.subKey)}
-                          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs text-slate-700 hover:bg-slate-50 hover:text-blue-700 transition-colors cursor-pointer"
+                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs text-slate-700 transition-colors cursor-pointer ${t.rowHover}`}
                         >
                           <span className="truncate font-medium">{node.label}</span>
-                          <span className="font-mono tabular-nums text-[11px] text-slate-500">
+                          <span className={`font-mono font-semibold tabular-nums text-[11px] shrink-0 ${t.countText}`}>
                             {countBySub(node.subKey)} recs
                           </span>
                         </button>
@@ -295,13 +520,16 @@ export default function ArchitectureMap({ state, userRoleLabel, onSelectUnit }: 
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onSelectUnit(stage.unit, stage.nodes[0]?.subKey)}
-                    className="w-full text-center py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-colors cursor-pointer"
-                  >
-                    Manage {stage.title}
-                  </button>
+                  {/* Section-Colored Footer Action */}
+                  <div className="px-3.5 pb-3.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => onSelectUnit(stage.unit, stage.nodes[0]?.subKey)}
+                      className={`w-full text-center py-2 px-3 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${t.buttonCls}`}
+                    >
+                      Manage {stage.title}
+                    </button>
+                  </div>
                 </div>
               );
             })}
@@ -310,25 +538,20 @@ export default function ArchitectureMap({ state, userRoleLabel, onSelectUnit }: 
       </section>
 
       {/* Interactive /erp-root Folder Structure Explorer */}
-      <section className="bg-slate-900 text-slate-100 rounded-xl p-5 md:p-6 border border-slate-800">
+      <section className="bg-slate-900 text-slate-100 rounded-xl p-5 md:p-6 border border-slate-800 w-full min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-slate-800">
-          <div className="flex items-center gap-2.5">
-            <FolderTree size={18} className="text-[#4da2ff]" />
-            <div>
-              <h3 className="text-sm font-bold text-white">Modular Repository Topology (/erp-root)</h3>
-              <p className="text-xs text-slate-400">
-                Every node below maps to a live database-backed module inside this ERP SYSTEM.
-              </p>
-            </div>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <FolderTree size={16} className="text-[#4da2ff] shrink-0" />
+            <h3 className="text-sm font-bold text-white">System Topology</h3>
           </div>
-          <span className="text-xs font-mono text-slate-400 tabular-nums">
+          <span className="text-xs font-mono text-slate-400 tabular-nums whitespace-nowrap shrink-0">
             {state.records.length} Active Records · {BUSINESS_UNITS.length} Domains
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-4 font-mono text-xs">
           {/* /core */}
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 min-w-0">
             <button
               type="button"
               onClick={() => onSelectUnit("core")}
@@ -342,7 +565,7 @@ export default function ArchitectureMap({ state, userRoleLabel, onSelectUnit }: 
                   key={m.key}
                   type="button"
                   onClick={() => onSelectUnit("core", m.key)}
-                  className="block w-full text-left hover:text-white transition-colors cursor-pointer"
+                  className="block w-full text-left hover:text-white transition-colors cursor-pointer truncate"
                 >
                   ├── {m.folderPath.replace("/core/", "/")} ({countBySub(m.key)})
                 </button>
@@ -351,7 +574,7 @@ export default function ArchitectureMap({ state, userRoleLabel, onSelectUnit }: 
           </div>
 
           {/* /units */}
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 min-w-0">
             <button
               type="button"
               onClick={() => onSelectUnit("textile")}
@@ -365,7 +588,7 @@ export default function ArchitectureMap({ state, userRoleLabel, onSelectUnit }: 
                   key={u}
                   type="button"
                   onClick={() => onSelectUnit(u)}
-                  className="block w-full text-left hover:text-white transition-colors cursor-pointer"
+                  className="block w-full text-left hover:text-white transition-colors cursor-pointer truncate"
                 >
                   ├── /{u}/ ({countByUnit(u)} records)
                 </button>
@@ -374,7 +597,7 @@ export default function ArchitectureMap({ state, userRoleLabel, onSelectUnit }: 
           </div>
 
           {/* /shared + /admin-ui + /api-gateway */}
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 min-w-0">
             <button
               type="button"
               onClick={() => onSelectUnit("shared")}
@@ -386,26 +609,26 @@ export default function ArchitectureMap({ state, userRoleLabel, onSelectUnit }: 
               <button
                 type="button"
                 onClick={() => onSelectUnit("shared", "shared-workflow")}
-                className="block w-full text-left hover:text-white cursor-pointer"
+                className="block w-full text-left hover:text-white cursor-pointer truncate"
               >
                 ├── /shared/workflow-engine ({state.workflows.length})
               </button>
               <button
                 type="button"
                 onClick={() => onSelectUnit("shared", "shared-audit")}
-                className="block w-full text-left hover:text-white cursor-pointer"
+                className="block w-full text-left hover:text-white cursor-pointer truncate"
               >
                 ├── /shared/audit &amp; notification ({state.auditLogs.length})
               </button>
               <button
                 type="button"
                 onClick={() => onSelectUnit("shared", "shared-reports")}
-                className="block w-full text-left hover:text-white cursor-pointer"
+                className="block w-full text-left hover:text-white cursor-pointer truncate"
               >
                 ├── /shared/report-engine (CSV Export)
               </button>
-              <div className="text-slate-400">├── /admin-ui (React Admin Workspace)</div>
-              <div className="text-slate-400">└── /api-gateway (/api/erp-suite/*)</div>
+              <div className="text-slate-400 truncate">├── /admin-ui (React Admin Workspace)</div>
+              <div className="text-slate-400 truncate">└── /api-gateway (/api/erp-suite/*)</div>
             </div>
           </div>
         </div>

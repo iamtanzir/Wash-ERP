@@ -10,7 +10,9 @@
  * - Neutralizes Excel formula injection on untrusted text cells & strips secrets/P&L.
  */
 
-import pkgXLSX from "xlsx";
+import "./xlsxRuntimePolyfill.js";
+import * as XLSX from "xlsx";
+import { toXlsxUint8Array } from "./xlsxRuntimePolyfill.js";
 import {
   getAccessibleModules,
   getModuleLabel,
@@ -22,8 +24,6 @@ import {
   type PrimaryErpModule,
 } from "../lib/rbac.js";
 import type { GeneratedExcelSheet, SupportKnowledgeRule } from "./industrialWashKnowledge.js";
-
-const XLSX = pkgXLSX;
 
 export interface AuthenticatedErpUser {
   id?: string;
@@ -1134,7 +1134,9 @@ export async function generateModuleScopedExcelWorkbook(
     XLSX.utils.book_append_sheet(wb, ws, finalName);
   }
 
-  const workbookBuffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  const rawOut = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+  const rawBytes = toXlsxUint8Array(rawOut);
+  const workbookBuffer = typeof Buffer !== "undefined" ? Buffer.from(rawBytes) : (rawBytes as unknown as Buffer);
   const scopeSlug = selectedModules.length === 1 ? selectedModules[0] : "scoped_modules";
   const safeUserSlug = userScope.username.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 24) || "user";
   const fileName = `ERP_AI_${scopeSlug}_${safeUserSlug}_${todayDate}.xlsx`;

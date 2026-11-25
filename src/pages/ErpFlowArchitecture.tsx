@@ -159,7 +159,7 @@ function loadMermaidGlobal(): Promise<any> {
     if ((window as any).mermaid) {
       const m = (window as any).mermaid;
       try {
-        m.initialize({ startOnLoad: false, theme: "default", securityLevel: "loose" });
+        m.initialize({ startOnLoad: false, theme: "default", securityLevel: "strict" });
       } catch {}
       resolve(m);
       return;
@@ -169,7 +169,7 @@ function loadMermaidGlobal(): Promise<any> {
     script.onload = () => {
       const m = (window as any).mermaid;
       try {
-        m.initialize({ startOnLoad: false, theme: "default", securityLevel: "loose" });
+        m.initialize({ startOnLoad: false, theme: "default", securityLevel: "strict" });
       } catch {}
       resolve(m);
     };
@@ -193,8 +193,11 @@ function useMermaidRender(code: string) {
         const mermaid = await loadMermaidGlobal();
         const id = "mmd-" + Math.random().toString(36).slice(2);
         const { svg: rendered } = await mermaid.render(id, code);
+        const safeSvg = String(rendered || "")
+          .replace(/<script[\s\S]*?<\/script>/gi, "")
+          .replace(/\son[a-z]+\s*=\s*["'][^"']*["']/gi, "");
         if (!cancelled) {
-          setSvg(rendered);
+          setSvg(safeSvg);
           setLoading(false);
         }
       } catch (e: any) {

@@ -81,6 +81,7 @@ export default function ModuleUsers() {
   const [resetPasswordValue, setResetPasswordValue] = useState("");
   const [showResetPassword, setShowResetPassword] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
+  const [pendingDeleteUserId, setPendingDeleteUserId] = useState<string | null>(null);
 
   const creatableRoles = isSuperAdmin ? ASSIGNABLE_ROLES : MODULE_ADMIN_CREATABLE_ROLES;
   const selectableModules = useMemo(
@@ -239,7 +240,13 @@ export default function ModuleUsers() {
   };
 
   const handleDeleteUser = async (u: ScopedUserRecord) => {
-    if (!window.confirm(`Remove user "${u.username}" permanently?`)) return;
+    if (pendingDeleteUserId !== u.id) {
+      setPendingDeleteUserId(u.id);
+      toast.warning(`Click Remove again within 5 seconds to permanently delete "${u.username}".`);
+      setTimeout(() => setPendingDeleteUserId((prev) => (prev === u.id ? null : prev)), 5000);
+      return;
+    }
+    setPendingDeleteUserId(null);
     try {
       const res = await fetch(`/api/admin/users/${u.id}`, {
         method: "DELETE",

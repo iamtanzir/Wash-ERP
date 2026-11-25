@@ -96,6 +96,8 @@ export default function HMTOD() {
 
   // Editing Row States
   const [editingRowId, setEditingRowId] = useState<string | null>(null);
+  const [pendingResetConfirm, setPendingResetConfirm] = useState(false);
+  const [pendingDeleteRowId, setPendingDeleteRowId] = useState<string | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [newRow, setNewRow] = useState<Omit<HmShipTodRow, 'id'>>({
     floor: '1st.F',
@@ -135,17 +137,22 @@ export default function HMTOD() {
   };
 
   const handleResetToDefault = () => {
-    if (window.confirm("Reset H&M Ship TOD sheet back to standard 22-Sep initial data (54 rows)?")) {
-      saveRows(INITIAL_HM_SHIP_TOD_DATA);
-      setPlanDate('22-Sep-26');
-      localStorage.setItem(LOCAL_STORAGE_DATE_KEY, '22-Sep-26');
-      setColumnFilters({});
-      setSortColumn(null);
-      setSortDirection(null);
-      setSearchQuery('');
-      setRiskFilter('ALL');
-      toast.success("Reset to 22-Sep standard plan with 54 orders");
+    if (!pendingResetConfirm) {
+      setPendingResetConfirm(true);
+      toast.warning("Click Reset again within 6 seconds to restore the 54-row 22-Sep initial plan.");
+      setTimeout(() => setPendingResetConfirm(false), 6000);
+      return;
     }
+    setPendingResetConfirm(false);
+    saveRows(INITIAL_HM_SHIP_TOD_DATA);
+    setPlanDate('22-Sep-26');
+    localStorage.setItem(LOCAL_STORAGE_DATE_KEY, '22-Sep-26');
+    setColumnFilters({});
+    setSortColumn(null);
+    setSortDirection(null);
+    setSearchQuery('');
+    setRiskFilter('ALL');
+    toast.success("Reset to 22-Sep standard plan with 54 orders");
   };
 
   // Helper to extract raw value for each column key
@@ -408,12 +415,17 @@ export default function HMTOD() {
     toast.success("Order added to H&M Ship TOD Plan");
   };
 
-  // Delete Row
+  // Delete Row (iframe-safe two-click confirmation)
   const handleDeleteRow = (id: string) => {
-    if (window.confirm("Remove this order row from the TOD Plan?")) {
-      saveRows(todRows.filter(r => r.id !== id));
-      toast.success("Row removed");
+    if (pendingDeleteRowId !== id) {
+      setPendingDeleteRowId(id);
+      toast.warning("Click Delete again within 5 seconds to remove this order row.");
+      setTimeout(() => setPendingDeleteRowId((prev) => (prev === id ? null : prev)), 5000);
+      return;
     }
+    setPendingDeleteRowId(null);
+    saveRows(todRows.filter(r => r.id !== id));
+    toast.success("Row removed");
   };
 
   // Export to Excel (.xlsx) with authentic columns (Rollup optimized)

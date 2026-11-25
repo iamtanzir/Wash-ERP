@@ -1,4 +1,6 @@
-import pkgXLSX from "xlsx";
+import "./xlsxRuntimePolyfill.js";
+import * as XLSX from "xlsx";
+import { toXlsxUint8Array } from "./xlsxRuntimePolyfill.js";
 import {
   getAccessibleModules,
   getModuleLabel,
@@ -7,8 +9,6 @@ import {
   type ErpUserRole,
   type PrimaryErpModule,
 } from "../lib/rbac.js";
-
-const XLSX = pkgXLSX;
 
 export type AccessExportFormat = "xml" | "xlsx" | "sql" | "accdb-ps1";
 
@@ -1126,7 +1126,9 @@ export function buildAccessExcelBuffer(
     XLSX.utils.book_append_sheet(wb, ws, sheetName);
   }
 
-  return XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  const out = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+  const bytes = toXlsxUint8Array(out);
+  return typeof Buffer !== "undefined" ? Buffer.from(bytes) : (bytes as unknown as Buffer);
 }
 
 // ============================================================================
