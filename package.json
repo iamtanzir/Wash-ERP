@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "cf:d1:init": "wrangler d1 execute erp-system-d1 --remote --file=./cloudflare/d1/schema.sql",
+    "cf:d1:init": "wrangler d1 execute erp-system --remote --file=./cloudflare/d1/schema.sql",
     "cf:dev": "vite build && wrangler dev",
     "cf:deploy": "vite build && wrangler deploy",
     "cf:pages:deploy": "vite build && wrangler pages deploy dist --project-name=erp-system-pages --config=deploy/cloudflare-pages/wrangler.pages.toml"

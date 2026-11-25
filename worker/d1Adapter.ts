@@ -121,8 +121,8 @@ export class CloudflareD1Adapter implements WorkerDatabaseAdapter {
 
   private async ensureSchemaOnPrimary(): Promise<void> {
     if (this.schemaEnsured) return;
-    await this.session
-      .prepare(
+    await this.session.batch([
+      this.session.prepare(
         `CREATE TABLE IF NOT EXISTS erp_documents (
           collection TEXT NOT NULL,
           id TEXT NOT NULL,
@@ -130,8 +130,14 @@ export class CloudflareD1Adapter implements WorkerDatabaseAdapter {
           updated_at TEXT NOT NULL,
           PRIMARY KEY (collection, id)
         )`
-      )
-      .run();
+      ),
+      this.session.prepare(
+        `CREATE INDEX IF NOT EXISTS idx_erp_documents_collection ON erp_documents (collection)`
+      ),
+      this.session.prepare(
+        `CREATE INDEX IF NOT EXISTS idx_erp_documents_updated ON erp_documents (collection, updated_at DESC)`
+      ),
+    ]);
     this.schemaEnsured = true;
   }
 

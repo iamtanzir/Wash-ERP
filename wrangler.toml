@@ -25,15 +25,14 @@ ERP_DEPLOYMENT_MODE = "cloudflare-workers-d1"
 # worker/index.ts uses env.DB.withSession(bookmark) + x-d1-bookmark header & HttpOnly cookie
 # for sequential read-your-writes consistency across global D1 Read Replicas.
 #
-# 1. Run: npx wrangler d1 create erp-system-d1
-# 2. Paste the returned database_id below
-# 3. Run: npx wrangler d1 execute erp-system-d1 --remote --file=./cloudflare/d1/schema.sql
-# 4. Optional (Recommended for Global Speed): Enable Read Replication in Cloudflare Dashboard
-#    -> Workers & Pages -> D1 -> erp-system-d1 -> Settings -> Read Replication -> Enable
+# Optional: Initialize schema & indexes manually via CLI (also auto-created on first request):
+#   npx wrangler d1 execute erp-system --remote --file=./cloudflare/d1/schema.sql
+# Optional (Recommended for Global Speed): Enable Read Replication in Cloudflare Dashboard
+#   -> Storage & Databases -> D1 SQL Database -> erp-system -> Settings -> Read Replication -> Enable
 [[d1_databases]]
 binding = "DB"
-database_name = "erp-system-d1"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_name = "erp-system"
+database_id = "d8e049a0-5d72-4be0-b70b-e4994eab051b"
 
 # Optional: Uncomment to enable Cloudflare R2 Object Storage for scheduled archive snapshots
 # [[r2_buckets]]
