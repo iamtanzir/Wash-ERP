@@ -1685,9 +1685,57 @@ app.delete("/api/wash-rejections/:id", requireAuth, async (c) => {
   return c.json({ success: true });
 });
 
-// ProactivePlan & Scenario Simulation (Worker parity)
+// All-Module Planning Department Overview (Worker parity)
+app.get("/api/planning/overview", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ALL_MASTER_FLOW_UNITS, "read");
+  if (denied) return denied;
+  try {
+    const db = c.get("db");
+    const [erpOrdersRaw, dailyLogsRaw, merchandisingOrdersRaw, workOrdersRaw] = await Promise.all([
+      db.getDocs("erp_orders").catch(() => []),
+      db.getDocs("daily_logs").catch(() => []),
+      db.getDocs("merchandising_orders").catch(() => []),
+      db.getDocs("erp_work_orders").catch(() => []),
+    ]);
+
+    const erpOrders = Array.isArray(erpOrdersRaw)
+      ? erpOrdersRaw.filter((o: any) => o && o.status !== "Closed")
+      : [];
+    const dailyLogs = Array.isArray(dailyLogsRaw) ? dailyLogsRaw : [];
+    const workOrders = Array.isArray(workOrdersRaw) ? workOrdersRaw : [];
+
+    const user: any = c.get("user");
+    const role = String(user?.role || "").toLowerCase();
+    const canSeeFinancials =
+      isSuperAdminUser(user) ||
+      role === "wash_md" ||
+      role === "wash_manager" ||
+      role === "md" ||
+      role === "manager";
+
+    const merchandisingOrders = Array.isArray(merchandisingOrdersRaw)
+      ? merchandisingOrdersRaw.map((mo: any) => {
+          if (canSeeFinancials || !mo || typeof mo !== "object") return mo;
+          const { costing, ...rest } = mo;
+          return rest;
+        })
+      : [];
+
+    return c.json({
+      erpOrders,
+      dailyLogs,
+      merchandisingOrders,
+      workOrders,
+      syncedAt: new Date().toISOString(),
+    });
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to load planning overview" }, 500);
+  }
+});
+
+// ProactivePlan & Scenario Simulation (Worker parity — All 7 ERP Modules)
 app.post("/api/ai/proactive-plan", requireAuth, async (c) => {
-  const denied = await enforceWorkerModuleAccess(c, ["garments", "wash", "core"], "write");
+  const denied = await enforceWorkerModuleAccess(c, ALL_MASTER_FLOW_UNITS, "write");
   if (denied) return denied;
   try {
     const db = c.get("db");
@@ -1705,7 +1753,7 @@ app.post("/api/ai/proactive-plan", requireAuth, async (c) => {
 });
 
 app.get("/api/ai/proactive-plan/latest", requireAuth, async (c) => {
-  const denied = await enforceWorkerModuleAccess(c, ["garments", "wash", "core"], "read");
+  const denied = await enforceWorkerModuleAccess(c, ALL_MASTER_FLOW_UNITS, "read");
   if (denied) return denied;
   const plan = await c.get("db").getDoc("proactive_plans", "latest").catch(() => null);
   if (!plan) return c.json({ error: "No saved plan found" }, 404);
@@ -1713,7 +1761,7 @@ app.get("/api/ai/proactive-plan/latest", requireAuth, async (c) => {
 });
 
 app.post("/api/ai/scenario-simulate", requireAuth, async (c) => {
-  const denied = await enforceWorkerModuleAccess(c, ["garments", "wash", "core"], "read");
+  const denied = await enforceWorkerModuleAccess(c, ALL_MASTER_FLOW_UNITS, "read");
   if (denied) return denied;
   try {
     const db = c.get("db");

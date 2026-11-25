@@ -631,5 +631,15 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload)
     });
+  },
+
+  async getPlanningOverview(): Promise<{
+    erpOrders: Order[];
+    dailyLogs: DailyLog[];
+    merchandisingOrders: any[];
+    workOrders: any[];
+    syncedAt: string;
+  }> {
+    return fetchJSON("/api/planning/overview");
   }
 };

@@ -35,6 +35,7 @@ import {
   ArrowLeft,
   ChevronRight,
   ShoppingBag,
+  Calendar,
 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { useAuth } from "../contexts/AuthContext";
@@ -120,18 +121,20 @@ const MODULE_LAUNCHER_ITEMS: Array<{
 
 const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
   core: [
-    { name: "ORDER BOOKING (13-STAGE)", href: "/order-booking", icon: ShoppingBag, desc: "Merchandising Buyer PO, Color×Size, BOM, TNA & 13-Stage Master Flow", module: "core" },
-    { name: "CORE UNIT HUB", href: "/erp-suite/core", icon: Building2, desc: "All Core & Shared Modules workbench", module: "core" },
-    { name: "MASTER DATA", href: "/erp-suite/core?sub=core-master-data", icon: Database, desc: "Company, Branch, Item, Supplier & Customer registry", module: "core" },
+    { name: "ORDER BOOKING (13-STAGE)", href: "/order-booking", icon: ShoppingBag, desc: "Order Booking & Master ERP", module: "core" },
+    { name: "PLANNING & TNA", href: "/proactive-plan", icon: Calendar, desc: "Order Flow, 30/31d TNA & Shipment Follow-Up", module: "core" },
+    { name: "CORE UNIT HUB", href: "/erp-suite/core", icon: Building2, desc: "Core & Shared Modules", module: "core" },
+    { name: "MASTER DATA", href: "/erp-suite/core?sub=core-master-data", icon: Database, desc: "Company, Branch, Item & Supplier registry", module: "core" },
     { name: "HR & PAYROLL", href: "/erp-suite/core?sub=core-hr", icon: Users, desc: "Headcount, attendance & payroll", module: "core" },
     { name: "ACCOUNTS & FINANCE", href: "/erp-suite/core?sub=core-finance", icon: FileText, desc: "General ledger & Cost Sync", module: "core" },
     { name: "CENTRAL INVENTORY", href: "/erp-suite/core?sub=core-inventory", icon: Layers, desc: "Central store synced with units", module: "core" },
-    { name: "PURCHASE & PO", href: "/erp-suite/core?sub=core-purchase", icon: ClipboardCheck, desc: "Procurement & supplier purchase orders", module: "core" },
-    { name: "SALES & ORDERS", href: "/erp-suite/core?sub=core-sales", icon: Sparkles, desc: "Buyer contracts & style allocations", module: "core" },
-    { name: "ERP TOOLS", href: "/erp-tools", icon: Calculator, desc: "SAM/SMV, AQL, DHU, Cost Sheet & ROI calculators", module: "core" },
+    { name: "PURCHASE & PO", href: "/erp-suite/core?sub=core-purchase", icon: ClipboardCheck, desc: "Procurement & supplier POs", module: "core" },
+    { name: "SALES & ORDERS", href: "/erp-suite/core?sub=core-sales", icon: Sparkles, desc: "Buyer contracts & allocations", module: "core" },
+    { name: "ERP TOOLS", href: "/erp-tools", icon: Calculator, desc: "SAM/SMV, AQL, DHU & Cost calculators", module: "core" },
   ],
   textile: [
-    { name: "ORDER MASTER FLOW", href: "/order-booking", icon: ShoppingBag, desc: "Booked Orders — Yarn, Knitting, Dyeing & Fabric Store stages", module: "textile" },
+    { name: "ORDER MASTER FLOW", href: "/order-booking", icon: ShoppingBag, desc: "Yarn, Knitting, Dyeing & Fabric Store", module: "textile" },
+    { name: "PLANNING & TNA", href: "/proactive-plan", icon: Calendar, desc: "Order Flow, 30/31d TNA & Shipment Follow-Up", module: "textile" },
     { name: "TEXTILE UNIT HUB", href: "/erp-suite/textile", icon: Layers, desc: "Textile operations & fabric handoffs", module: "textile" },
     { name: "YARN STORE", href: "/erp-suite/textile?sub=textile-yarn-store", icon: Database, desc: "Lot-wise yarn stock ledger", module: "textile" },
     { name: "KNITTING / WEAVING", href: "/erp-suite/textile?sub=textile-knitting", icon: Activity, desc: "Machine runs & greige roll logs", module: "textile" },
@@ -142,7 +145,8 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
     { name: "CPL FABRIC REPORT", href: "/cpl-report", icon: FileText, desc: "Fabric status & CPL calculations", module: "textile" },
   ],
   garments: [
-    { name: "ORDER BOOKING & FLOW", href: "/order-booking", icon: ShoppingBag, desc: "Booked Orders — Cutting, Input/Trims, Sewing & Finishing stages", module: "garments" },
+    { name: "ORDER BOOKING & FLOW", href: "/order-booking", icon: ShoppingBag, desc: "Cutting, Input/Trims, Sewing & Finishing", module: "garments" },
+    { name: "PLANNING & TNA", href: "/proactive-plan", icon: Calendar, desc: "Order Flow, 30/31d TNA & Shipment Follow-Up", module: "garments" },
     { name: "GARMENTS UNIT HUB", href: "/erp-suite/garments", icon: Scissors, desc: "Garments production workbench", module: "garments" },
     { name: "CUTTING SECTION", href: "/erp-suite/garments?sub=garments-cutting", icon: Scissors, desc: "Marker efficiency & bundle tickets", module: "garments" },
     { name: "SEWING LINE", href: "/erp-suite/garments?sub=garments-sewing", icon: Activity, desc: "Hourly sewing output & line balancing", module: "garments" },
@@ -150,11 +154,11 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
     { name: "FINISHING & PACKING", href: "/erp-suite/garments?sub=garments-finishing", icon: Layers, desc: "Ironing, carton packing & export ready", module: "garments" },
     { name: "COSTING ENGINE", href: "/erp-suite/garments?sub=garments-costing", icon: Calculator, desc: "Style FOB/CM costing synced with Finance", module: "garments" },
     { name: "GARMENTS R&D LOG", href: "/daily-update", icon: ClipboardCheck, desc: "Daily received & delivered quantities", module: "garments" },
-    { name: "PROACTIVE PLAN (MPS)", href: "/proactive-plan", icon: Sparkles, desc: "Master Production Planning & T&A", module: "garments" },
     { name: "IOT TRACKING", href: "/iot-tracking", icon: Activity, desc: "Real-time production critical path tracking", module: "garments" },
   ],
   "print-emb": [
-    { name: "ORDER MASTER FLOW", href: "/order-booking", icon: ShoppingBag, desc: "Booked Orders — Fabric, Panel & Garment Print/Emb routing", module: "print-emb" },
+    { name: "ORDER MASTER FLOW", href: "/order-booking", icon: ShoppingBag, desc: "Fabric, Panel & Garment Print/Emb routing", module: "print-emb" },
+    { name: "PLANNING & TNA", href: "/proactive-plan", icon: Calendar, desc: "Order Flow, 30/31d TNA & Shipment Follow-Up", module: "print-emb" },
     { name: "PRINT & EMB HUB", href: "/erp-suite/print-emb", icon: Palette, desc: "Print & Embroidery workbench", module: "print-emb" },
     { name: "PRINT DESIGN & CAD", href: "/erp-suite/print-emb?sub=print-cad", icon: Sparkles, desc: "Color separations & buyer strike-offs", module: "print-emb" },
     { name: "SCREEN / DIGITAL PRINT", href: "/erp-suite/print-emb?sub=print-screen-digital", icon: Layers, desc: "Carousel print runs & Wash handoffs", module: "print-emb" },
@@ -162,7 +166,8 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
     { name: "QC & REJECTION", href: "/erp-suite/print-emb?sub=print-qc", icon: AlertTriangle, desc: "Fastness checks & rejection rework", module: "print-emb" },
   ],
   wash: [
-    { name: "ORDER MASTER FLOW", href: "/order-booking", icon: ShoppingBag, desc: "Booked Orders — Garment Wash Unit routing & stages", module: "wash" },
+    { name: "ORDER MASTER FLOW", href: "/order-booking", icon: ShoppingBag, desc: "Garment Wash Unit routing & stages", module: "wash" },
+    { name: "PLANNING & TNA", href: "/proactive-plan", icon: Calendar, desc: "Order Flow, 30/31d TNA & Shipment Follow-Up", module: "wash" },
     { name: "WASH UNIT HUB", href: "/erp-suite/wash", icon: WashingMachine, desc: "Wash Recipe, Batch Process, Chemical Store & QC", module: "wash" },
     { name: "WASH DASHBOARD", href: "/wash-dashboard", icon: LayoutDashboard, desc: "Live wash KPIs, charts & order overview", module: "wash" },
     { name: "WASH FLOOR LIVE TV", href: "/wash-floor-live", icon: Tv, desc: "Full-screen factory TV live floor monitor", module: "wash" },
@@ -175,16 +180,18 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
     { name: "ALL BUYER BANK", href: "/data-bank", icon: Database, desc: "Historic buyer data bank archive", module: "wash" },
   ],
   logistics: [
-    { name: "ORDER MASTER FLOW", href: "/order-booking", icon: ShoppingBag, desc: "Booked Orders — Final Shipment & Closing stages", module: "logistics" },
+    { name: "ORDER MASTER FLOW", href: "/order-booking", icon: ShoppingBag, desc: "Final Shipment & Closing stages", module: "logistics" },
+    { name: "PLANNING & TNA", href: "/proactive-plan", icon: Calendar, desc: "Order Flow, 30/31d TNA & Shipment Follow-Up", module: "logistics" },
     { name: "LOGISTICS & EXPORT HUB", href: "/erp-suite/logistics", icon: Truck, desc: "Finished Goods Intake, Packing Lists, LC & Containers", module: "logistics" },
-    { name: "ERP TOOLS", href: "/erp-tools", icon: Calculator, desc: "CBM, carton & export engineering calculators", module: "logistics" },
+    { name: "ERP TOOLS", href: "/erp-tools", icon: Calculator, desc: "CBM, carton & export calculators", module: "logistics" },
   ],
   shared: [
     { name: "ORDER BOOKING", href: "/order-booking", icon: ShoppingBag, desc: "Order Booking & Master ERP", module: "shared" },
+    { name: "PLANNING & TNA", href: "/proactive-plan", icon: Calendar, desc: "Order Flow, 30/31d TNA & Shipment Follow-Up", module: "shared" },
     { name: "WORKFLOW ENGINE", href: "/erp-suite/shared?sub=shared-workflow", icon: GitBranch, desc: "Cross-unit approval queue", module: "shared" },
-    { name: "AUDIT & NOTIFICATION", href: "/erp-suite/shared?sub=shared-audit", icon: ClipboardCheck, desc: "Immutable Stock, Cost & Handoff audit trail", module: "shared" },
+    { name: "AUDIT & NOTIFICATION", href: "/erp-suite/shared?sub=shared-audit", icon: ClipboardCheck, desc: "Stock, Cost & Handoff audit trail", module: "shared" },
     { name: "REPORT ENGINE", href: "/erp-suite/shared?sub=shared-reports", icon: FileText, desc: "Consolidated KPI rollup & CSV export", module: "shared" },
-    { name: "ERP TOOLS", href: "/erp-tools", icon: Calculator, desc: "SAM/SMV, AQL, DHU, Cost Sheet & ROI calculators", module: "shared" },
+    { name: "ERP TOOLS", href: "/erp-tools", icon: Calculator, desc: "SAM/SMV, AQL, DHU & Cost calculators", module: "shared" },
   ],
 };
 
@@ -194,7 +201,6 @@ function detectModuleFromPath(pathname: string): PrimaryErpModule | "overview" |
   if (
     pathname.startsWith("/erp-suite/garments") ||
     pathname === "/daily-update" ||
-    pathname === "/proactive-plan" ||
     pathname === "/iot-tracking"
   ) {
     return "garments";
@@ -415,7 +421,7 @@ export default function Layout() {
       case "/shift-production": return "Shift Report";
       case "/wash-rejection": return "Wash Rejection";
       case "/hm-tod": return "Working Matrix";
-      case "/proactive-plan": return "Proactive Plan";
+      case "/proactive-plan": return "Planning & TNA";
       case "/iot-tracking": return "IoT Tracking";
       case "/erp-tools": return "ERP Tools";
       case "/order-booking": return "Order Booking";

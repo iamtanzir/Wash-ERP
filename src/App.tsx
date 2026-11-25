@@ -152,7 +152,6 @@ export default function App() {
                 {/* Strictly Garments Unit routes */}
                 <Route element={<ProtectedRoute unitScope="garments" />}>
                   <Route path="daily-update" element={<DailyUpdate />} />
-                  <Route path="proactive-plan" element={<ProactivePlan />} />
                   <Route path="iot-tracking" element={<IoTTracking />} />
                 </Route>
 
@@ -162,6 +161,9 @@ export default function App() {
 
                 {/* Merchandising Order Booking & 13-Stage Traceable Master Flow */}
                 <Route path="order-booking" element={<OrderBookingFlow />} />
+
+                {/* All-Module Planning Department: Live Order Flow, 30/31-Day TNA Calendar & Shipment Follow-Up */}
+                <Route path="proactive-plan" element={<ProactivePlan />} />
 
                 {/* Shared engineering calculators */}
                 <Route path="erp-tools" element={<ErpTools />} />

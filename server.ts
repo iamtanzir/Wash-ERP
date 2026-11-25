@@ -2475,9 +2475,66 @@ app.post("/api/erp/upload", authenticate, requireModuleAccess(["wash", "garments
   }
 });
 
+// All-Module Planning Department Overview (Live Order Flow, 30/31-Day TNA Calendar & Shipment Follow-Up)
+const PLANNING_UNITS: PrimaryErpModule[] = [
+    "core",
+    "textile",
+    "garments",
+    "print-emb",
+    "wash",
+    "logistics",
+    "shared",
+];
+
+function stripFinancialFieldsFromMerchOrder(order: any) {
+    if (!order || typeof order !== "object") return order;
+    const { costing, ...rest } = order;
+    return rest;
+}
+
+app.get("/api/planning/overview", authenticate, requireModuleAccess(PLANNING_UNITS, "read"), async (req: any, res) => {
+    try {
+        const [erpOrdersRaw, dailyLogsRaw, merchandisingOrdersRaw, workOrdersRaw] = await Promise.all([
+            db.getDocs("erp_orders").catch(() => []),
+            db.getDocs("daily_logs").catch(() => []),
+            db.getDocs("merchandising_orders").catch(() => []),
+            db.getDocs("erp_work_orders").catch(() => []),
+        ]);
+
+        const erpOrders = Array.isArray(erpOrdersRaw)
+            ? erpOrdersRaw.filter((o: any) => o && o.status !== "Closed")
+            : [];
+        const dailyLogs = Array.isArray(dailyLogsRaw) ? dailyLogsRaw : [];
+        const workOrders = Array.isArray(workOrdersRaw) ? workOrdersRaw : [];
+
+        const canSeeFinancials = Boolean(
+            req.user &&
+            (isSuperAdminUser(req.user) ||
+                req.user.role === "wash_md" ||
+                req.user.role === "wash_manager" ||
+                req.user.role === "md" ||
+                req.user.role === "manager")
+        );
+
+        const merchandisingOrders = Array.isArray(merchandisingOrdersRaw)
+            ? merchandisingOrdersRaw.map((mo: any) => (canSeeFinancials ? mo : stripFinancialFieldsFromMerchOrder(mo)))
+            : [];
+
+        res.json({
+            erpOrders,
+            dailyLogs,
+            merchandisingOrders,
+            workOrders,
+            syncedAt: new Date().toISOString(),
+        });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to load planning overview" });
+    }
+});
+
 // ProactivePlan & Built-in Zero-Setup Free AI (FLM Free + OmniRoute + CPM)
-// Strictly enforces Garments / Wash / Shared module access via checkModuleAccess(userId, moduleId)
-app.post("/api/ai/proactive-plan", authenticate, requireModuleAccess(["garments", "wash", "shared"], "write"), async (req: any, res) => {
+// Accessible to Planning teams across all 7 ERP modules via checkModuleAccess(userId, moduleId)
+app.post("/api/ai/proactive-plan", authenticate, requireModuleAccess(PLANNING_UNITS, "write"), async (req: any, res) => {
     try {
         const { orders, provider, options } = req.body || {};
         let ordersToPlan = orders;
@@ -2498,7 +2555,7 @@ app.post("/api/ai/proactive-plan", authenticate, requireModuleAccess(["garments"
     }
 });
 
-app.get("/api/ai/proactive-plan/latest", authenticate, requireModuleAccess(["garments", "wash", "shared"], "read"), async (req: any, res) => {
+app.get("/api/ai/proactive-plan/latest", authenticate, requireModuleAccess(PLANNING_UNITS, "read"), async (req: any, res) => {
     try {
         const plan = await db.getDoc("proactive_plans", "latest");
         if (!plan) return res.status(404).json({ error: "No saved plan found" });
@@ -2508,7 +2565,7 @@ app.get("/api/ai/proactive-plan/latest", authenticate, requireModuleAccess(["gar
     }
 });
 
-app.post("/api/ai/scenario-simulate", authenticate, requireModuleAccess(["garments", "wash", "shared"], "read"), async (req: any, res) => {
+app.post("/api/ai/scenario-simulate", authenticate, requireModuleAccess(PLANNING_UNITS, "read"), async (req: any, res) => {
     try {
         const { prompt, orders, currentPlan, provider } = req.body || {};
         if (!prompt) return res.status(400).json({ error: "Scenario prompt is required" });
