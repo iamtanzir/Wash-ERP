@@ -30,6 +30,7 @@ const OpenSourceErpHub = lazy(() => import('./pages/OpenSourceErpHub'));
 const ErpTools = lazy(() => import('./pages/ErpTools'));
 const IndustrialErpSuite = lazy(() => import('./pages/IndustrialErpSuite'));
 const DynamicRoutingStudio = lazy(() => import('./pages/DynamicRoutingStudio'));
+const ErpFlowArchitecture = lazy(() => import('./pages/ErpFlowArchitecture'));
 const ModuleUsers = lazy(() => import('./pages/ModuleUsers'));
 const Admin = lazy(() => import('./pages/Admin'));
 
@@ -112,6 +113,7 @@ export default function App() {
                 {/* Super Admin Exclusive Governance Routes */}
                 <Route element={<ProtectedRoute superAdminOnly />}>
                   <Route path="dynamic-routing" element={<DynamicRoutingStudio />} />
+                  <Route path="flow-architecture" element={<ErpFlowArchitecture />} />
                   <Route path="open-erp" element={<OpenSourceErpHub />} />
                   <Route path="admin" element={<Admin />} />
                 </Route>

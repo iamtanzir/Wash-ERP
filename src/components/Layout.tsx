@@ -212,6 +212,7 @@ function detectModuleFromPath(pathname: string): PrimaryErpModule | "overview" |
     pathname === "/" ||
     pathname === "/erp-suite" ||
     pathname === "/dynamic-routing" ||
+    pathname === "/flow-architecture" ||
     pathname === "/open-erp" ||
     pathname === "/admin"
   ) {
@@ -311,6 +312,7 @@ export default function Layout() {
     if (isSuperAdmin) {
       list.push(
         { name: "ERP ARCHITECTURE", href: "/erp-suite", icon: FolderTree, desc: "All-in-One Industrial ERP Architecture Map", module: "overview" },
+        { name: "FLOW ARCHITECTURE", href: "/flow-architecture", icon: GitBranch, desc: "Mermaid Flow Chart, Sequence Diagram, Routing Table & Logic", module: "overview" },
         { name: "DYNAMIC ROUTING", href: "/dynamic-routing", icon: Workflow, desc: "Super Admin DrawDB Diagram & 13-Case Routing", module: "overview" },
         { name: "HOST & CLOUD ADMIN", href: "/admin", icon: ShieldCheck, desc: "Hosting, Users/Roles & Cloud DB Control", module: "overview" },
         { name: "ERP HUB", href: "/open-erp", icon: Globe, desc: "Odoo, ERPNext, Dolibarr & APEX Bridge", module: "overview" }
@@ -418,6 +420,7 @@ export default function Layout() {
       case "/erp-suite/shared": return "Shared Engine (Workflow & Audit)";
       case "/module-users": return isSuperAdmin ? "All-Module User Governance" : "Module User Management";
       case "/dynamic-routing": return "Dynamic Routing Engine (Super Admin)";
+      case "/flow-architecture": return "ERP Flow Architecture (Super Admin)";
       case "/open-erp": return "ERP Hub (Super Admin)";
       case "/close-order": return "Close ERP Orders";
       case "/data-bank": return "All Buyer Data Bank";
@@ -558,6 +561,7 @@ export default function Layout() {
                 Super Admin Control
               </div>
               {[
+                { name: "FLOW ARCHITECTURE", href: "/flow-architecture", icon: GitBranch },
                 { name: "DYNAMIC ROUTING", href: "/dynamic-routing", icon: Workflow },
                 { name: "ALL MODULE USERS", href: "/module-users", icon: Users },
                 { name: "HOST & CLOUD ADMIN", href: "/admin", icon: ShieldCheck },
@@ -655,6 +659,19 @@ export default function Layout() {
                   <div className="px-2 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-amber-400/80">
                     Super Admin
                   </div>
+                  <Link
+                    to="/flow-architecture"
+                    onClick={closeSidebarOnMobile}
+                    className={cn(
+                      "flex items-center gap-3 px-3 py-2 rounded-xl transition-all whitespace-nowrap border",
+                      location.pathname === "/flow-architecture"
+                        ? "bg-blue-600 border-blue-400/60 text-white font-bold"
+                        : "border-transparent text-slate-300/85 hover:bg-slate-800/90 hover:text-white font-semibold"
+                    )}
+                  >
+                    <GitBranch className="h-4 w-4 shrink-0 text-amber-400" />
+                    <span className="text-xs tracking-wide">FLOW ARCHITECTURE</span>
+                  </Link>
                   <Link
                     to="/dynamic-routing"
                     onClick={closeSidebarOnMobile}
