@@ -951,16 +951,6 @@ export default function Layout() {
             >
               {isDarkMode ? <Sun size={19} className="text-amber-400" /> : <Moon size={19} />}
             </button>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 hover:border-rose-600 transition-colors cursor-pointer shrink-0"
-              aria-label="Log out"
-              title="Log out"
-            >
-              <LogOut size={15} className="shrink-0" />
-              <span>Log out</span>
-            </button>
             <div className="flex flex-col items-end hidden sm:flex">
               <p className="text-xs text-slate-400">Real Time</p>
               <p className="text-sm font-mono font-medium text-blue-600 text-right tabular-nums">
