@@ -129,7 +129,7 @@ export function evaluateExcelFormula(rawInput: string): {
   steps: string;
 } | null {
   const trimmed = String(rawInput || '').trim();
-  const fnPattern = /^=?\s*(SUM|AVERAGE|AVG|MIN|MAX|COUNT|ROUND|PCT|PERCENT|VAR|VARIANCE|DIFF|CHEM|OWG|BDOT|BDWAGE|EFF|KNITCONS)\s*\((.*)\)\s*$/i;
+  const fnPattern = /^=?\s*(SUM|AVERAGE|AVG|MEDIAN|MIN|MAX|COUNT|ROUND|ABS|SQRT|POWER|PCT|PERCENT|VAR|VARIANCE|DIFF|CHEM|OWG|BDOT|BDWAGE|EFF|DHU|CMT|SMV|KNITCONS)\s*\((.*)\)\s*$/i;
   const fnMatch = trimmed.match(fnPattern);
 
   if (fnMatch) {
@@ -157,6 +157,13 @@ export function evaluateExcelFormula(rawInput: string): {
         value = nums.reduce((a, b) => a + b, 0) / nums.length;
         steps = `=${fnName}(${nums.join(', ')}) = ${nums.reduce((a, b) => a + b, 0)} / ${nums.length} = ${Number(value.toFixed(2))}`;
         break;
+      case 'MEDIAN': {
+        const sorted = [...nums].sort((a, b) => a - b);
+        const mid = Math.floor(sorted.length / 2);
+        value = sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+        steps = `=MEDIAN(${nums.join(', ')}) = ${Number(value.toFixed(2))}`;
+        break;
+      }
       case 'MIN':
         value = Math.min(...nums);
         steps = `=MIN(${nums.join(', ')}) = ${value}`;
@@ -176,6 +183,18 @@ export function evaluateExcelFormula(rawInput: string): {
         steps = `=ROUND(${nums[0]}, ${dec}) = ${value}`;
         break;
       }
+      case 'ABS':
+        value = Math.abs(nums[0]);
+        steps = `=ABS(${nums[0]}) = ${value}`;
+        break;
+      case 'SQRT':
+        value = nums[0] < 0 ? 0 : Number(Math.sqrt(nums[0]).toFixed(4));
+        steps = `=SQRT(${nums[0]}) = ${value}`;
+        break;
+      case 'POWER':
+        value = Number(Math.pow(nums[0], nums[1] ?? 1).toFixed(4));
+        steps = `=POWER(${nums[0]}, ${nums[1] ?? 1}) = ${value}`;
+        break;
       case 'PCT':
       case 'PERCENT': {
         const part = nums[0];
@@ -229,6 +248,28 @@ export function evaluateExcelFormula(rawInput: string): {
         const mins = nums[3] ?? 480;
         value = workers * mins === 0 ? 0 : Number((((pcs * sam) / (workers * mins)) * 100).toFixed(2));
         steps = `=((${pcs} × ${sam}) / (${workers} × ${mins})) × 100 = ${value}% Efficiency`;
+        break;
+      }
+      case 'DHU': {
+        const defects = nums[0];
+        const inspected = nums[1] ?? 100;
+        value = inspected === 0 ? 0 : Number(((defects / inspected) * 100).toFixed(2));
+        steps = `=(${defects} defects / ${inspected} inspected) × 100 = ${value} DHU`;
+        break;
+      }
+      case 'CMT': {
+        const smv = nums[0] ?? 12;
+        const cpm = nums[1] ?? 0.048;
+        const eff = nums[2] ?? 65;
+        value = eff === 0 ? 0 : Number(((smv * cpm) / (eff / 100)).toFixed(3));
+        steps = `=(${smv} SMV × $${cpm} CPM) / (${eff}% eff) = $${value} CMT/pc`;
+        break;
+      }
+      case 'SMV': {
+        const basicMin = nums[0] ?? 0;
+        const allow = nums[1] ?? 15;
+        value = Number((basicMin * (1 + allow / 100)).toFixed(3));
+        steps = `=${basicMin} Basic Min × (1 + ${allow}% allowance) = ${value} SMV`;
         break;
       }
       case 'KNITCONS': {
@@ -646,6 +687,26 @@ export const DEFAULT_SUPPORT_KNOWLEDGE: SupportKnowledgeRule[] = [
     usageCount: 0,
     createdBy: 'system',
     createdAt: '2026-11-18T00:00:00.000Z'
+  },
+  {
+    id: 'skill-rowzero-engine',
+    trigger: 'rowzero, pivot, parquet, jsonl, big data, spreadsheet, data table, computed column',
+    ruleText: 'Use RowZero Studio (/rowzero-studio) for high-scale virtualized Data Tables, Parquet/JSONL/CSV/XLSX import & export, computed columns, and live reactive Compact/Tabular/Data-Table Pivot Tables synced to ERP datasets.',
+    category: 'formula',
+    confidenceScore: 100,
+    usageCount: 0,
+    createdBy: 'system',
+    createdAt: '2026-11-26T00:00:00.000Z'
+  },
+  {
+    id: 'skill-sia-free-db',
+    trigger: 'sia, sia storage, free database, 50gb, decentralized backup, company vault, s3d',
+    ruleText: 'Use Sia Storage Free 50GB Multi-Company DB Vault (Admin -> Sia Cloud) to store AES-256-GCM encrypted company ERP database snapshots per client implementation via Sia s3d/renterd S3 gateway configured in server environment variables.',
+    category: 'terminology',
+    confidenceScore: 100,
+    usageCount: 0,
+    createdBy: 'system',
+    createdAt: '2026-11-26T00:00:00.000Z'
   },
   ...INDUSTRIAL_SUPPORT_KNOWLEDGE
 ];

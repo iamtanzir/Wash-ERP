@@ -108,6 +108,36 @@ import {
   createSewingLineLog,
   deleteSewingLineLog,
 } from "../src/server/reportRegisterEngine.js";
+import {
+  listRowZeroDatasetsForUser,
+  loadRowZeroDatasetForUser,
+} from "../src/server/rowZeroDatasetService.js";
+import {
+  readRowZeroApiEnv,
+  INDUSTRIAL_DATASET_PRESETS,
+  fetchExternalRowZeroDataset,
+  commitRowZeroDatasetToErp,
+} from "../src/server/rowZeroApiService.js";
+import {
+  SIA_FREE_TIER_QUOTA_BYTES,
+  readSiaEnvConfig,
+  normalizeCompanySlug,
+  isValidCompanySlug,
+  isValidSnapshotId,
+  collectErpDatabaseForSia,
+  restoreErpDatabaseFromSia,
+  encryptCompanyDbSnapshot,
+  decryptCompanyDbSnapshot,
+  uploadObjectToSiaS3,
+  downloadObjectFromSiaS3,
+  deleteObjectFromSiaS3,
+  testSiaS3Connection,
+  listObjectsInSiaS3,
+  buildSiaFreeSetupTemplates,
+  type SiaCompanyVault,
+  type SiaSnapshotRecord,
+  type EncryptedSiaEnvelope,
+} from "../src/server/siaStorageService.js";
 
 export interface Env {
   DB: D1Database;
@@ -115,6 +145,14 @@ export interface Env {
   JWT_SECRET?: string;
   DATABASE_MODE?: string;
   ERP_DEPLOYMENT_MODE?: string;
+  SIA_S3_ENDPOINT?: string;
+  SIA_S3_BUCKET?: string;
+  SIA_S3_REGION?: string;
+  SIA_S3_ACCESS_KEY?: string;
+  SIA_S3_SECRET_KEY?: string;
+  SIA_ENCRYPTION_PASSPHRASE?: string;
+  ROWZERO_API_BASE_URL?: string;
+  ROWZERO_API_KEY?: string;
 }
 
 interface AuthedUser {
@@ -2201,6 +2239,460 @@ app.post("/api/db/batch/:collection", requireAuth, async (c) => {
   const items = Array.isArray(body) ? body : Array.isArray(body?.items) ? body.items : [];
   const count = await db.batchSetDocs(collection, items);
   return c.json({ success: true, count });
+});
+
+// ============================================================================
+// ROWZERO STUDIO — LIVE RBAC-SCOPED ERP DATASETS (Cloudflare Worker)
+// ============================================================================
+app.get("/api/rowzero/datasets", requireAuth, async (c) => {
+  const user = c.get("user");
+  const db = c.get("db");
+  const datasets = await listRowZeroDatasetsForUser(db, user);
+  return c.json({ datasets, generatedAt: new Date().toISOString() });
+});
+
+app.get("/api/rowzero/dataset/:key", requireAuth, async (c) => {
+  const key = String(c.req.param("key") || "").trim();
+  if (!/^[a-z0-9_-]{2,64}$/.test(key)) {
+    return c.json({ error: "Invalid dataset key" }, 400);
+  }
+  const loaded = await loadRowZeroDatasetForUser(c.get("db"), c.get("user"), key);
+  if (!loaded) {
+    return c.json({ error: "Dataset not found or access restricted" }, 404);
+  }
+  return c.json(loaded);
+});
+
+app.get("/api/rowzero/status", requireAuth, async (c) => {
+  const cfg = readRowZeroApiEnv({
+    ROWZERO_API_BASE_URL: c.env.ROWZERO_API_BASE_URL,
+    ROWZERO_API_KEY: c.env.ROWZERO_API_KEY,
+  });
+  return c.json({
+    isApiConfigured: cfg.isApiConfigured,
+    baseUrl: cfg.baseUrl,
+    supportedFormats: ["PARQUET", "JSONL", "CSV", "TSV", "XLSX", "JSON"],
+  });
+});
+
+app.get("/api/rowzero/presets", requireAuth, async (c) => {
+  return c.json({
+    presets: INDUSTRIAL_DATASET_PRESETS.map((p) => ({
+      id: p.id,
+      name: p.name,
+      category: p.category,
+      recommendedErpTable: p.recommendedErpTable,
+      description: p.description,
+      rowCount: p.rows.length,
+      columnCount: p.columns.length,
+    })),
+  });
+});
+
+app.post("/api/rowzero/import-api", requireAuth, async (c) => {
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    const mode = String(body?.mode || "preset") as "workbook" | "url" | "preset";
+    if (mode !== "workbook" && mode !== "url" && mode !== "preset") {
+      return c.json({ error: "Invalid import mode" }, 400);
+    }
+    const envCfg = readRowZeroApiEnv({
+      ROWZERO_API_BASE_URL: c.env.ROWZERO_API_BASE_URL,
+      ROWZERO_API_KEY: c.env.ROWZERO_API_KEY,
+    });
+    const dataset = await fetchExternalRowZeroDataset({
+      mode,
+      workbookId: body?.workbookId,
+      tableId: body?.tableId,
+      remoteUrl: body?.remoteUrl,
+      presetId: body?.presetId,
+      env: envCfg,
+    });
+    return c.json(dataset);
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to import dataset via RowZero API" }, 400);
+  }
+});
+
+app.post("/api/rowzero/commit-erp", requireAuth, async (c) => {
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    const targetTable = String(body?.targetTable || "rowzero_imported_datasets") as any;
+    const datasetName = String(body?.datasetName || "RowZero_Imported_Dataset").trim().slice(0, 100);
+    const rows = Array.isArray(body?.rows) ? body.rows : [];
+    const columns = Array.isArray(body?.columns) ? body.columns : [];
+    const result = await commitRowZeroDatasetToErp({
+      db: c.get("db"),
+      user: c.get("user"),
+      targetTable,
+      datasetName,
+      rows,
+      columns,
+    });
+    return c.json(result, 201);
+  } catch (err: any) {
+    const msg = String(err?.message || "Failed to commit dataset into ERP");
+    const status = msg.toLowerCase().includes("permission") ? 403 : 400;
+    return c.json({ error: msg }, status);
+  }
+});
+
+// ============================================================================
+// SIA STORAGE FREE 50GB MULTI-COMPANY ENCRYPTED DB VAULT (Cloudflare Worker)
+// ============================================================================
+function readWorkerSiaConfig(env: Env) {
+  return readSiaEnvConfig({
+    SIA_S3_ENDPOINT: env.SIA_S3_ENDPOINT,
+    SIA_S3_BUCKET: env.SIA_S3_BUCKET,
+    SIA_S3_REGION: env.SIA_S3_REGION,
+    SIA_S3_ACCESS_KEY: env.SIA_S3_ACCESS_KEY,
+    SIA_S3_SECRET_KEY: env.SIA_S3_SECRET_KEY,
+    SIA_ENCRYPTION_PASSPHRASE: env.SIA_ENCRYPTION_PASSPHRASE,
+  });
+}
+
+app.get("/api/sia/status", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (!isSuperAdminUser(user)) return c.json({ error: "Super Admin access required" }, 403);
+  const db = c.get("db");
+  const envCfg = readWorkerSiaConfig(c.env);
+
+  let companies = (await db.getDocs("sia_company_vaults").catch(() => [])) as SiaCompanyVault[];
+  if (companies.length === 0) {
+    const def: SiaCompanyVault = {
+      id: "primary-erp-company",
+      companyName: "Primary RMG Factory ERP",
+      companySlug: "primary-erp-company",
+      contactEmail: "",
+      industryScope: "Full Vertical RMG (Textile + Garments + Print + Wash + Logistics)",
+      siaBucketPrefix: "companies/primary-erp-company/db/",
+      quotaGb: 50,
+      usedBytes: 0,
+      snapshotCount: 0,
+      lastSyncedAt: null,
+      storageMode: envCfg.isLiveCloudConfigured ? "sia-s3-cloud" : "local-encrypted-vault",
+      createdAt: new Date().toISOString(),
+      createdBy: user.username,
+    };
+    await db.setDoc("sia_company_vaults", def.id, def);
+    companies = [def];
+  }
+
+  const snapshots = ((await db.getDocs("sia_snapshots").catch(() => [])) as SiaSnapshotRecord[])
+    .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+
+  const usedMap = new Map<string, { bytes: number; count: number; last: string | null }>();
+  for (const s of snapshots) {
+    const cur = usedMap.get(s.companySlug) || { bytes: 0, count: 0, last: null };
+    cur.bytes += Number(s.encryptedBytes || 0);
+    cur.count += 1;
+    if (!cur.last || s.createdAt > cur.last) cur.last = s.createdAt;
+    usedMap.set(s.companySlug, cur);
+  }
+
+  const enriched = companies.map((comp) => {
+    const st = usedMap.get(comp.companySlug);
+    return {
+      ...comp,
+      usedBytes: st?.bytes || 0,
+      snapshotCount: st?.count || 0,
+      lastSyncedAt: st?.last || comp.lastSyncedAt || null,
+      storageMode: envCfg.isLiveCloudConfigured ? "sia-s3-cloud" : "local-encrypted-vault",
+    };
+  });
+
+  const totalUsedBytes = snapshots.reduce((sum, s) => sum + Number(s.encryptedBytes || 0), 0);
+  const firstSlug = enriched[0]?.companySlug || "primary-erp-company";
+
+  return c.json({
+    status: {
+      isLiveCloudConfigured: envCfg.isLiveCloudConfigured,
+      bucket: envCfg.bucket,
+      region: envCfg.region,
+      endpointConfigured: Boolean(envCfg.endpoint),
+      encryptionConfigured: Boolean(envCfg.encryptionPassphrase),
+      freeTierQuotaGb: SIA_FREE_TIER_QUOTA_BYTES / (1024 * 1024 * 1024),
+      companiesCount: enriched.length,
+      snapshotsCount: snapshots.length,
+      totalUsedBytes,
+    },
+    companies: enriched,
+    snapshots,
+    templates: buildSiaFreeSetupTemplates(firstSlug, envCfg.bucket),
+  });
+});
+
+app.post("/api/sia/companies", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (!isSuperAdminUser(user)) return c.json({ error: "Super Admin access required" }, 403);
+  const body = await c.req.json().catch(() => ({}));
+  const companyName = String(body?.companyName || "").trim();
+  if (companyName.length < 2 || companyName.length > 100) {
+    return c.json({ error: "Company name must be 2–100 characters" }, 400);
+  }
+  const companySlug = normalizeCompanySlug(body?.companySlug || companyName);
+  if (!isValidCompanySlug(companySlug)) {
+    return c.json({ error: "Invalid company slug" }, 400);
+  }
+  const envCfg = readWorkerSiaConfig(c.env);
+  const company: SiaCompanyVault = {
+    id: companySlug,
+    companyName,
+    companySlug,
+    contactEmail: String(body?.contactEmail || "").trim().slice(0, 120),
+    industryScope: String(body?.industryScope || "RMG Full ERP Implementation").trim().slice(0, 160),
+    siaBucketPrefix: `companies/${companySlug}/db/`,
+    quotaGb: 50,
+    usedBytes: 0,
+    snapshotCount: 0,
+    lastSyncedAt: null,
+    storageMode: envCfg.isLiveCloudConfigured ? "sia-s3-cloud" : "local-encrypted-vault",
+    createdAt: new Date().toISOString(),
+    createdBy: user.username,
+  };
+  await c.get("db").setDoc("sia_company_vaults", companySlug, company);
+  return c.json({ success: true, company }, 201);
+});
+
+app.delete("/api/sia/companies/:slug", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (!isSuperAdminUser(user)) return c.json({ error: "Super Admin access required" }, 403);
+  const slug = String(c.req.param("slug") || "").trim();
+  if (!isValidCompanySlug(slug)) return c.json({ error: "Invalid company slug" }, 400);
+  await c.get("db").deleteDoc("sia_company_vaults", slug);
+  return c.json({ success: true });
+});
+
+app.post("/api/sia/snapshots/create", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (!isSuperAdminUser(user)) return c.json({ error: "Super Admin access required" }, 403);
+  const db = c.get("db");
+  const body = await c.req.json().catch(() => ({}));
+  const companySlug = normalizeCompanySlug(body?.companySlug || "primary-erp-company");
+  if (!isValidCompanySlug(companySlug)) return c.json({ error: "Invalid company slug" }, 400);
+
+  const company = (await db.getDoc("sia_company_vaults", companySlug).catch(() => null)) as SiaCompanyVault | null;
+  const companyName = company?.companyName || companySlug;
+  const envCfg = readWorkerSiaConfig(c.env);
+  const snapshotId = `sia_${companySlug}_${Date.now()}`;
+  const fileName = `${snapshotId}.sia.enc.json`;
+  const objectKey = `companies/${companySlug}/db/${fileName}`;
+
+  const { collectionsData, collectionSummary } = await collectErpDatabaseForSia(db);
+  const encrypted = await encryptCompanyDbSnapshot({
+    companySlug,
+    companyName,
+    snapshotId,
+    collectionsData,
+    passphrase: envCfg.encryptionPassphrase,
+  });
+
+  await db.setDoc("sia_snapshot_blobs", snapshotId, {
+    id: snapshotId,
+    companySlug,
+    envelopeJson: encrypted.envelopeJson,
+    createdAt: encrypted.envelope.createdAt,
+  });
+
+  let uploadedToLiveSia = false;
+  let warning: string | undefined;
+  if (envCfg.isLiveCloudConfigured) {
+    const uploadRes = await uploadObjectToSiaS3(envCfg, objectKey, encrypted.envelopeJson);
+    if (uploadRes.ok) {
+      uploadedToLiveSia = true;
+    } else {
+      warning = `Saved in encrypted vault; Sia S3 Gateway upload failed (${uploadRes.error || uploadRes.status}).`;
+    }
+  }
+
+  const record: SiaSnapshotRecord = {
+    id: snapshotId,
+    companySlug,
+    companyName,
+    objectKey,
+    fileName,
+    createdAt: encrypted.envelope.createdAt,
+    createdBy: user.username,
+    plainBytes: encrypted.plainBytes,
+    encryptedBytes: encrypted.encryptedBytes,
+    sha256: encrypted.envelope.integrity.plainSha256,
+    totalRecords: encrypted.totalRecords,
+    collectionsCount: Object.keys(collectionSummary).length,
+    collectionSummary,
+    storageTarget: uploadedToLiveSia ? "sia-s3-cloud" : "local-encrypted-vault",
+    encryptionAlgo: "AES-256-GCM",
+    status: uploadedToLiveSia ? "synced" : "staged-local",
+    notes: String(body?.notes || "").trim().slice(0, 240),
+  };
+
+  await db.setDoc("sia_snapshots", snapshotId, record);
+  return c.json({ success: true, snapshot: record, uploadedToLiveSia, warning }, 201);
+});
+
+app.get("/api/sia/snapshots/:id/download", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (!isSuperAdminUser(user)) return c.json({ error: "Super Admin access required" }, 403);
+  const snapshotId = String(c.req.param("id") || "").trim();
+  if (!isValidSnapshotId(snapshotId)) return c.json({ error: "Invalid snapshot ID" }, 400);
+  const db = c.get("db");
+  const record = (await db.getDoc("sia_snapshots", snapshotId).catch(() => null)) as SiaSnapshotRecord | null;
+  if (!record) return c.json({ error: "Snapshot not found" }, 404);
+
+  let content: string | null = null;
+  const blobDoc = (await db.getDoc("sia_snapshot_blobs", snapshotId).catch(() => null)) as any;
+  if (blobDoc?.envelopeJson) {
+    content = String(blobDoc.envelopeJson);
+  } else {
+    const envCfg = readWorkerSiaConfig(c.env);
+    if (envCfg.isLiveCloudConfigured) {
+      const dl = await downloadObjectFromSiaS3(envCfg, record.objectKey);
+      if (dl.ok && dl.text) content = dl.text;
+    }
+  }
+  if (!content) return c.json({ error: "Encrypted snapshot payload not found" }, 404);
+
+  return new Response(content, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${record.fileName}"`,
+    },
+  });
+});
+
+app.post("/api/sia/snapshots/:id/restore", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (!isSuperAdminUser(user)) return c.json({ error: "Super Admin access required" }, 403);
+  const snapshotId = String(c.req.param("id") || "").trim();
+  if (!isValidSnapshotId(snapshotId)) return c.json({ error: "Invalid snapshot ID" }, 400);
+  const db = c.get("db");
+  const record = (await db.getDoc("sia_snapshots", snapshotId).catch(() => null)) as SiaSnapshotRecord | null;
+  if (!record) return c.json({ error: "Snapshot not found" }, 404);
+
+  const envCfg = readWorkerSiaConfig(c.env);
+  let rawText: string | null = null;
+  if (record.storageTarget === "sia-s3-cloud" && envCfg.isLiveCloudConfigured) {
+    const dl = await downloadObjectFromSiaS3(envCfg, record.objectKey);
+    if (dl.ok && dl.text) rawText = dl.text;
+  }
+  if (!rawText) {
+    const blobDoc = (await db.getDoc("sia_snapshot_blobs", snapshotId).catch(() => null)) as any;
+    if (blobDoc?.envelopeJson) rawText = String(blobDoc.envelopeJson);
+  }
+  if (!rawText) return c.json({ error: "Encrypted snapshot payload not found" }, 404);
+
+  const envelope = JSON.parse(rawText) as EncryptedSiaEnvelope;
+  const { collections, verifiedSha256 } = await decryptCompanyDbSnapshot(envelope, envCfg.encryptionPassphrase);
+  const restored = await restoreErpDatabaseFromSia(db, collections);
+  return c.json({ success: true, snapshotId, companySlug: record.companySlug, verifiedSha256, ...restored });
+});
+
+app.post("/api/sia/backup-state", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (!isSuperAdminUser(user)) return c.json({ error: "Super Admin access required" }, 403);
+  const db = c.get("db");
+  const body = await c.req.json().catch(() => ({}));
+  const companySlug = normalizeCompanySlug(body?.companySlug || "primary-erp-company");
+  if (!isValidCompanySlug(companySlug)) return c.json({ error: "Invalid company slug" }, 400);
+
+  const company = (await db.getDoc("sia_company_vaults", companySlug).catch(() => null)) as SiaCompanyVault | null;
+  const companyName = company?.companyName || "Primary RMG Factory ERP";
+  const envCfg = readWorkerSiaConfig(c.env);
+  const snapshotId = `sia_dr_${companySlug}_${Date.now()}`;
+  const fileName = `${snapshotId}.sia.enc.json`;
+  const objectKey = `companies/${companySlug}/disaster-recovery/${fileName}`;
+
+  const { collectionsData, collectionSummary } = await collectErpDatabaseForSia(db);
+  const encrypted = await encryptCompanyDbSnapshot({
+    companySlug,
+    companyName,
+    snapshotId,
+    collectionsData,
+    passphrase: envCfg.encryptionPassphrase,
+  });
+
+  await db.setDoc("sia_snapshot_blobs", snapshotId, {
+    id: snapshotId,
+    companySlug,
+    envelopeJson: encrypted.envelopeJson,
+    createdAt: encrypted.envelope.createdAt,
+  });
+
+  let uploadedToLiveSia = false;
+  let s3Error: string | undefined;
+  let warning: string | undefined;
+  if (envCfg.isLiveCloudConfigured) {
+    const uploadRes = await uploadObjectToSiaS3(envCfg, objectKey, encrypted.envelopeJson);
+    if (uploadRes.ok) {
+      uploadedToLiveSia = true;
+    } else {
+      s3Error = uploadRes.error || `HTTP ${uploadRes.status}`;
+      warning = `Serialized & encrypted locally; Sia S3 bucket upload returned an error (${s3Error}).`;
+    }
+  } else {
+    warning = "Serialized & encrypted in AES-256 vault. Set SIA_S3_* secrets in Cloudflare Worker to upload directly to an S3-compatible Sia bucket.";
+  }
+
+  const record: SiaSnapshotRecord = {
+    id: snapshotId,
+    companySlug,
+    companyName,
+    objectKey,
+    fileName,
+    createdAt: encrypted.envelope.createdAt,
+    createdBy: user.username,
+    plainBytes: encrypted.plainBytes,
+    encryptedBytes: encrypted.encryptedBytes,
+    sha256: encrypted.envelope.integrity.plainSha256,
+    totalRecords: encrypted.totalRecords,
+    collectionsCount: Object.keys(collectionSummary).length,
+    collectionSummary,
+    storageTarget: uploadedToLiveSia ? "sia-s3-cloud" : "local-encrypted-vault",
+    encryptionAlgo: "AES-256-GCM",
+    status: uploadedToLiveSia ? "synced" : "staged-local",
+    notes: String(body?.notes || "Full Application State Disaster Recovery Backup").trim().slice(0, 240),
+  };
+
+  await db.setDoc("sia_snapshots", snapshotId, record);
+  return c.json({ success: true, snapshot: record, uploadedToLiveSia, s3Error, warning }, 201);
+});
+
+app.post("/api/sia/test-connection", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (!isSuperAdminUser(user)) return c.json({ error: "Super Admin access required" }, 403);
+  const envCfg = readWorkerSiaConfig(c.env);
+  const result = await testSiaS3Connection(envCfg);
+  return c.json(result);
+});
+
+app.get("/api/sia/s3-objects", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (!isSuperAdminUser(user)) return c.json({ error: "Super Admin access required" }, 403);
+  const rawPrefix = String(c.req.query("prefix") || "companies/").trim();
+  if (rawPrefix.includes("..") || !/^[a-zA-Z0-9/_-]{0,120}$/.test(rawPrefix)) {
+    return c.json({ error: "Invalid S3 prefix" }, 400);
+  }
+  const envCfg = readWorkerSiaConfig(c.env);
+  const result = await listObjectsInSiaS3(envCfg, rawPrefix);
+  return c.json({ ...result, bucket: envCfg.bucket });
+});
+
+app.delete("/api/sia/snapshots/:id", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (!isSuperAdminUser(user)) return c.json({ error: "Super Admin access required" }, 403);
+  const snapshotId = String(c.req.param("id") || "").trim();
+  if (!isValidSnapshotId(snapshotId)) return c.json({ error: "Invalid snapshot ID" }, 400);
+  const db = c.get("db");
+  const record = (await db.getDoc("sia_snapshots", snapshotId).catch(() => null)) as SiaSnapshotRecord | null;
+  if (record?.storageTarget === "sia-s3-cloud") {
+    const envCfg = readWorkerSiaConfig(c.env);
+    if (envCfg.isLiveCloudConfigured) {
+      await deleteObjectFromSiaS3(envCfg, record.objectKey);
+    }
+  }
+  await db.deleteDoc("sia_snapshot_blobs", snapshotId).catch(() => {});
+  await db.deleteDoc("sia_snapshots", snapshotId);
+  return c.json({ success: true });
 });
 
 // ============================================================================

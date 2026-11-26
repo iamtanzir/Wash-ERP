@@ -37,6 +37,8 @@ import {
   ChevronRight,
   ShoppingBag,
   Calendar,
+  Table2,
+  Cloud,
 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { useAuth } from "../contexts/AuthContext";
@@ -125,6 +127,7 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
     { name: "ORDER BOOKING (13-STAGE)", href: "/order-booking", icon: ShoppingBag, desc: "Order Booking & Master ERP", module: "core" },
     { name: "MASTER PLAN & TNA", href: "/proactive-plan?unit=all", icon: Calendar, desc: "Cross-Unit Order Flow, 30/31d TNA & Shipment Follow-Up", module: "core" },
     { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "Fabric, Production, Wash, Sewing NPT/HP/EOD & Logistics", module: "core" },
+    { name: "ROWZERO STUDIO", href: "/rowzero-studio", icon: Table2, desc: "Big-Data Spreadsheet, Parquet/JSONL Import & Live Pivots", module: "core" },
     { name: "CORE UNIT HUB", href: "/erp-suite/core", icon: Building2, desc: "Core & Shared Modules", module: "core" },
     { name: "MASTER DATA", href: "/erp-suite/core?sub=core-master-data", icon: Database, desc: "Company, Branch, Item & Supplier registry", module: "core" },
     { name: "HR & PAYROLL", href: "/erp-suite/core?sub=core-hr", icon: Users, desc: "Headcount, attendance & payroll", module: "core" },
@@ -196,6 +199,7 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
     { name: "ORDER BOOKING", href: "/order-booking", icon: ShoppingBag, desc: "Order Booking & Master ERP", module: "shared" },
     { name: "MASTER PLAN & TNA", href: "/proactive-plan?unit=all", icon: Calendar, desc: "Cross-Unit Order Flow, 30/31d TNA & Shipment Follow-Up", module: "shared" },
     { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "All-Factory 12-Report Register & Sewing Efficiency", module: "shared" },
+    { name: "ROWZERO STUDIO", href: "/rowzero-studio", icon: Table2, desc: "Big-Data Spreadsheet, Parquet/JSONL & Reactive Pivots", module: "shared" },
     { name: "WORKFLOW ENGINE", href: "/erp-suite/shared?sub=shared-workflow", icon: GitBranch, desc: "Cross-unit approval queue", module: "shared" },
     { name: "AUDIT & NOTIFICATION", href: "/erp-suite/shared?sub=shared-audit", icon: ClipboardCheck, desc: "Stock, Cost & Handoff audit trail", module: "shared" },
     { name: "REPORT ENGINE", href: "/erp-suite/shared?sub=shared-reports", icon: FileText, desc: "Consolidated KPI rollup & CSV export", module: "shared" },
@@ -343,6 +347,8 @@ export default function Layout() {
         { name: "ERP SYSTEM - FLOW", href: "/erp-suite", icon: FolderTree, desc: "ERP Flow Overview", module: "overview" },
         { name: "ERP FLOW CHART", href: "/flow-architecture", icon: GitBranch, desc: "Flow & Sequence Diagrams", module: "overview" },
         { name: "ROUTING STUDIO", href: "/dynamic-routing", icon: Workflow, desc: "Dynamic Routing Studio", module: "overview" },
+        { name: "ROWZERO STUDIO", href: "/rowzero-studio", icon: Table2, desc: "Big-Data Grid, Formulas & Pivots", module: "overview" },
+        { name: "SIA FREE DB (50GB)", href: "/admin?tab=sia", icon: Cloud, desc: "Free 50GB Encrypted Multi-Company DB Vault", module: "overview" },
         { name: "ADMIN & DB", href: "/admin", icon: ShieldCheck, desc: "Users, Roles & Database", module: "overview" },
         { name: "ERP HUB", href: "/open-erp", icon: Globe, desc: "External ERP Bridge", module: "overview" }
       );
@@ -438,6 +444,7 @@ export default function Layout() {
       case "/hm-tod": return "Working Matrix";
       case "/proactive-plan": return "Planning & TNA";
       case "/report-register": return "Report Register";
+      case "/rowzero-studio": return "RowZero Studio";
       case "/iot-tracking": return "IoT Tracking";
       case "/erp-tools": return "ERP Tools";
       case "/order-booking": return "Order Booking";
@@ -588,6 +595,21 @@ export default function Layout() {
               </Link>
 
               <Link
+                to="/rowzero-studio"
+                onClick={closeSidebarOnMobile}
+                onMouseEnter={() => prefetchRoute("/rowzero-studio")}
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2 rounded-xl transition-all whitespace-nowrap border",
+                  location.pathname === "/rowzero-studio"
+                    ? "bg-blue-600 border-blue-400/60 text-white font-bold"
+                    : "border-transparent text-slate-300/85 hover:bg-slate-800/90 hover:text-white font-semibold"
+                )}
+              >
+                <Table2 className="h-4 w-4 shrink-0 text-sky-400" />
+                <span className="text-xs tracking-wide">ROWZERO STUDIO</span>
+              </Link>
+
+              <Link
                 to="/erp-suite"
                 onClick={closeSidebarOnMobile}
                 onMouseEnter={() => prefetchRoute("/erp-suite")}
@@ -624,11 +646,12 @@ export default function Layout() {
               {[
                 { name: "ERP FLOW", href: "/flow-architecture", icon: GitBranch },
                 { name: "ROUTING STUDIO", href: "/dynamic-routing", icon: Workflow },
+                { name: "SIA FREE DB (50GB)", href: "/admin?tab=sia", icon: Cloud },
                 { name: "USERS", href: "/module-users", icon: Users },
                 { name: "ADMIN", href: "/admin", icon: ShieldCheck },
                 { name: "ERP HUB", href: "/open-erp", icon: Globe },
               ].map((item) => {
-                const isActive = location.pathname === item.href;
+                const isActive = isNavItemActive(item.href);
                 return (
                   <Link
                     key={item.href}

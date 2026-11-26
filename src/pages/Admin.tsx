@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { 
   Users, UserPlus, Shield, UserMinus, ShieldAlert, CheckCircle2, 
   KeyRound, User, Eye, EyeOff, Server, HardDrive, Cloud, Download, 
@@ -63,13 +63,28 @@ import ParquetStoragePanel from "../components/ParquetStoragePanel";
 import EnterpriseOpsSuite from "../components/EnterpriseOpsSuite";
 import AccessBackupPanel from "../components/AccessBackupPanel";
 import CloudflareDeployHub from "../components/CloudflareDeployHub";
+import { triggerBackupToSia } from "../lib/siaStorage";
 
 export default function Admin() {
   const { user: currentUser, isAdmin } = useAuth();
   const isSuperAdmin = currentUser?.username?.toLowerCase() === "tanzirerp" || currentUser?.role === "super_admin";
   
+  const [searchParams] = useSearchParams();
   // Navigation Tabs: 'setup' | 'cloudflare' | 'access' | 'online' | 'users' | 'hosting' | 'gdrive' | 'database' | 'sia' | 'cli' | 'aion' | 'ops'
-  const [activeTab, setActiveTab] = useState<"setup" | "cloudflare" | "access" | "online" | "users" | "hosting" | "gdrive" | "database" | "sia" | "cli" | "aion" | "ops">("setup");
+  const [activeTab, setActiveTab] = useState<"setup" | "cloudflare" | "access" | "online" | "users" | "hosting" | "gdrive" | "database" | "sia" | "cli" | "aion" | "ops">(() => {
+    const q = searchParams.get("tab");
+    if (q === "sia" || q === "database" || q === "setup" || q === "cloudflare" || q === "access" || q === "users" || q === "hosting") {
+      return q;
+    }
+    return "setup";
+  });
+
+  useEffect(() => {
+    const q = searchParams.get("tab");
+    if (q === "sia" || q === "database" || q === "setup" || q === "cloudflare" || q === "access" || q === "users" || q === "hosting") {
+      setActiveTab(q);
+    }
+  }, [searchParams]);
 
   // Users State
   const [users, setUsers] = useState<UserRecord[]>([]);
@@ -123,6 +138,31 @@ export default function Admin() {
   const [tursoToken, setTursoToken] = useState("");
   const [showTursoToken, setShowTursoToken] = useState(false);
   const [savingTurso, setSavingTurso] = useState(false);
+  const [backingUpToSia, setBackingUpToSia] = useState(false);
+
+  const handleQuickBackupToSia = async () => {
+    setBackingUpToSia(true);
+    try {
+      const res = await triggerBackupToSia(
+        "primary-erp-company",
+        "Admin Control Full Application State Disaster Recovery Backup"
+      );
+      setActiveTab("sia");
+      if (res.uploadedToLiveSia) {
+        toast.success(
+          `Backup to Sia completed! Serialized ${res.snapshot.totalRecords.toLocaleString()} records & uploaded to S3 bucket.`
+        );
+      } else if (res.warning) {
+        toast.warning(res.warning);
+      } else {
+        toast.success(`Backup to Sia encrypted ${res.snapshot.totalRecords.toLocaleString()} records.`);
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Backup to Sia failed");
+    } finally {
+      setBackingUpToSia(false);
+    }
+  };
 
   const generateQr = async (url: string) => {
     if (!url || !url.trim()) {
@@ -632,6 +672,18 @@ export default function Admin() {
 
         {isAdmin && (
           <div className="flex items-center gap-2.5 flex-wrap">
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={handleQuickBackupToSia}
+                disabled={backingUpToSia}
+                className="btn-neon-glass btn-neon-glass--emerald gap-2 px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 disabled:opacity-50"
+                title="Serialize current application state and upload encrypted disaster recovery archive to S3-compatible Sia Storage"
+              >
+                <Cloud size={16} className={backingUpToSia ? "animate-pulse" : ""} />
+                <span>{backingUpToSia ? "Backing up to Sia..." : "Backup to Sia"}</span>
+              </button>
+            )}
             <button
               onClick={() => setActiveTab("access")}
               className="btn-neon-glass btn-neon-glass--blue gap-2 px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0"
@@ -775,7 +827,7 @@ export default function Admin() {
           )}
         >
           <Cloud size={16} />
-          ⚡ Sia Cloud & Self-Hosted
+          Backup to Sia (S3 Disaster Recovery)
         </button>
 
         <button

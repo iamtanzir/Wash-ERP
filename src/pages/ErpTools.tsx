@@ -63,6 +63,13 @@ export default function ErpTools() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Link
+            to="/rowzero-studio"
+            className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-4 py-2.5 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <span>RowZero Big-Data Studio</span>
+            <ArrowUpRight size={13} />
+          </Link>
           <button
             type="button"
             onClick={() => setActiveTab("sam-smv")}
