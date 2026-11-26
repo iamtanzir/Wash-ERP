@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { formatNumber, formatDate } from "../lib/utils";
+import { authFetch } from "../lib/api";
 
 interface ErpItem {
   id?: string;
@@ -38,7 +39,7 @@ export default function ErpStock() {
   const { data: customFields = [] } = useQuery({
     queryKey: ["customFields"],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_custom_fields");
+      const res = await authFetch("/api/db/erp_custom_fields");
       if (!res.ok) return [];
       const all: any[] = await res.json();
       return all.filter(f => f.doctype === "item");
@@ -69,7 +70,7 @@ export default function ErpStock() {
   const { data: items = [], isLoading: loadingItems } = useQuery<ErpItem[]>({
     queryKey: ["erpItems"],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_items");
+      const res = await authFetch("/api/db/erp_items");
       if (!res.ok) return [];
       return res.json();
     }
@@ -78,7 +79,7 @@ export default function ErpStock() {
   const { data: ledgerEntries = [], isLoading: loadingLedger } = useQuery<StockEntry[]>({
     queryKey: ["stockLedger"],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_stock_ledger");
+      const res = await authFetch("/api/db/erp_stock_ledger");
       if (!res.ok) return [];
       return res.json();
     }
@@ -113,11 +114,15 @@ export default function ErpStock() {
   // Mutations
   const createItemMutation = useMutation({
     mutationFn: async (item: ErpItem) => {
-      const res = await fetch("/api/db/erp_items", {
+      const res = await authFetch("/api/db/erp_items", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(item)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to save stock item");
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -128,16 +133,21 @@ export default function ErpStock() {
       setOpeningStock(0);
       setValuationRate(0);
       setCustomFormVals({});
-    }
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to save stock item")
   });
 
   const createLedgerMutation = useMutation({
     mutationFn: async (entry: StockEntry) => {
-      const res = await fetch("/api/db/erp_stock_ledger", {
+      const res = await authFetch("/api/db/erp_stock_ledger", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(entry)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to post stock ledger entry");
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -146,7 +156,8 @@ export default function ErpStock() {
       setLedgItemCode("");
       setLedgQty(1);
       setLedgRemarks("");
-    }
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to post stock ledger entry")
   });
 
   const handleCreateItem = (e: React.FormEvent) => {

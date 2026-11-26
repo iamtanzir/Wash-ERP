@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, UserCheck, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { formatNumber, formatDate } from "../lib/utils";
+import { authFetch } from "../lib/api";
 
 interface Employee {
   id?: string;
@@ -35,7 +36,7 @@ export default function ErpHR() {
   const { data: customFields = [] } = useQuery({
     queryKey: ["customFields"],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_custom_fields");
+      const res = await authFetch("/api/db/erp_custom_fields");
       if (!res.ok) return [];
       const all: any[] = await res.json();
       return all.filter(f => f.doctype === "employee");
@@ -60,7 +61,7 @@ export default function ErpHR() {
   const { data: employees = [], isLoading: loadingEmployees } = useQuery<Employee[]>({
     queryKey: ["erpEmployees"],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_employees");
+      const res = await authFetch("/api/db/erp_employees");
       if (!res.ok) return [];
       return res.json();
     }
@@ -69,7 +70,7 @@ export default function ErpHR() {
   const { data: attendanceLogs = [], isLoading: loadingAttendance } = useQuery<Attendance[]>({
     queryKey: ["erpAttendance"],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_attendance");
+      const res = await authFetch("/api/db/erp_attendance");
       if (!res.ok) return [];
       return res.json();
     }
@@ -78,11 +79,15 @@ export default function ErpHR() {
   // Mutations
   const createEmployeeMutation = useMutation({
     mutationFn: async (emp: Employee) => {
-      const res = await fetch("/api/db/erp_employees", {
+      const res = await authFetch("/api/db/erp_employees", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(emp)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to save employee record");
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -93,23 +98,29 @@ export default function ErpHR() {
       setEmpDesg("");
       setEmpSalary(25000);
       setCustomFormVals({});
-    }
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to save employee record")
   });
 
   const postAttendanceMutation = useMutation({
     mutationFn: async (att: Attendance) => {
-      const res = await fetch("/api/db/erp_attendance", {
+      const res = await authFetch("/api/db/erp_attendance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(att)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to update attendance ledger");
+      }
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["erpAttendance"] });
       toast.success("Attendance ledger updated.");
       setAttEmpId("");
-    }
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to update attendance ledger")
   });
 
   const handleCreateEmployee = (e: React.FormEvent) => {

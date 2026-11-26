@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Play, Database, FileCode2, LayoutTemplate, Plus, Terminal, Search, Layers, Globe } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../contexts/AuthContext";
-import { api } from "../lib/api";
+import { api, authFetch } from "../lib/api";
 
 interface ApexApp {
   id?: string;
@@ -123,22 +123,24 @@ export default function ErpApex() {
   const { data: apps = [], isLoading: loadingApps } = useQuery<ApexApp[]>({
     queryKey: ["oracleApexApps"],
     queryFn: async () => {
-      const res = await fetch("/api/db/oracle_apex_apps");
+      const res = await authFetch("/api/db/oracle_apex_apps");
       if (!res.ok) return [];
       const data = await res.json();
 
       // Seed if empty
       if (data.length === 0) {
         const seedApps: ApexApp[] = [
-          { app_id: 101, name: "Wash Performance Dashboard", pages_count: 7, theme: "Universal Theme - 42", status: "Production", last_updated: new Date().toISOString() },
-          { app_id: 102, name: "Chemical inventory master", pages_count: 12, theme: "Universal Theme - 42", status: "Development", last_updated: new Date().toISOString() },
-          { app_id: 103, name: "Buyer Data Bank portal", pages_count: 4, theme: "Redwood Light - 45", status: "Development", last_updated: new Date().toISOString() }
+          { id: "apex-seed-101", app_id: 101, name: "Wash Performance Dashboard", pages_count: 7, theme: "Universal Theme - 42", status: "Production", last_updated: new Date().toISOString() },
+          { id: "apex-seed-102", app_id: 102, name: "Chemical inventory master", pages_count: 12, theme: "Universal Theme - 42", status: "Development", last_updated: new Date().toISOString() },
+          { id: "apex-seed-103", app_id: 103, name: "Buyer Data Bank portal", pages_count: 4, theme: "Redwood Light - 45", status: "Development", last_updated: new Date().toISOString() }
         ];
 
-        await fetch("/api/db/batch/oracle_apex_apps", {
+        await authFetch("/api/db/batch/oracle_apex_apps", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ items: seedApps })
+          body: JSON.stringify({
+            operations: seedApps.map((item) => ({ type: "set", id: item.id!, data: item }))
+          })
         });
         return seedApps;
       }
@@ -149,11 +151,15 @@ export default function ErpApex() {
   // Create App Mutation
   const createAppMutation = useMutation({
     mutationFn: async (app: ApexApp) => {
-      const res = await fetch("/api/db/oracle_apex_apps", {
+      const res = await authFetch("/api/db/oracle_apex_apps", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(app)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to compile APEX application");
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -161,7 +167,8 @@ export default function ErpApex() {
       toast.success("Oracle APEX declarative application model bootstrapped successfully.");
       setNewAppName("");
       setNewAppPages(3);
-    }
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to compile APEX application")
   });
 
   const handleCreateApp = (e: React.FormEvent) => {

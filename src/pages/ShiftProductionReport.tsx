@@ -15,7 +15,7 @@ import {
   Calendar
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api, Order } from '../lib/api';
+import { api, authFetch, Order } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
 import { formatNumber } from '../lib/utils';
 
@@ -157,7 +157,7 @@ export default function ShiftProductionReport() {
   const { data: allReports = [], isLoading: reportsLoading } = useQuery<WashShiftReportDoc[]>({
     queryKey: ['wash_shift_reports'],
     queryFn: async () => {
-      const res = await fetch('/api/db/wash_shift_reports');
+      const res = await authFetch('/api/db/wash_shift_reports');
       if (!res.ok) return [];
       const data = await res.json();
       return Array.isArray(data) ? data : [];
@@ -338,7 +338,7 @@ export default function ShiftProductionReport() {
         updatedBy: user?.username || 'operator'
       };
 
-      const res = await fetch('/api/db/batch/wash_shift_reports', {
+      const res = await authFetch('/api/db/batch/wash_shift_reports', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

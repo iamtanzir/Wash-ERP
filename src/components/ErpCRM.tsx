@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, TrendingUp, DollarSign, Award, ArrowRight, UserCheck, BarChart3, Search, FolderKanban } from "lucide-react";
 import { toast } from "sonner";
 import { formatNumber } from "../lib/utils";
+import { authFetch } from "../lib/api";
 
 interface Lead {
   id?: string;
@@ -36,24 +37,26 @@ export default function ErpCRM() {
   const { data: leads = [], isLoading } = useQuery<Lead[]>({
     queryKey: ["erpCRMLeads"],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_crm_leads");
+      const res = await authFetch("/api/db/erp_crm_leads");
       if (!res.ok) return [];
       const data = await res.json();
       
-      // If DB is empty, provide high-quality default open-source ERP seed data
+      // If DB is empty, provide high-quality default ERP seed data
       if (data.length === 0) {
         const seedLeads: Lead[] = [
-          { title: "H&M Denim Spring Batch Wash Contract", customer: "H&M Bangladesh", expected_revenue: 125000, probability: 70, stage: "Qualified", email: "procure@hm.com", phone: "+8801711223344", created_at: new Date().toISOString() },
-          { title: "Zara Premium Wash & Eco-Dye Order", customer: "Zara Spain Group", expected_revenue: 85000, probability: 40, stage: "New", email: "lead@zara.es", phone: "+34912345678", created_at: new Date().toISOString() },
-          { title: "Levi's Belly Washer Capacity Blockout", customer: "Levi Strauss Asia", expected_revenue: 210000, probability: 90, stage: "Proposition", email: "production@levis.com", phone: "+180053847", created_at: new Date().toISOString() },
-          { title: "Uniqlo Desizing & Softener Trial Run", customer: "Uniqlo Japan Co.", expected_revenue: 35000, probability: 100, stage: "Won", email: "trial@uniqlo.jp", phone: "+8131234567", created_at: new Date().toISOString() },
+          { id: "crm-seed-1", title: "H&M Denim Spring Batch Wash Contract", customer: "H&M Bangladesh", expected_revenue: 125000, probability: 70, stage: "Qualified", email: "procure@hm.com", phone: "+8801711223344", created_at: new Date().toISOString() },
+          { id: "crm-seed-2", title: "Zara Premium Wash & Eco-Dye Order", customer: "Zara Spain Group", expected_revenue: 85000, probability: 40, stage: "New", email: "lead@zara.es", phone: "+34912345678", created_at: new Date().toISOString() },
+          { id: "crm-seed-3", title: "Levi's Belly Washer Capacity Blockout", customer: "Levi Strauss Asia", expected_revenue: 210000, probability: 90, stage: "Proposition", email: "production@levis.com", phone: "+180053847", created_at: new Date().toISOString() },
+          { id: "crm-seed-4", title: "Uniqlo Desizing & Softener Trial Run", customer: "Uniqlo Japan Co.", expected_revenue: 35000, probability: 100, stage: "Won", email: "trial@uniqlo.jp", phone: "+8131234567", created_at: new Date().toISOString() },
         ];
         
         // Post seeds asynchronously so they exist next time
-        await fetch("/api/db/batch/erp_crm_leads", {
+        await authFetch("/api/db/batch/erp_crm_leads", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ items: seedLeads })
+          body: JSON.stringify({
+            operations: seedLeads.map((item) => ({ type: "set", id: item.id!, data: item }))
+          })
         });
         return seedLeads;
       }
@@ -64,11 +67,15 @@ export default function ErpCRM() {
   // Mutations
   const createLeadMutation = useMutation({
     mutationFn: async (lead: Lead) => {
-      const res = await fetch("/api/db/erp_crm_leads", {
+      const res = await authFetch("/api/db/erp_crm_leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(lead)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to save CRM lead");
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -82,24 +89,30 @@ export default function ErpCRM() {
       setEmail("");
       setNotes("");
       setActiveTab("kanban");
-    }
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to save CRM lead")
   });
 
   const updateLeadStageMutation = useMutation({
     mutationFn: async ({ id, nextStage, nextProb }: { id: string; nextStage: Lead["stage"]; nextProb?: number }) => {
       const payload: any = { stage: nextStage };
       if (nextProb !== undefined) payload.probability = nextProb;
-      const res = await fetch(`/api/db/erp_crm_leads/${id}`, {
+      const res = await authFetch(`/api/db/erp_crm_leads/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to update CRM stage");
+      }
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["erpCRMLeads"] });
       toast.success("CRM stage updated.");
-    }
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to update CRM stage")
   });
 
   const handleCreateLead = (e: React.FormEvent) => {
@@ -428,7 +441,7 @@ export default function ErpCRM() {
           {/* Guidelines / Tips Column */}
           <div className="lg:col-span-2 bg-slate-900 text-slate-100 p-6 rounded-xl space-y-4 border border-slate-800 shadow-xl">
             <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
-              👑 Open Source ERP CRM Standards
+              <Award size={15} /> Open Source ERP CRM Standards
             </h3>
             <div className="space-y-3.5 text-xs text-slate-300 leading-relaxed">
               <p>

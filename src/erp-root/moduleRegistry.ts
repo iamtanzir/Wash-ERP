@@ -202,7 +202,7 @@ export const SUB_MODULES: SubModuleDefinition[] = [
     defaultUom: "Pcs",
     defaultParty: "Merchandising & Sales",
     statuses: ["In Production", "Booked", "Shipped"],
-    externalRoute: { label: "Open NEXT ERP Plan", to: "/new-plan" },
+    externalRoute: { label: "Open Order Booking", to: "/order-booking" },
   },
 
   // TEXTILE UNIT

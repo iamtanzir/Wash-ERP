@@ -151,7 +151,7 @@ export default function OpenSourceErpHub() {
     url: "http://localhost:8080",
     apiKey: "",
     apiSecret: "",
-    company: "INCTL Wash Unit",
+    company: "Main Wash Unit",
   });
   const [erpNextMeta, setErpNextMeta] = useState<any>(null);
   const [erpNextDoctype, setErpNextDoctype] = useState("Customer");

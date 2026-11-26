@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRealTime } from '../hooks/useRealTime';
-import { api, DailyLog, Order } from '../lib/api';
+import { api, authFetch, DailyLog, Order } from '../lib/api';
 import { formatNumber, formatDate } from '../lib/utils';
 import { useState, useMemo } from 'react';
 import React from 'react';
@@ -60,7 +60,7 @@ export default function Dashboard() {
   const { data: washMcLoads = [] } = useQuery({
     queryKey: ['washMcLoadsSearch'],
     queryFn: async () => {
-      const res = await fetch("/api/db/wash_mc_loads");
+      const res = await authFetch("/api/db/wash_mc_loads");
       if (!res.ok) return [];
       return res.json();
     }
@@ -86,7 +86,7 @@ export default function Dashboard() {
   const { data: customFields = [] } = useQuery({
     queryKey: ['customFieldsOrder'],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_custom_fields");
+      const res = await authFetch("/api/db/erp_custom_fields");
       if (!res.ok) return [];
       const all: any[] = await res.json();
       return all.filter((f: any) => f.doctype === "order");

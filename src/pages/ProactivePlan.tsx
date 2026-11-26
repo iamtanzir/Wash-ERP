@@ -1882,18 +1882,21 @@ export default function ProactivePlan() {
                     {unitMeta.shortLabel} What-If Scenario Simulator
                   </h3>
                   <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px] font-bold">
-                    {(['auto', 'flm', 'omniroute'] as const).map((p) => (
-                      <button
-                        key={p}
-                        type="button"
-                        onClick={() => setSelectedProvider(p)}
-                        className={`px-2.5 py-1 rounded uppercase cursor-pointer ${
-                          selectedProvider === p ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'
-                        }`}
-                      >
-                        {p}
-                      </button>
-                    ))}
+                    {(['auto', 'flm', 'omniroute'] as const).map((p) => {
+                      const label = p === 'auto' ? 'Auto' : p === 'flm' ? 'Fast' : 'Balanced';
+                      return (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => setSelectedProvider(p)}
+                          className={`px-2.5 py-1 rounded uppercase cursor-pointer ${
+                            selectedProvider === p ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 

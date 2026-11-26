@@ -2213,7 +2213,7 @@ app.get("/api/open-erp/configs", authenticate, requireSuperAdmin, async (req, re
             erpnext: {
                 configured: Boolean(erpnext?.url && erpnext?.apiKey),
                 url: erpnext?.url || "http://localhost:8080",
-                company: erpnext?.company || "INCTL Wash Unit",
+                company: erpnext?.company || "Main Wash Unit",
                 hasCredentials: Boolean(erpnext?.apiKey && erpnext?.apiSecret),
                 loggedUser: erpnext?.loggedUser || null,
                 versions: erpnext?.versions || null,
@@ -2273,7 +2273,7 @@ app.post("/api/open-erp/erpnext/connect", authenticate, requireSuperAdmin, async
             url: String(url).trim(),
             apiKey: String(apiKey).trim(),
             apiSecret: String(apiSecret).trim(),
-            company: String(company || "INCTL Wash Unit").trim(),
+            company: String(company || "Main Wash Unit").trim(),
         };
         const result = await testErpNextConnection(cfg);
         await db.setDoc("erp_integrations", "erpnext_bridge", {
@@ -3336,7 +3336,7 @@ app.delete("/api/report-register/sewing-log/:id", authenticate, requireModuleAcc
     }
 });
 
-// ProactivePlan & Built-in Zero-Setup Free AI (FLM Free + OmniRoute + CPM)
+// ProactivePlan & Built-in CPM + Cloud Engine
 // Accessible to Planning teams across all 7 ERP modules via checkModuleAccess(userId, moduleId)
 app.post("/api/ai/proactive-plan", authenticate, requireModuleAccess(PLANNING_UNITS, "write"), async (req: any, res) => {
     try {
@@ -3496,7 +3496,7 @@ app.post("/api/ai/excel-skill/download", authenticate, async (req: any, res) => 
     }
 });
 
-// Zero-Setup FLM Free AI Chat with Strict User-ID Module-Isolated Live ERP Database Access
+// Built-in ERP Chat with Strict User-ID Module-Isolated Live ERP Database Access
 app.post("/api/ai/chat", authenticate, async (req: any, res) => {
     try {
         const { messages, provider, browserCacheContext } = req.body || {};
@@ -4214,13 +4214,24 @@ app.delete("/api/db/:collection/:id", authenticate, requireCollectionAccess("del
 
 app.post("/api/db/batch/:collection", authenticate, requireCollectionAccess("write"), async (req, res) => {
     try {
-        const { operations } = req.body;
-        if (!Array.isArray(operations)) return res.status(400).json({ error: "Operations must be an array" });
-        
-        for (const op of operations) {
-            if (op.type === 'set') {
-                await db.setDoc(req.params.collection, op.id, op.data);
+        const { operations, items } = req.body || {};
+        if (Array.isArray(operations)) {
+            for (const op of operations) {
+                if (op.type === 'delete' && op.id) {
+                    await db.deleteDoc(req.params.collection, String(op.id));
+                } else if (op.type === 'set' || op.data) {
+                    const docId = String(op.id || op.data?.id || `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+                    await db.setDoc(req.params.collection, docId, { ...(op.data || {}), id: docId });
+                }
             }
+            return res.json({ success: true });
+        }
+        const rawItems = Array.isArray(req.body) ? req.body : Array.isArray(items) ? items : null;
+        if (!rawItems) return res.status(400).json({ error: "Operations must be an array" });
+        for (const item of rawItems) {
+            if (!item || typeof item !== "object") continue;
+            const docId = String(item.id || `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+            await db.setDoc(req.params.collection, docId, { ...item, id: docId });
         }
         res.json({ success: true });
     } catch (error: any) {

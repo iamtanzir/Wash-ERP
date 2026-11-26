@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash, Settings, Check, Info } from "lucide-react";
 import { toast } from "sonner";
+import { authFetch } from "../lib/api";
 
 interface CustomField {
   id?: string;
@@ -23,11 +24,13 @@ export default function ErpCustomizer() {
   const [placeholder, setPlaceholder] = useState("");
   const [isRequired, setIsRequired] = useState(false);
 
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+
   // Fetch custom fields
   const { data: fields = [], isLoading } = useQuery<CustomField[]>({
     queryKey: ["customFields"],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_custom_fields");
+      const res = await authFetch("/api/db/erp_custom_fields");
       if (!res.ok) return [];
       return res.json();
     }
@@ -36,12 +39,14 @@ export default function ErpCustomizer() {
   // Create custom field
   const addFieldMutation = useMutation({
     mutationFn: async (newField: CustomField) => {
-      const res = await fetch("/api/db/erp_custom_fields", {
+      const res = await authFetch("/api/db/erp_custom_fields", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newField)
       });
-      if (!res.ok) throw new Error("Failed to add custom field");
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to add custom field");
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -60,15 +65,22 @@ export default function ErpCustomizer() {
   // Delete custom field
   const deleteFieldMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/db/erp_custom_fields/${id}`, {
+      const res = await authFetch(`/api/db/erp_custom_fields/${id}`, {
         method: "DELETE"
       });
-      if (!res.ok) throw new Error("Failed to delete custom field");
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to delete custom field");
+      }
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["customFields"] });
       toast.success("Custom field deleted.");
+      setPendingDeleteId(null);
+    },
+    onError: (err: any) => {
+      toast.error(err.message || "Failed to delete custom field");
     }
   });
 
@@ -270,17 +282,34 @@ export default function ErpCustomizer() {
                           <span className="text-slate-400 font-medium">Optional</span>
                         )}
                       </span>
-                      <button
-                        onClick={() => {
-                          if (confirm(`Delete the custom field "${field.label}"?`)) {
-                            deleteFieldMutation.mutate(field.id!);
-                          }
-                        }}
-                        className="text-slate-400 hover:text-red-600 p-1 rounded hover:bg-red-50 transition-colors"
-                        title="Delete Field"
-                      >
-                        <Trash size={13} />
-                      </button>
+                      {pendingDeleteId === field.id ? (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => deleteFieldMutation.mutate(field.id!)}
+                            disabled={deleteFieldMutation.isPending}
+                            className="bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold px-2 py-0.5 rounded"
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPendingDeleteId(null)}
+                            className="text-slate-500 hover:text-slate-800 text-[10px] font-bold px-1.5 py-0.5"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setPendingDeleteId(field.id!)}
+                          className="text-slate-400 hover:text-red-600 p-1 rounded hover:bg-red-50 transition-colors"
+                          title="Delete Field"
+                        >
+                          <Trash size={13} />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}

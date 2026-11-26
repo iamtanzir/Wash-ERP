@@ -1118,7 +1118,7 @@ Content-Type: application/json
 }`}
                 </pre>
                 <p className="text-[11px] text-slate-400">
-                  Tip: Whenever an RFID portal bundle scan pushes <span className="font-mono text-white">autoLogBundlePcs</span>, it automatically appends a verified row into <span className="font-mono text-cyan-300">daily_logs</span> so FLM Free AI &amp; Wash Floor Live reflect the pieces immediately.
+                  Tip: Whenever an RFID portal bundle scan pushes <span className="font-mono text-white">autoLogBundlePcs</span>, it automatically appends a verified row into <span className="font-mono text-cyan-300">daily_logs</span> so Planning &amp; Wash Floor Live reflect the pieces immediately.
                 </p>
               </div>
             </div>

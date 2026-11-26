@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { api } from '../lib/api';
+import { api, authFetch } from '../lib/api';
 import { Search, History, X, Calendar, FileText, CheckCircle2, PlusCircle, Wrench, Cpu, AlertTriangle, Database, FileSpreadsheet } from 'lucide-react';
 import { formatNumber, formatDate } from '../lib/utils';
 import { BUYERS } from '../lib/constants';
@@ -32,7 +32,7 @@ export default function DataBank() {
   const { data: mcLoads = [] } = useQuery({
     queryKey: ['washMcLoads'],
     queryFn: async () => {
-      const res = await fetch('/api/db/wash_mc_loads');
+      const res = await authFetch('/api/db/wash_mc_loads');
       if (!res.ok) return [];
       return res.json();
     }
@@ -41,7 +41,7 @@ export default function DataBank() {
   const { data: dbMachines = [] } = useQuery({
     queryKey: ['washMachinesMaster'],
     queryFn: async () => {
-      const res = await fetch('/api/db/wash_machines');
+      const res = await authFetch('/api/db/wash_machines');
       if (!res.ok) return [];
       return res.json();
     }

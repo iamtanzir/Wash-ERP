@@ -13,7 +13,7 @@ import {
   FileSpreadsheet
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api, Order } from '../lib/api';
+import { api, authFetch, Order } from '../lib/api';
 import { formatNumber, formatDate } from '../lib/utils';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -118,11 +118,13 @@ export default function WashMcLoadPlan() {
     queryFn: () => api.getActiveOrders()
   });
 
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+
   // Query Wash M/C Loads
   const { data: mcLoads = [], isLoading: loadingLoads } = useQuery<WashMcLoad[]>({
     queryKey: ['washMcLoads'],
     queryFn: async () => {
-      const res = await fetch('/api/db/wash_mc_loads');
+      const res = await authFetch('/api/db/wash_mc_loads');
       if (!res.ok) return [];
       return res.json();
     }
@@ -132,7 +134,7 @@ export default function WashMcLoadPlan() {
   const { data: dbMachines = [] } = useQuery<MachineMaster[]>({
     queryKey: ['washMachinesMaster'],
     queryFn: async () => {
-      const res = await fetch('/api/db/wash_machines');
+      const res = await authFetch('/api/db/wash_machines');
       if (!res.ok) return [];
       const data = await res.json();
       return data.length > 0 ? data : DEFAULT_MACHINES;
@@ -188,9 +190,8 @@ export default function WashMcLoadPlan() {
   // Mutations
   const createLoadMutation = useMutation({
     mutationFn: async (payload: WashMcLoad) => {
-      const res = await fetch('/api/db/wash_mc_loads', {
+      const res = await authFetch('/api/db/wash_mc_loads', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
       if (!res.ok) throw new Error('Failed to create load plan');
@@ -209,9 +210,8 @@ export default function WashMcLoadPlan() {
 
   const updateStatusMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: WashMcLoad['status'] }) => {
-      const res = await fetch(`/api/db/wash_mc_loads/${id}`, {
+      const res = await authFetch(`/api/db/wash_mc_loads/${id}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status, updated_at: new Date().toISOString() })
       });
       if (!res.ok) throw new Error('Status update failed');
@@ -225,7 +225,7 @@ export default function WashMcLoadPlan() {
 
   const deleteLoadMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/db/wash_mc_loads/${id}`, {
+      const res = await authFetch(`/api/db/wash_mc_loads/${id}`, {
         method: 'DELETE'
       });
       if (!res.ok) throw new Error('Failed to delete load plan');
@@ -234,12 +234,16 @@ export default function WashMcLoadPlan() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['washMcLoads'] });
       toast.success('Wash Load Plan deleted');
+      setPendingDeleteId(null);
+    },
+    onError: (err: any) => {
+      toast.error(err.message || 'Failed to delete load plan');
     }
   });
 
   const deleteMachineMutation = useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/db/wash_machines/${id}`, {
+      const res = await authFetch(`/api/db/wash_machines/${id}`, {
         method: 'DELETE',
       });
       if (!res.ok) throw new Error('Failed to delete machine');
@@ -253,9 +257,8 @@ export default function WashMcLoadPlan() {
 
   const addMachineMutation = useMutation({
     mutationFn: async (mc: MachineMaster) => {
-      const res = await fetch('/api/db/wash_machines', {
+      const res = await authFetch('/api/db/wash_machines', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(mc)
       });
       if (!res.ok) throw new Error('Failed to save machine');
@@ -761,17 +764,34 @@ export default function WashMcLoadPlan() {
                               <Printer size={15} />
                             </button>
                             {!isViewer && (
-                              <button
-                                onClick={() => {
-                                  if (confirm(`Delete Wash Load ${item.load_no}?`)) {
-                                    deleteLoadMutation.mutate(item.id!);
-                                  }
-                                }}
-                                title="Delete Load Plan"
-                                className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                              >
-                                <Trash2 size={15} />
-                              </button>
+                              pendingDeleteId === item.id ? (
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => deleteLoadMutation.mutate(item.id!)}
+                                    disabled={deleteLoadMutation.isPending}
+                                    className="bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold px-2 py-0.5 rounded"
+                                  >
+                                    Delete
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setPendingDeleteId(null)}
+                                    className="text-slate-500 hover:text-slate-800 text-[10px] font-bold px-1.5 py-0.5"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setPendingDeleteId(item.id!)}
+                                  title="Delete Load Plan"
+                                  className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                >
+                                  <Trash2 size={15} />
+                                </button>
+                              )
                             )}
                           </div>
                         </td>

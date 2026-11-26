@@ -10,7 +10,7 @@ import {
   Check,
   X,
 } from "lucide-react";
-import { api, DailyLog, Order } from "../lib/api";
+import { api, authFetch, DailyLog, Order } from "../lib/api";
 import { formatNumber } from "../lib/utils";
 import { useRealTimeClock, getRealTime } from "../hooks/useRealTime";
 import { SpringNumber } from "../components/SpringMotion";
@@ -176,7 +176,7 @@ export default function WashFloorLive() {
   } = useQuery<WashMcLoad[]>({
     queryKey: ["washFloorLiveMcLoads"],
     queryFn: async () => {
-      const res = await fetch("/api/db/wash_mc_loads");
+      const res = await authFetch("/api/db/wash_mc_loads");
       if (!res.ok) throw new Error("Could not load wash_mc_loads");
       const data: unknown = await res.json();
       return Array.isArray(data) ? (data as WashMcLoad[]) : [];

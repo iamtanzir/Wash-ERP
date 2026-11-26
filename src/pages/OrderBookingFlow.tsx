@@ -2743,7 +2743,7 @@ export default function OrderBookingFlow() {
                   className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                 >
                   {creatingOrder ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
-                  <span>Confirm &amp; Book Order into 13-Stage Master Flow</span>
+                  <span>Confirm &amp; Book Order</span>
                 </button>
               </div>
             </form>

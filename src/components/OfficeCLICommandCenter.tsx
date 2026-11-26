@@ -60,7 +60,7 @@ export default function OfficeCLICommandCenter() {
     setTimeout(() => setCopiedId(null), 2500);
   };
 
-  const categories = ['All', 'Spreadsheet', 'Document', 'Batch Order', 'AI Briefing', 'Chemical Audit'];
+  const categories = ['All', 'Spreadsheet', 'Document', 'Batch Order', 'Executive Briefing', 'Chemical Audit'];
 
   const filteredSkills = PRESET_OFFICE_SKILLS.filter(s => 
     activeCategoryFilter === 'All' ? true : s.category === activeCategoryFilter
@@ -91,13 +91,13 @@ export default function OfficeCLICommandCenter() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-xl font-black tracking-tight">iOfficeAI / OfficeCLI Automation Center</h2>
+                <h2 className="text-xl font-black tracking-tight">OfficeCLI Automation Center</h2>
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-blue-500/20 text-blue-300 border border-blue-500/30 uppercase">
-                  CLI & Agent Skills
+                  CLI & Automation Skills
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
-                AI-driven office automation engine: generate spreadsheets, documents, batch order updates, and daily briefings.
+                Automated office workflow engine: generate spreadsheets, documents, batch order updates, and daily briefings.
               </p>
             </div>
           </div>

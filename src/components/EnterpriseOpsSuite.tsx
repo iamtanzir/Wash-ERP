@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "../lib/utils";
 import { useAuth } from "../contexts/AuthContext";
+import { authFetch } from "../lib/api";
 
 interface QualityCheck {
   id: string;
@@ -64,7 +65,7 @@ export default function EnterpriseOpsSuite({
   const { data: orders = [], isLoading: loadingOrders } = useQuery<any[]>({
     queryKey: ["orders"],
     queryFn: async () => {
-      const res = await fetch("/api/orders");
+      const res = await authFetch("/api/orders");
       if (!res.ok) return [];
       return res.json();
     }
@@ -74,7 +75,7 @@ export default function EnterpriseOpsSuite({
   const { data: qualityChecks = [] } = useQuery<QualityCheck[]>({
     queryKey: ["erp_quality_checks"],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_quality_checks");
+      const res = await authFetch("/api/db/erp_quality_checks");
       if (!res.ok) return [];
       return res.json();
     }
@@ -84,7 +85,7 @@ export default function EnterpriseOpsSuite({
   const { data: maintenanceList = [] } = useQuery<MaintenanceRequest[]>({
     queryKey: ["erp_maintenance"],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_maintenance");
+      const res = await authFetch("/api/db/erp_maintenance");
       if (!res.ok) return [];
       return res.json();
     }
@@ -94,7 +95,7 @@ export default function EnterpriseOpsSuite({
   const { data: chatterLogs = [] } = useQuery<ChatterMessage[]>({
     queryKey: ["erp_chatter"],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_chatter");
+      const res = await authFetch("/api/db/erp_chatter");
       if (!res.ok) return [];
       return res.json();
     }
@@ -142,7 +143,7 @@ export default function EnterpriseOpsSuite({
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/rpc-bridge/config")
+    authFetch("/api/rpc-bridge/config")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data) {
@@ -162,7 +163,7 @@ export default function EnterpriseOpsSuite({
 
   const updateOrderStageMutation = useMutation({
     mutationFn: async ({ id, wash_status }: { id: string; wash_status: string }) => {
-      const res = await fetch(`/api/db/erp_orders/${encodeURIComponent(id)}`, {
+      const res = await authFetch(`/api/db/erp_orders/${encodeURIComponent(id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ wash_status })
@@ -179,7 +180,7 @@ export default function EnterpriseOpsSuite({
 
   const addQcMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch("/api/db/erp_quality_checks", {
+      const res = await authFetch("/api/db/erp_quality_checks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -201,7 +202,7 @@ export default function EnterpriseOpsSuite({
 
   const addMaintMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch("/api/db/erp_maintenance", {
+      const res = await authFetch("/api/db/erp_maintenance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -223,7 +224,7 @@ export default function EnterpriseOpsSuite({
 
   const updateMaintStatusMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: MaintenanceRequest["status"] }) => {
-      const res = await fetch(`/api/db/erp_maintenance/${encodeURIComponent(id)}`, {
+      const res = await authFetch(`/api/db/erp_maintenance/${encodeURIComponent(id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status })
@@ -234,12 +235,13 @@ export default function EnterpriseOpsSuite({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["erp_maintenance"] });
       toast.success("Maintenance status updated!");
-    }
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to update ticket")
   });
 
   const addChatterMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch("/api/db/erp_chatter", {
+      const res = await authFetch("/api/db/erp_chatter", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -263,7 +265,7 @@ export default function EnterpriseOpsSuite({
     e.preventDefault();
     setConnectingRpc(true);
     try {
-      const res = await fetch("/api/rpc-bridge/config", {
+      const res = await authFetch("/api/rpc-bridge/config", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: rpcUrl, db: rpcDb, username: rpcUser, password: rpcPassword })
@@ -287,7 +289,7 @@ export default function EnterpriseOpsSuite({
   const handlePushRpc = async () => {
     setSyncingRpc(true);
     try {
-      const res = await fetch("/api/rpc-bridge/sync/push", { method: "POST" });
+      const res = await authFetch("/api/rpc-bridge/sync/push", { method: "POST" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Push sync failed");
       toast.success(data.message);
@@ -301,7 +303,7 @@ export default function EnterpriseOpsSuite({
   const handlePullRpc = async () => {
     setSyncingRpc(true);
     try {
-      const res = await fetch("/api/rpc-bridge/sync/pull", {
+      const res = await authFetch("/api/rpc-bridge/sync/pull", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ model: pullModel })
@@ -313,6 +315,25 @@ export default function EnterpriseOpsSuite({
       toast.error(err.message);
     } finally {
       setSyncingRpc(false);
+    }
+  };
+
+  const handleDownloadDockerCompose = async () => {
+    try {
+      const res = await authFetch("/api/rpc-bridge/docker-compose");
+      if (!res.ok) throw new Error("Failed to download docker-compose file");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "docker-compose.rmg-erp.yml";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success("Downloaded docker-compose.rmg-erp.yml");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to download docker-compose file");
     }
   };
 
@@ -803,12 +824,13 @@ export default function EnterpriseOpsSuite({
             </div>
 
             <div className="flex flex-wrap gap-2.5">
-              <a
-                href="/api/rpc-bridge/docker-compose"
+              <button
+                type="button"
+                onClick={handleDownloadDockerCompose}
                 className="inline-flex items-center gap-2 bg-purple-700 hover:bg-purple-800 text-white px-4 py-2.5 rounded-xl text-xs font-bold transition-colors"
               >
                 <Download size={14} /> Download docker-compose.rmg-erp.yml
-              </a>
+              </button>
             </div>
 
             <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-[11px] text-emerald-900">

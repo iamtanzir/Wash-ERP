@@ -374,7 +374,7 @@ export default function Login() {
             rel="noopener noreferrer"
             className="text-rose-300/90 font-semibold hover:text-rose-200 hover:underline transition-colors cursor-pointer"
           >
-            Support 💖 Developer
+            Support Developer
           </a>
         </div>
 

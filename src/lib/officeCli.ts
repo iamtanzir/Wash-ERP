@@ -1,5 +1,5 @@
 /**
- * iOfficeAI / OfficeCLI Automation & AI Skill Engine
+ * OfficeCLI Automation & Skill Engine
  * Implements office automation skills for Industrial Garments & ERP SYSTEM
  * - Natural Language & CLI command parsing
  * - Excel/CSV & Document Report Builders (Costings, Wash Certificates, P&L Reports)
@@ -29,7 +29,7 @@ export interface OfficeCliResult {
 
 export interface PresetSkill {
   id: string;
-  category: 'Document' | 'Spreadsheet' | 'Batch Order' | 'AI Briefing' | 'Chemical Audit';
+  category: 'Document' | 'Spreadsheet' | 'Batch Order' | 'Executive Briefing' | 'Chemical Audit';
   name: string;
   cliCommand: string;
   description: string;
@@ -64,7 +64,7 @@ export const PRESET_OFFICE_SKILLS: PresetSkill[] = [
   },
   {
     id: 'ai-daily-briefing',
-    category: 'AI Briefing',
+    category: 'Executive Briefing',
     name: 'Generate MD Executive Daily Wash Briefing',
     cliCommand: 'office ai:briefing --role=wash_md --targetDate=today',
     description: 'Parses live received/delivered garments, machine utilization, chemical consumption & net profit into a concise executive email briefing.',
@@ -131,7 +131,7 @@ export function parseCliCommand(rawInput: string): OfficeCliCommand {
 }
 
 /**
- * Executes an OfficeCLI Command against mock/real ERP data
+ * Executes an OfficeCLI Command against live ERP data
  */
 export async function executeOfficeCliCommand(rawInput: string): Promise<OfficeCliResult> {
   const startTime = performance.now();
@@ -158,7 +158,7 @@ export async function executeOfficeCliCommand(rawInput: string): Promise<OfficeC
       success: true,
       type: 'json',
       content: {
-        system: "iOfficeAI / OfficeCLI Automation Suite v3.2",
+        system: "OfficeCLI Automation Suite v3.2",
         availableSkills: PRESET_OFFICE_SKILLS.map(s => ({
           name: s.name,
           cli: s.cliCommand,
@@ -265,7 +265,7 @@ export async function executeOfficeCliCommand(rawInput: string): Promise<OfficeC
 
     const certificateText = `
 ================================================================================
-          INCTL INDUSTRIAL GARMENT WASHING FACTORY (GAZIPUR)
+          ERP SYSTEM INDUSTRIAL GARMENT WASHING UNIT
                OFFICIAL WASH & FINISHING QUALITY CERTIFICATE
 ================================================================================
 CERTIFICATE NO : QC-WASH-${orderId}-2026
@@ -348,8 +348,8 @@ Chief Wash Technologist Signature: ____________________
 
   // 5. AI DAILY BRIEFING
   if (cmdLower.includes('ai:briefing') || cmdLower.includes('briefing') || cmdLower.includes('executive')) {
-    logs.push(`[FLM Free AI] Querying live factory KPIs and washing machine load schedules...`);
-    logs.push(`[AI Model] Formulating MD Executive Briefing summary...`);
+    logs.push(`[Planning Engine] Querying live factory KPIs and washing machine load schedules...`);
+    logs.push(`[Briefing Engine] Formulating MD Executive Briefing summary...`);
 
     const briefingText = `
 📊 ERP SYSTEM - EXECUTIVE DAILY BRIEFING FOR WASH MD / MANAGER
@@ -414,7 +414,7 @@ Date: ${new Date().toLocaleDateString('en-GB')}
 
   // 7. GENERIC / NATURAL LANGUAGE FALLBACK
   logs.push(`[OfficeCLI Natural Language Engine] Parsing natural prompt: "${rawInput}"`);
-  logs.push(`[Execution] Dispatching automated AI task...`);
+  logs.push(`[Execution] Dispatching automated task...`);
 
   return {
     id,
@@ -422,7 +422,7 @@ Date: ${new Date().toLocaleDateString('en-GB')}
     command: rawInput,
     success: true,
     type: 'text',
-    content: `[OfficeCLI AI Task Output]\nExecuted office automation command: "${rawInput}"\n\nAll parameters validated and applied to the ERP workflow engine. Logged under Super Admin session.`,
+    content: `[OfficeCLI Task Output]\nExecuted office automation command: "${rawInput}"\n\nAll parameters validated and applied to the ERP workflow engine. Logged under Super Admin session.`,
     outputLog: logs,
     executionTimeMs: Math.round(performance.now() - startTime)
   };

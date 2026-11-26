@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, CheckSquare, Clock, User, Calendar, BarChart2, Activity, CheckCircle } from "lucide-react";
 import { toast } from "sonner";
 import { formatDate } from "../lib/utils";
+import { authFetch } from "../lib/api";
 
 interface Task {
   id?: string;
@@ -42,23 +43,25 @@ export default function ErpProject() {
   const { data: tasks = [], isLoading } = useQuery<Task[]>({
     queryKey: ["erpProjectTasks"],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_project_tasks");
+      const res = await authFetch("/api/db/erp_project_tasks");
       if (!res.ok) return [];
       const data = await res.json();
       
-      // If empty, seed with high-quality open-source project management records
+      // If empty, seed with high-quality project management records
       if (data.length === 0) {
         const seedTasks: Task[] = [
-          { title: "Formulate Acetic Acid Ratio for Softener Bath", project: "Chemical R&D Lab", assigned_to: "Farhan Ahmed (Lab Specialist)", deadline: new Date(Date.now() + 2 * 86400000).toISOString().split("T")[0], allocated_hours: 8, logged_hours: 5, priority: "High", status: "In Progress", description: "Optimize acid formulation to neutralize alkaline residue from enzyme washes without damaging fiber elasticity.", created_at: new Date().toISOString() },
-          { title: "Test Denim Shrinkage on 300L Belly Washer", project: "Wash Quality Control", assigned_to: "Sharif Khan (Senior Dyer)", deadline: new Date(Date.now() + 5 * 86400000).toISOString().split("T")[0], allocated_hours: 16, logged_hours: 12, priority: "High", status: "Review", description: "Run test loads with pumice stone to evaluate overall shrinkage factor and warp slippage.", created_at: new Date().toISOString() },
-          { title: "Audit Bleaching Recipes for H&M Spring Styles", project: "Brand Compliance", assigned_to: "Tanzir Hossain", deadline: new Date(Date.now() + 8 * 86400000).toISOString().split("T")[0], allocated_hours: 24, logged_hours: 0, priority: "Medium", status: "To Do", description: "Verify compliance of optical brightener agent (OBA) quantities against ZDHC MRSL guidelines.", created_at: new Date().toISOString() },
-          { title: "Configure High Contrast Dashboard Columns", project: "IT Systems Integration", assigned_to: "Rezaul Karim (Dev)", deadline: new Date(Date.now() - 1 * 86400000).toISOString().split("T")[0], allocated_hours: 6, logged_hours: 6, priority: "Low", status: "Completed", description: "Inject modular open-source ERP components into workspace sub-tabs for easier data queries.", created_at: new Date().toISOString() },
+          { id: "proj-seed-1", title: "Formulate Acetic Acid Ratio for Softener Bath", project: "Chemical R&D Lab", assigned_to: "Farhan Ahmed (Lab Specialist)", deadline: new Date(Date.now() + 2 * 86400000).toISOString().split("T")[0], allocated_hours: 8, logged_hours: 5, priority: "High", status: "In Progress", description: "Optimize acid formulation to neutralize alkaline residue from enzyme washes without damaging fiber elasticity.", created_at: new Date().toISOString() },
+          { id: "proj-seed-2", title: "Test Denim Shrinkage on 300L Belly Washer", project: "Wash Quality Control", assigned_to: "Sharif Khan (Senior Dyer)", deadline: new Date(Date.now() + 5 * 86400000).toISOString().split("T")[0], allocated_hours: 16, logged_hours: 12, priority: "High", status: "Review", description: "Run test loads with pumice stone to evaluate overall shrinkage factor and warp slippage.", created_at: new Date().toISOString() },
+          { id: "proj-seed-3", title: "Audit Bleaching Recipes for H&M Spring Styles", project: "Brand Compliance", assigned_to: "Tanzir Hossain", deadline: new Date(Date.now() + 8 * 86400000).toISOString().split("T")[0], allocated_hours: 24, logged_hours: 0, priority: "Medium", status: "To Do", description: "Verify compliance of optical brightener agent (OBA) quantities against ZDHC MRSL guidelines.", created_at: new Date().toISOString() },
+          { id: "proj-seed-4", title: "Configure High Contrast Dashboard Columns", project: "IT Systems Integration", assigned_to: "Rezaul Karim (Dev)", deadline: new Date(Date.now() - 1 * 86400000).toISOString().split("T")[0], allocated_hours: 6, logged_hours: 6, priority: "Low", status: "Completed", description: "Inject modular ERP components into workspace sub-tabs for easier data queries.", created_at: new Date().toISOString() },
         ];
         
-        await fetch("/api/db/batch/erp_project_tasks", {
+        await authFetch("/api/db/batch/erp_project_tasks", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ items: seedTasks })
+          body: JSON.stringify({
+            operations: seedTasks.map((item) => ({ type: "set", id: item.id!, data: item }))
+          })
         });
         return seedTasks;
       }
@@ -69,11 +72,15 @@ export default function ErpProject() {
   // Mutations
   const createTaskMutation = useMutation({
     mutationFn: async (task: Task) => {
-      const res = await fetch("/api/db/erp_project_tasks", {
+      const res = await authFetch("/api/db/erp_project_tasks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(task)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to schedule task");
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -83,22 +90,28 @@ export default function ErpProject() {
       setDescription("");
       setAllocatedHours(12);
       setActiveTab("tasks");
-    }
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to schedule task")
   });
 
   const updateTaskMutation = useMutation({
     mutationFn: async ({ id, payload }: { id: string; payload: Partial<Task> }) => {
-      const res = await fetch(`/api/db/erp_project_tasks/${id}`, {
+      const res = await authFetch(`/api/db/erp_project_tasks/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to update task");
+      }
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["erpProjectTasks"] });
       toast.success("Task updated.");
-    }
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to update task")
   });
 
   const handleCreateTask = (e: React.FormEvent) => {
@@ -135,7 +148,6 @@ export default function ErpProject() {
       }
     });
 
-    toast.success(`Timesheet logged: added ${logHours} hours.`);
     setLogTaskId("");
     setLogHours(2);
     setLogNotes("");
@@ -344,7 +356,7 @@ export default function ErpProject() {
             {/* Quick Guidelines */}
             <div className="bg-slate-900 text-slate-200 p-5 rounded-xl border border-slate-800 shadow-lg space-y-3.5">
               <h4 className="text-xs font-bold text-indigo-400 uppercase tracking-wider flex items-center gap-1.5">
-                📅 Timesheets Compliance
+                <Calendar size={14} /> Timesheets Compliance
               </h4>
               <p className="text-[11px] text-slate-300 leading-relaxed font-sans">
                 All garments production and lab testing routines must be timesheet-logged down to the exact employee. This ensures complete auditability for buyer standard compliance (BSCI, Accord).

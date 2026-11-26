@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "../lib/utils";
+import { authFetch } from "../lib/api";
 
 export default function RecommendedFreeSetupHub() {
   const [activeSubTab, setActiveSubTab] = useState<"option1" | "option2" | "scripts" | "live_dump" | "offline_sync">("option1");
@@ -148,7 +149,7 @@ FLUSH PRIVILEGES;
   const downloadLiveSql = async () => {
     setExportingSql(true);
     try {
-      const res = await fetch("/api/backup/export-sql");
+      const res = await authFetch("/api/backup/export-sql");
       if (!res.ok) throw new Error("Failed to export SQL");
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -170,7 +171,7 @@ FLUSH PRIVILEGES;
   const downloadLiveJson = async () => {
     setExportingJson(true);
     try {
-      const res = await fetch("/api/backup/export");
+      const res = await authFetch("/api/backup/export");
       if (!res.ok) throw new Error("Failed to export JSON");
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -289,7 +290,7 @@ FLUSH PRIVILEGES;
           )}
         >
           <Cloud size={15} />
-          👑 Option 1: Oracle Cloud + PC Offline + Drive (Best)
+          Option 1: Oracle Cloud + PC Offline + Drive (Best)
         </button>
 
         <button
@@ -315,7 +316,7 @@ FLUSH PRIVILEGES;
           )}
         >
           <Terminal size={15} />
-          ⚡ 1-Click Script & Batch Generator
+          1-Click Script & Batch Generator
         </button>
 
         <button
@@ -328,7 +329,7 @@ FLUSH PRIVILEGES;
           )}
         >
           <Database size={15} />
-          📥 Live SQL Database Dump & Restore
+          Live SQL Database Dump & Restore
         </button>
 
         <button
@@ -341,7 +342,7 @@ FLUSH PRIVILEGES;
           )}
         >
           <RefreshCw size={15} />
-          🔄 Offline Working & Sync Rules
+          Offline Working & Sync Rules
         </button>
       </div>
 

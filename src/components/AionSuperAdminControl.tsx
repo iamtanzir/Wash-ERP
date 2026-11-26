@@ -46,9 +46,9 @@ export default function AionSuperAdminControl() {
   // Diagnostic Terminal State
   const [terminalInput, setTerminalInput] = useState('');
   const [terminalLogs, setTerminalLogs] = useState<string[]>([
-    "[AionUI Agent Core] Initializing global super admin telemetry relay...",
+    "[Super Admin Core] Initializing global super admin telemetry relay...",
     "[Tailscale Mesh] 5 node peers connected with zero trust microsegmentation.",
-    `[AionUI Security] Super User credentials validated for user: ${activeSuperUsername}.`,
+    `[System Security] Super User credentials validated for user: ${activeSuperUsername}.`,
     "[Ready] Listening for remote orchestration directives..."
   ]);
 
@@ -180,7 +180,7 @@ export default function AionSuperAdminControl() {
     if (cmd === 'clear') {
       setTerminalLogs([]);
     } else if (cmd === 'status') {
-      setTerminalLogs(prev => [...prev, `[AionUI] System Health: OPTIMAL | Nodes Active: ${nodes.length} | Active Sessions: ${sessions.length}`]);
+      setTerminalLogs(prev => [...prev, `[System Telemetry] System Health: OPTIMAL | Nodes Active: ${nodes.length} | Active Sessions: ${sessions.length}`]);
     } else {
       setTerminalLogs(prev => [...prev, `[Remote Shell] Executed "${cmd}" across global node mesh. Response code 0.`]);
     }
@@ -193,7 +193,7 @@ export default function AionSuperAdminControl() {
         <ShieldAlert size={48} className="text-rose-600 mx-auto" />
         <h3 className="text-xl font-bold text-slate-900">Super User Access Only</h3>
         <p className="text-sm text-slate-500">
-          AionUI Global Control is strictly reserved for the <strong>Super User (super_admin)</strong> account.
+          Super Admin Global Control is strictly reserved for the <strong>Super User (super_admin)</strong> account.
         </p>
       </div>
     );
@@ -218,14 +218,14 @@ export default function AionSuperAdminControl() {
             </div>
             <div>
               <div className="flex items-center gap-3">
-                <h2 className="text-2xl font-black tracking-tight">AionUI Global Super Admin Omni Control Suite</h2>
+                <h2 className="text-2xl font-black tracking-tight">Super Admin Global Control Suite</h2>
                 <span className={cn(
                   "px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border",
                   isSystemLocked 
                     ? "bg-rose-500/20 text-rose-300 border-rose-500/50" 
                     : "bg-indigo-500/20 text-indigo-300 border-indigo-500/40"
                 )}>
-                  {isSystemLocked ? '🚨 SYSTEM LOCKDOWN' : '🌐 GLOBAL OMNI MESH'}
+                  {isSystemLocked ? 'SYSTEM LOCKDOWN' : 'GLOBAL INFRASTRUCTURE MESH'}
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-1">
@@ -426,13 +426,13 @@ export default function AionSuperAdminControl() {
         </div>
       </div>
 
-      {/* AionUI Remote Diagnostic Shell */}
+      {/* Super Admin Remote Diagnostic Shell */}
       <div className="bg-slate-950 border border-slate-800 rounded-3xl p-6 text-white space-y-4 shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2">
             <Terminal size={18} className="text-emerald-400" />
             <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-200">
-              AionUI Super Admin Diagnostic Remote Shell
+              Super Admin Diagnostic Remote Shell
             </h3>
           </div>
           <span className="text-[10px] font-mono text-emerald-400 font-bold bg-emerald-950 px-2 py-0.5 rounded border border-emerald-800">
@@ -447,7 +447,7 @@ export default function AionSuperAdminControl() {
         </div>
 
         <form onSubmit={handleRunTerminalCommand} className="flex items-center gap-2">
-          <span className="text-emerald-400 font-mono font-bold text-xs">AionUI&gt;</span>
+          <span className="text-emerald-400 font-mono font-bold text-xs">ADMIN&gt;</span>
           <input
             type="text"
             value={terminalInput}

@@ -86,6 +86,23 @@ async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs = A
   }
 }
 
+export async function authFetch(url: string, options: RequestInit = {}): Promise<Response> {
+  const token = typeof window !== "undefined" ? localStorage.getItem("erp_token") : null;
+  const headers = new Headers(options.headers || {});
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
+  if (!isFormData && options.body && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  return fetch(url, {
+    ...options,
+    credentials: "include",
+    headers,
+  });
+}
+
 const fetchJSON = async (url: string, options: RequestInit = {}) => {
   const method = String(options.method || "GET").toUpperCase();
   const isGet = method === "GET";
@@ -443,15 +460,8 @@ export const api = {
     status?: string;
     search?: string;
   }): Promise<{ blob: Blob; fileName: string }> {
-    const token = typeof window !== 'undefined' ? localStorage.getItem("erp_token") : null;
-    const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-    const res = await fetch("/api/ai/excel-skill/download", {
+    const res = await authFetch("/api/ai/excel-skill/download", {
       method: "POST",
-      credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-        ...authHeaders,
-      },
       body: JSON.stringify(payload),
     });
     if (!res.ok) {

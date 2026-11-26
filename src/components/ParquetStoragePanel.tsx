@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "../lib/utils";
+import { authFetch } from "../lib/api";
 
 interface ParquetTableStat {
   table: string;
@@ -70,11 +71,12 @@ export default function ParquetStoragePanel({
   const [syncing, setSyncing] = useState(false);
   const [codec, setCodec] = useState<"GZIP" | "SNAPPY">("GZIP");
   const [restoringTable, setRestoringTable] = useState<string | null>(null);
+  const [pendingRestore, setPendingRestore] = useState<{ table: string; file: File } | null>(null);
 
   const fetchStats = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/backup/parquet/stats");
+      const res = await authFetch("/api/backup/parquet/stats");
       if (!res.ok) throw new Error("Failed to fetch Parquet stats");
       const data = await res.json();
       setStats(data);
@@ -92,9 +94,8 @@ export default function ParquetStoragePanel({
   const handleSyncParquet = async () => {
     setSyncing(true);
     try {
-      const res = await fetch("/api/backup/parquet/sync", {
+      const res = await authFetch("/api/backup/parquet/sync", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ codec })
       });
       const data = await res.json();
@@ -108,26 +109,46 @@ export default function ParquetStoragePanel({
     }
   };
 
-  const handleDownloadTable = (table: string) => {
+  const handleDownloadTable = async (table: string) => {
     toast.info(`Generating ${table}.parquet (${codec})...`);
-    window.location.href = `/api/backup/parquet/export/${encodeURIComponent(table)}?codec=${codec}`;
+    try {
+      const res = await authFetch(`/api/backup/parquet/export/${encodeURIComponent(table)}?codec=${codec}`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to export .parquet");
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${table}.parquet`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      toast.error(err.message || "Failed to download .parquet file");
+    }
   };
 
-  const handleRestoreParquet = async (table: string, e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSelectParquetFile = (table: string, e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
-    if (!confirm(`Restore "${table}" records from Apache Parquet file "${file.name}"?`)) {
-      e.target.value = "";
-      return;
-    }
+    setPendingRestore({ table, file });
+  };
 
+  const confirmRestoreParquet = async () => {
+    if (!pendingRestore) return;
+    const { table, file } = pendingRestore;
+    setPendingRestore(null);
     setRestoringTable(table);
     const formData = new FormData();
     formData.append("file", file);
     formData.append("table", table);
 
     try {
-      const res = await fetch("/api/backup/parquet/restore", {
+      const res = await authFetch("/api/backup/parquet/restore", {
         method: "POST",
         body: formData
       });
@@ -139,7 +160,6 @@ export default function ParquetStoragePanel({
       toast.error(err.message || "Failed to import .parquet file");
     } finally {
       setRestoringTable(null);
-      e.target.value = "";
     }
   };
 
@@ -279,6 +299,30 @@ export default function ParquetStoragePanel({
           </button>
         </div>
 
+        {pendingRestore && (
+          <div className="px-6 py-3 bg-amber-50 border-b border-amber-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span className="font-bold text-amber-950">
+              Confirm restore of &ldquo;{pendingRestore.table}&rdquo; from &ldquo;{pendingRestore.file.name}&rdquo;?
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={confirmRestoreParquet}
+                className="bg-amber-600 hover:bg-amber-700 text-white font-bold px-3 py-1 rounded-lg"
+              >
+                Confirm Restore
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingRestore(null)}
+                className="bg-white border border-amber-300 text-slate-700 hover:text-slate-900 font-bold px-3 py-1 rounded-lg"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
         <table className="w-full text-left border-collapse">
           <thead className="bg-slate-100 border-b border-slate-200">
             <tr>
@@ -354,7 +398,7 @@ export default function ParquetStoragePanel({
                             type="file"
                             accept=".parquet"
                             disabled={restoringTable === row.table}
-                            onChange={(e) => handleRestoreParquet(row.table, e)}
+                            onChange={(e) => handleSelectParquetFile(row.table, e)}
                             className="hidden"
                           />
                         </label>

@@ -38,8 +38,8 @@ const LOCAL_STORAGE_DATE_KEY = 'inctl_hm_ship_tod_date_v1';
 const LOCAL_STORAGE_TOD_DATE1_KEY = 'inctl_hm_tod_date1_v1';
 const LOCAL_STORAGE_TOD_DATE2_KEY = 'inctl_hm_tod_date2_v1';
 
-// Mock data fallback for Risk Analysis
-const mockDataGroups = [
+// Default baseline fallback for Risk Analysis
+const fallbackRiskGroups = [
   {
     name: "1st.F",
     items: [
@@ -687,7 +687,7 @@ export default function HMTOD() {
 
   // Tab 4: Risk Analysis Data
   const riskAnalysisData = useMemo(() => {
-    if (!pivotData.dates.length) return mockDataGroups;
+    if (!pivotData.dates.length) return fallbackRiskGroups;
 
     const floors: Record<string, any[]> = {};
     const fileTargets: Record<string, Record<string, number>> = {};

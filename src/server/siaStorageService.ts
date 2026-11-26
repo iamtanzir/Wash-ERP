@@ -633,7 +633,7 @@ export function buildSiaFreeSetupTemplates(companySlug: string, bucketName: stri
   const slug = isValidCompanySlug(companySlug) ? companySlug : "my-garment-company";
   const bucket = bucketName || "erp-company-vault";
 
-  const envSnippet = `# Add these in Server .env or AI Studio / Cloud Secrets (Never commit real keys!)
+  const envSnippet = `# Add these in Server .env or Cloud Secrets (Never commit real keys!)
 SIA_S3_ENDPOINT=http://127.0.0.1:8080
 SIA_S3_BUCKET=${bucket}
 SIA_S3_REGION=us-east-1

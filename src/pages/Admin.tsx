@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "../lib/utils";
+import { authFetch } from "../lib/api";
 import { useAuth } from "../contexts/AuthContext";
 import {
   ALL_ERP_UNIT_SCOPES,
@@ -139,6 +140,8 @@ export default function Admin() {
   const [showTursoToken, setShowTursoToken] = useState(false);
   const [savingTurso, setSavingTurso] = useState(false);
   const [backingUpToSia, setBackingUpToSia] = useState(false);
+  const [pendingDeleteUserId, setPendingDeleteUserId] = useState<string | null>(null);
+  const [pendingRestoreFile, setPendingRestoreFile] = useState<File | null>(null);
 
   const handleQuickBackupToSia = async () => {
     setBackingUpToSia(true);
@@ -178,25 +181,14 @@ export default function Admin() {
     }
   };
 
-  const getAuthHeaders = (extra?: Record<string, string>) => {
-    const token = typeof window !== "undefined" ? localStorage.getItem("erp_token") : null;
-    return {
-      ...(extra || {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {})
-    };
-  };
-
   const fetchUsers = async () => {
     setLoadingUsers(true);
     try {
-      const res = await fetch("/api/admin/users", {
-        credentials: "include",
-        headers: getAuthHeaders()
-      });
+      const res = await authFetch("/api/admin/users");
       if (!res.ok) throw new Error("Failed to fetch");
       const data = await res.json();
       setUsers(data);
-    } catch (error) {
+    } catch {
        toast.error("Failed to fetch users");
     } finally {
       setLoadingUsers(false);
@@ -206,10 +198,7 @@ export default function Admin() {
   const fetchHostInfo = async () => {
     setLoadingHost(true);
     try {
-      const res = await fetch("/api/system/host-info", {
-        credentials: "include",
-        headers: getAuthHeaders()
-      });
+      const res = await authFetch("/api/system/host-info");
       if (res.ok) {
         const data = await res.json();
         setHostInfo(data);
@@ -232,10 +221,7 @@ export default function Admin() {
   const fetchBackups = async () => {
     setLoadingBackups(true);
     try {
-      const res = await fetch("/api/backup/list", {
-        credentials: "include",
-        headers: getAuthHeaders()
-      });
+      const res = await authFetch("/api/backup/list");
       if (res.ok) {
         const data = await res.json();
         setBackups(data.backups || []);
@@ -260,9 +246,8 @@ export default function Admin() {
     setSavingPublicUrl(true);
     try {
       const cleanUrl = inputPublicUrl.trim();
-      const res = await fetch("/api/system/public-url", {
+      const res = await authFetch("/api/system/public-url", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ publicUrl: cleanUrl })
       });
       const data = await res.json();
@@ -280,7 +265,7 @@ export default function Admin() {
   const handleTestOnline = async () => {
     setCheckingOnline(true);
     try {
-      const res = await fetch("/api/system/check-online");
+      const res = await authFetch("/api/system/check-online");
       const data = await res.json();
       setOnlineStatus({
         checked: true,
@@ -330,10 +315,8 @@ export default function Admin() {
     if (!newUser.username || !newUser.password) return;
 
     try {
-      const res = await fetch("/api/admin/users", {
+      const res = await authFetch("/api/admin/users", {
           method: "POST",
-          credentials: "include",
-          headers: getAuthHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify(newUser)
       });
       const data = await res.json();
@@ -353,10 +336,8 @@ export default function Admin() {
     try {
       const normalized = normalizeRole(newRole);
       const defaultUnits = ERP_ROLE_CATALOG[normalized].defaultUnits;
-      const res = await fetch(`/api/admin/users/${userId}`, {
+      const res = await authFetch(`/api/admin/users/${userId}`, {
           method: "PATCH",
-          credentials: "include",
-          headers: getAuthHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({ role: normalized, allowed_units: defaultUnits })
       });
       if (!res.ok) {
@@ -387,10 +368,8 @@ export default function Admin() {
     }
 
     try {
-      const res = await fetch(`/api/admin/users/${user.id}`, {
+      const res = await authFetch(`/api/admin/users/${user.id}`, {
         method: "PATCH",
-        credentials: "include",
-        headers: getAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ allowed_units: nextUnits })
       });
       if (!res.ok) {
@@ -407,10 +386,8 @@ export default function Admin() {
   const handleToggleStatus = async (userId: string, currentStatus: string) => {
       const newStatus = currentStatus === 'active' ? 'inactive' : 'active';
       try {
-          const res = await fetch(`/api/admin/users/${userId}`, {
+          const res = await authFetch(`/api/admin/users/${userId}`, {
               method: "PATCH",
-              credentials: "include",
-              headers: getAuthHeaders({ "Content-Type": "application/json" }),
               body: JSON.stringify({ status: newStatus })
           });
           if (!res.ok) {
@@ -439,14 +416,8 @@ export default function Admin() {
     }
     setSavingPassword(true);
     try {
-      const token = typeof window !== "undefined" ? localStorage.getItem("erp_token") : null;
-      const res = await fetch(`/api/admin/users/${passwordModalUser.id}`, {
+      const res = await authFetch(`/api/admin/users/${passwordModalUser.id}`, {
         method: "PATCH",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
         body: JSON.stringify({ password: resetPasswordValue })
       });
       if (!res.ok) {
@@ -464,18 +435,16 @@ export default function Admin() {
   };
 
   const handleDeleteUser = async (userId: string) => {
-      if (!confirm("Are you sure you want to delete this user? This cannot be undone.")) return;
       try {
-          const res = await fetch(`/api/admin/users/${userId}`, {
-              method: "DELETE",
-              credentials: "include",
-              headers: getAuthHeaders()
+          const res = await authFetch(`/api/admin/users/${userId}`, {
+              method: "DELETE"
           });
           if (!res.ok) {
               const data = await res.json();
               throw new Error(data.error || "Deletion failed");
           }
           toast.success("User deleted");
+          setPendingDeleteUserId(null);
           fetchUsers();
       } catch (error: any) {
           toast.error(error.message);
@@ -485,11 +454,7 @@ export default function Admin() {
   // Export Full Database Snapshot (JSON)
   const handleExportBackup = () => {
     toast.info("Preparing complete database snapshot...");
-    const token = typeof window !== "undefined" ? localStorage.getItem("erp_token") : null;
-    fetch("/api/backup/export", {
-      credentials: "include",
-      headers: token ? { Authorization: `Bearer ${token}` } : {}
-    })
+    authFetch("/api/backup/export")
       .then(async (res) => {
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Export failed");
         const blob = await res.blob();
@@ -505,21 +470,21 @@ export default function Admin() {
   };
 
   // Restore Database from Snapshot
-  const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleRestoreFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setPendingRestoreFile(file);
+    e.target.value = "";
+  };
 
-    if (!confirm(`Are you sure you want to restore the database from "${file.name}"? Existing orders and logs will be merged and updated.`)) {
-      e.target.value = "";
-      return;
-    }
-
+  const confirmRestoreFile = async () => {
+    if (!pendingRestoreFile) return;
     setRestoringFile(true);
     const formData = new FormData();
-    formData.append("file", file);
+    formData.append("file", pendingRestoreFile);
 
     try {
-      const res = await fetch("/api/backup/restore", {
+      const res = await authFetch("/api/backup/restore", {
         method: "POST",
         body: formData
       });
@@ -527,13 +492,13 @@ export default function Admin() {
       if (!res.ok) throw new Error(data.error || "Failed to restore database");
 
       toast.success(data.message || "Database restored successfully!");
+      setPendingRestoreFile(null);
       fetchHostInfo();
       fetchBackups();
     } catch (err: any) {
       toast.error(err.message);
     } finally {
       setRestoringFile(false);
-      e.target.value = "";
     }
   };
 
@@ -541,9 +506,8 @@ export default function Admin() {
   const handleTriggerGdriveSync = async () => {
     setSyncingGdrive(true);
     try {
-      const res = await fetch("/api/backup/gdrive/sync", {
+      const res = await authFetch("/api/backup/gdrive/sync", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ targetFolder: gdriveSyncFolder })
       });
       const data = await res.json();
@@ -563,9 +527,8 @@ export default function Admin() {
   const handleSwitchDbMode = async (mode: string, pathOverride?: string) => {
     setSavingDbMode(true);
     try {
-      const res = await fetch("/api/admin/config/db-mode", {
+      const res = await authFetch("/api/admin/config/db-mode", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode, localPath: pathOverride || customDbPath })
       });
       const data = await res.json();
@@ -590,9 +553,8 @@ export default function Admin() {
     }
     setSavingTurso(true);
     try {
-      const res = await fetch("/api/admin/config/turso", {
+      const res = await authFetch("/api/admin/config/turso", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: tursoUrl, token: tursoToken })
       });
       const data = await res.json();
@@ -723,7 +685,7 @@ export default function Admin() {
           )}
         >
           <Zap size={16} className="text-amber-400" />
-          🏆 Recommended Free Setup (Oracle + PC + Drive)
+          Recommended Free Setup (Oracle + PC + Drive)
         </button>
 
         <button
@@ -736,7 +698,7 @@ export default function Admin() {
           )}
         >
           <Cloud size={16} />
-          ☁️ Cloudflare Deploy (Workers+D1 / Tunnel / Pages)
+          Cloudflare Deploy (Workers+D1 / Tunnel / Pages)
         </button>
 
         <button
@@ -749,7 +711,7 @@ export default function Admin() {
           )}
         >
           <Database size={16} />
-          🗄️ MS Access Backup (Module Filter)
+          MS Access Backup (Module Filter)
         </button>
 
         <button
@@ -762,7 +724,7 @@ export default function Admin() {
           )}
         >
           <Globe size={16} />
-          🌐 24/7 Online Anywhere & Free Cloud (A-Z)
+          24/7 Online Anywhere & Free Cloud (A-Z)
         </button>
 
         <button
@@ -788,7 +750,7 @@ export default function Admin() {
           )}
         >
           <Server size={16} />
-          🖥️ Local PC & 🍓 Raspberry Pi Hosting
+          Local PC & Raspberry Pi Hosting
         </button>
 
         <button
@@ -801,7 +763,7 @@ export default function Admin() {
           )}
         >
           <Cloud size={16} />
-          ☁️ Google Drive 15GB Cloud DB & Backup
+          Google Drive 15GB Cloud DB & Backup
         </button>
 
         <button
@@ -814,7 +776,7 @@ export default function Admin() {
           )}
         >
           <Database size={16} />
-          🔌 Database Mode ({selectedDbMode.toUpperCase()})
+          Database Mode ({selectedDbMode.toUpperCase()})
         </button>
 
         <button
@@ -840,7 +802,7 @@ export default function Admin() {
           )}
         >
           <Terminal size={16} />
-          🤖 iOfficeAI / OfficeCLI Suite
+          OfficeCLI Automation Suite
         </button>
 
         <button
@@ -853,7 +815,7 @@ export default function Admin() {
           )}
         >
           <Globe size={16} />
-          🌐 AionUI Global Omni Control
+          Super Admin Global Control
         </button>
 
         <button
@@ -866,7 +828,7 @@ export default function Admin() {
           )}
         >
           <Layers size={16} />
-          🟣 Ops Suite (Free Source)
+          Ops Suite (Free Source)
         </button>
       </div>
 
@@ -1088,7 +1050,7 @@ export default function Admin() {
                     onClick={() => {
                       const a = document.createElement("a");
                       a.href = qrCodeDataUrl;
-                      a.download = "inctl_wash_erp_mobile_qr.png";
+                      a.download = "wash_erp_mobile_qr.png";
                       a.click();
                       toast.success("QR Code downloaded!");
                     }}
@@ -1127,7 +1089,7 @@ export default function Admin() {
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <span className="text-2xl">⚡</span>
+                    <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><Zap size={18} /></div>
                     <span className="bg-emerald-100 text-emerald-800 text-[9px] font-black px-2 py-0.5 rounded-full uppercase">
                       1-Click Free
                     </span>
@@ -1155,7 +1117,7 @@ export default function Admin() {
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <span className="text-2xl">☁️</span>
+                    <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><Cloud size={18} /></div>
                     <span className="bg-indigo-100 text-indigo-800 text-[9px] font-black px-2 py-0.5 rounded-full uppercase">
                       9 GB Free LibSQL
                     </span>
@@ -1183,7 +1145,7 @@ export default function Admin() {
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <span className="text-2xl">🚀</span>
+                    <div className="w-9 h-9 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center"><Globe size={18} /></div>
                     <span className="bg-cyan-100 text-cyan-800 text-[9px] font-black px-2 py-0.5 rounded-full uppercase">
                       24/7 Zero Hardware
                     </span>
@@ -1211,7 +1173,7 @@ export default function Admin() {
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <span className="text-2xl">📁</span>
+                    <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><Folder size={18} /></div>
                     <span className="bg-blue-100 text-blue-800 text-[9px] font-black px-2 py-0.5 rounded-full uppercase">
                       15 GB Free Vault
                     </span>
@@ -1253,7 +1215,7 @@ export default function Admin() {
                     activeOnlineGuide === "tunnel" ? "bg-white text-emerald-800 shadow-sm" : "text-slate-600 hover:text-slate-900"
                   )}
                 >
-                  ⚡ Cloudflare Tunnel
+                  Cloudflare Tunnel
                 </button>
                 <button
                   onClick={() => setActiveOnlineGuide("turso")}
@@ -1262,7 +1224,7 @@ export default function Admin() {
                     activeOnlineGuide === "turso" ? "bg-white text-indigo-800 shadow-sm" : "text-slate-600 hover:text-slate-900"
                   )}
                 >
-                  ☁️ Turso Cloud DB
+                  Turso Cloud DB
                 </button>
                 <button
                   onClick={() => setActiveOnlineGuide("vercel")}
@@ -1271,7 +1233,7 @@ export default function Admin() {
                     activeOnlineGuide === "vercel" ? "bg-white text-cyan-800 shadow-sm" : "text-slate-600 hover:text-slate-900"
                   )}
                 >
-                  🚀 24/7 Vercel Web
+                  24/7 Vercel Web
                 </button>
                 <button
                   onClick={() => setActiveOnlineGuide("gdrive")}
@@ -1280,7 +1242,7 @@ export default function Admin() {
                     activeOnlineGuide === "gdrive" ? "bg-white text-blue-800 shadow-sm" : "text-slate-600 hover:text-slate-900"
                   )}
                 >
-                  📁 Google Drive Sync
+                  Google Drive Sync
                 </button>
                 <button
                   onClick={() => setActiveOnlineGuide("mobile")}
@@ -1289,7 +1251,7 @@ export default function Admin() {
                     activeOnlineGuide === "mobile" ? "bg-white text-purple-800 shadow-sm" : "text-slate-600 hover:text-slate-900"
                   )}
                 >
-                  📱 Mobile Data Entry
+                  Mobile Data Entry
                 </button>
               </div>
             </div>
@@ -1414,7 +1376,7 @@ chmod +x start-online-tunnel.sh
                         ড্যাশবোর্ডে <strong>Create Database</strong> চাপুন অথবা CLI-তে লিখুন:
                       </p>
                       <pre className="bg-slate-900 text-emerald-400 p-2 rounded text-[11px] font-mono">
-turso db create inctl-wash-erp
+turso db create wash-erp-db
                       </pre>
                     </div>
 
@@ -1425,7 +1387,7 @@ turso db create inctl-wash-erp
                         অথেন্টিকেশন টোকেন পেতে কমান্ড চালান:
                       </p>
                       <pre className="bg-slate-900 text-emerald-400 p-2 rounded text-[11px] font-mono">
-turso db tokens create inctl-wash-erp
+turso db tokens create wash-erp-db
                       </pre>
                     </div>
                   </div>
@@ -1443,7 +1405,7 @@ turso db tokens create inctl-wash-erp
                       </button>
                     </div>
                     <p className="text-xs text-slate-300">
-                      ইআরপির <strong>Database Mode</strong> ট্যাবে গিয়ে <strong>Turso Cloud LibSQL</strong> সিলেক্ট করে আপনার Database URL (<code className="text-emerald-400">libsql://inctl-wash-erp-xxx.turso.io</code>) ও Auth Token পেস্ট করে দিন। সম্পূর্ণ ডাটাবেজ এখন ক্লাউডে লাইভ!
+                      ইআরপির <strong>Database Mode</strong> ট্যাবে গিয়ে <strong>Turso Cloud LibSQL</strong> সিলেক্ট করে আপনার Database URL (<code className="text-emerald-400">libsql://wash-erp-db-xxx.turso.io</code>) ও Auth Token পেস্ট করে দিন। সম্পূর্ণ ডাটাবেজ এখন ক্লাউডে লাইভ!
                     </p>
                   </div>
                 </div>
@@ -1502,7 +1464,7 @@ turso db tokens create inctl-wash-erp
                     <span className="bg-cyan-600 text-white font-bold w-6 h-6 rounded-full flex items-center justify-center shrink-0">4</span>
                     <div>
                       <strong className="text-slate-900 block">Deploy বাটনে ক্লিক করুন:</strong>
-                      ২ মিনিটের মধ্যে Vercel আপনাকে একটি লাইভ পাবলিক লিঙ্ক দিবে: <code className="text-cyan-700 bg-cyan-100 px-1 py-0.5 rounded">https://inctl-wash-erp.vercel.app</code>। এখন মোবাইল, ট্যাব বা ল্যাপটপে এই লিংকে যেকেউ কাজ করতে পারবে!
+                      ২ মিনিটের মধ্যে Vercel আপনাকে একটি লাইভ পাবলিক লিঙ্ক দিবে: <code className="text-cyan-700 bg-cyan-100 px-1 py-0.5 rounded">https://erp-system.vercel.app</code>। এখন মোবাইল, ট্যাব বা ল্যাপটপে এই লিংকে যেকেউ কাজ করতে পারবে!
                     </div>
                   </div>
                 </div>
@@ -1553,7 +1515,7 @@ turso db tokens create inctl-wash-erp
                       উইন্ডোজ বা রাস্পবেরি পাই-তে rclone কনফিগার করে প্রতিদিন রাত ১২টায় অটো-সিঙ্ক করতে পারেন:
                     </p>
                     <pre className="bg-slate-900 text-emerald-400 p-2 rounded text-[10px] font-mono overflow-x-auto">
-rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
+rclone sync ./data/gdrive_backups gdrive:Wash_ERP_Backups -v
                     </pre>
                   </div>
                 </div>
@@ -1811,22 +1773,41 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
                           </td>
                           <td className="px-6 py-4 text-right">
                             {canModifyRow && (
-                              <button
-                                onClick={() => handleSetPassword(user.id, user.username)}
-                                className="text-slate-300 hover:text-blue-600 transition-colors p-2"
-                                title="Set Password"
-                              >
-                                <KeyRound size={18} />
-                              </button>
-                            )}
-                            {canModifyRow && (
-                              <button 
-                                onClick={() => handleDeleteUser(user.id)}
-                                className="text-slate-300 hover:text-red-600 transition-colors p-2"
-                                title="Remove User"
-                              >
-                                <UserMinus size={18} />
-                              </button>
+                              <div className="inline-flex items-center justify-end gap-1">
+                                <button
+                                  onClick={() => handleSetPassword(user.id, user.username)}
+                                  className="text-slate-300 hover:text-blue-600 transition-colors p-2"
+                                  title="Set Password"
+                                >
+                                  <KeyRound size={18} />
+                                </button>
+                                {pendingDeleteUserId === user.id ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteUser(user.id)}
+                                      className="bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold px-2.5 py-1 rounded-lg transition-colors"
+                                    >
+                                      Confirm Delete
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setPendingDeleteUserId(null)}
+                                      className="bg-slate-200 hover:bg-slate-300 text-slate-700 text-[10px] font-bold px-2 py-1 rounded-lg transition-colors"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button 
+                                    onClick={() => setPendingDeleteUserId(user.id)}
+                                    className="text-slate-300 hover:text-red-600 transition-colors p-2"
+                                    title="Remove User"
+                                  >
+                                    <UserMinus size={18} />
+                                  </button>
+                                )}
+                              </div>
                             )}
                           </td>
                         </tr>
@@ -1873,7 +1854,7 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
                   </span>
                   {hostInfo?.isRaspberryPi && (
                     <span className="bg-rose-500/20 text-rose-300 text-xs font-bold px-3 py-1 rounded-lg border border-rose-500/30 flex items-center gap-1.5">
-                      🍓 Raspberry Pi Hardware Detected
+                      <Cpu size={13} /> Raspberry Pi Hardware Detected
                     </span>
                   )}
                 </div>
@@ -1913,7 +1894,7 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
                       );
                     })}
                     <p className="text-[10px] text-slate-400 pt-1">
-                      💡 Any device connected to factory Wi-Fi can open these URLs without internet!
+                      Any device connected to factory Wi-Fi can open these URLs without internet.
                     </p>
                   </div>
                 ) : (
@@ -2020,7 +2001,7 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
               {/* Raspberry Pi Guide */}
               <div className="bg-slate-50 p-5 rounded-xl border border-slate-200 space-y-3">
                 <div className="flex items-center gap-2 text-rose-700 font-bold text-sm">
-                  <span>🍓</span>
+                  <Cpu size={16} />
                   <span>Raspberry Pi (RPi 3/4/5) Factory Setup</span>
                 </div>
                 <ol className="text-xs text-slate-700 space-y-2.5 list-decimal pl-4">
@@ -2045,7 +2026,7 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
               {/* Local PC Guide */}
               <div className="bg-slate-50 p-5 rounded-xl border border-slate-200 space-y-3">
                 <div className="flex items-center gap-2 text-indigo-700 font-bold text-sm">
-                  <span>🖥️</span>
+                  <Laptop size={16} />
                   <span>Local Windows / Mac PC Hosting</span>
                 </div>
                 <ol className="text-xs text-slate-700 space-y-2.5 list-decimal pl-4">
@@ -2157,7 +2138,7 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
                     type="text"
                     value={gdriveSyncFolder}
                     onChange={(e) => setGdriveSyncFolder(e.target.value)}
-                    placeholder="e.g. G:\My Drive\INCTL_Wash_ERP\erp_database.sqlite"
+                    placeholder="e.g. G:\My Drive\Wash_ERP\erp_database.sqlite"
                     className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-mono outline-none focus:ring-2 focus:ring-blue-500"
                   />
                   <button
@@ -2223,6 +2204,32 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
                   />
                 </label>
               </div>
+
+              {pendingRestoreFile && (
+                <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-900">
+                  <span>
+                    Restore database from <strong className="font-mono">{pendingRestoreFile.name}</strong>? Existing orders and logs will be merged and updated.
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={confirmRestoreFile}
+                      disabled={restoringFile}
+                      className="bg-amber-600 hover:bg-amber-700 text-white font-bold px-3 py-1.5 rounded-lg disabled:opacity-50"
+                    >
+                      {restoringFile ? "Restoring..." : "Confirm Restore"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPendingRestoreFile(null)}
+                      disabled={restoringFile}
+                      className="bg-white border border-amber-300 text-amber-800 font-bold px-2.5 py-1.5 rounded-lg"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="bg-emerald-50 p-3 rounded-xl text-[11px] text-emerald-800 leading-relaxed flex items-center gap-2">
                 <CheckCircle2 size={15} className="shrink-0 text-emerald-600" />
@@ -2332,7 +2339,7 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
                 )}
               >
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-2xl">💾</span>
+                  <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><HardDrive size={18} /></div>
                   {(selectedDbMode === "local" || selectedDbMode === "sqlite") && (
                     <span className="bg-emerald-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase">
                       ACTIVE
@@ -2358,7 +2365,7 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
                 )}
               >
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-2xl">☁️</span>
+                  <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><Cloud size={18} /></div>
                   {selectedDbMode === "gdrive" && (
                     <span className="bg-blue-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase">
                       ACTIVE
@@ -2384,7 +2391,7 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
                 )}
               >
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-2xl">🌐</span>
+                  <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><Globe size={18} /></div>
                   {selectedDbMode === "turso" && (
                     <span className="bg-indigo-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase">
                       ACTIVE
@@ -2410,7 +2417,7 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
                 )}
               >
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-2xl">⚡</span>
+                  <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><Zap size={18} /></div>
                   {selectedDbMode === "parquet" ? (
                     <span className="bg-amber-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase">
                       ACTIVE
@@ -2505,14 +2512,14 @@ rclone sync ./data/gdrive_backups gdrive:INCTL_ERP_Backups -v
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 6: iOfficeAI / OfficeCLI AUTOMATION CENTER                             */}
+      {/* TAB 6: OfficeCLI AUTOMATION CENTER                                        */}
       {/* ========================================================================= */}
       {activeTab === "cli" && (
         <OfficeCLICommandCenter />
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 7: AionUI GLOBAL SUPER ADMIN OMNI CONTROL SUITE                      */}
+      {/* TAB 7: SUPER ADMIN GLOBAL CONTROL SUITE                                   */}
       {/* ========================================================================= */}
       {activeTab === "aion" && (
         <AionSuperAdminControl />

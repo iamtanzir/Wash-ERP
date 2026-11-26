@@ -57,7 +57,7 @@ const WELCOME_MESSAGE: ChatMessage = {
   id: 'welcome',
   role: 'assistant',
   content:
-    "Assalamu Alaikum! I am connected to your verified User ID module scope with Automatic Multi-Sheet Excel (.xlsx) generation, 5-year isolated memory, and ERP calculation formulas. Ask in English, Bengali, or Banglish to generate Excel reports strictly inside your authorized module(s).",
+    "Assalamu Alaikum! I am connected to your verified User ID module scope with Automatic Multi-Sheet Excel (.xlsx) generation, 5-year isolated memory, and ERP calculation formulas. Ask in English or Bengali (Romanized/Bangla) to generate Excel reports strictly inside your authorized module(s).",
   statusLabel: 'RBAC Scoped • Auto-Excel Skill Ready'
 };
 
@@ -350,7 +350,7 @@ export default function ErpAiChatWidget({ embedded = false }: { embedded?: boole
         const offlineMsg: ChatMessage = {
           id: `cache-${Date.now()}`,
           role: 'assistant',
-          content: `💾 **User-Scoped 100MB Cache Recall (Offline Mode):**\n\n${offlineLines}`,
+          content: `**User-Scoped 100MB Cache Recall (Offline Mode):**\n\n${offlineLines}`,
           statusLabel: 'User-Scoped Cache'
         };
         setMessages(prev => [...prev, offlineMsg]);
@@ -594,7 +594,7 @@ export default function ErpAiChatWidget({ embedded = false }: { embedded?: boole
                 <HardDrive size={14} /> 100 MB Cache &amp; 5-Year Memory
               </p>
               <span className="text-[10px] font-bold text-blue-700">
-                {cacheStats.recordCount} cached items ({skillStats.upvotes} 👍🏻)
+                {cacheStats.recordCount} cached items ({skillStats.upvotes} upvotes)
               </span>
             </div>
             <div className="w-full h-1.5 bg-blue-100 rounded-full overflow-hidden">

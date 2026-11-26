@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Receipt, Check } from "lucide-react";
 import { toast } from "sonner";
 import { formatNumber, formatDate } from "../lib/utils";
+import { authFetch } from "../lib/api";
 
 interface Invoice {
   id?: string;
@@ -36,7 +37,7 @@ export default function ErpAccounts() {
   const { data: customFields = [] } = useQuery({
     queryKey: ["customFields"],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_custom_fields");
+      const res = await authFetch("/api/db/erp_custom_fields");
       if (!res.ok) return [];
       const all: any[] = await res.json();
       return all.filter(f => f.doctype === "invoice");
@@ -64,7 +65,7 @@ export default function ErpAccounts() {
   const { data: invoices = [], isLoading: loadingInvoices } = useQuery<Invoice[]>({
     queryKey: ["erpInvoices"],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_invoices");
+      const res = await authFetch("/api/db/erp_invoices");
       if (!res.ok) return [];
       return res.json();
     }
@@ -73,7 +74,7 @@ export default function ErpAccounts() {
   const { data: journals = [], isLoading: loadingJournals } = useQuery<JournalEntry[]>({
     queryKey: ["erpJournals"],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_journals");
+      const res = await authFetch("/api/db/erp_journals");
       if (!res.ok) return [];
       return res.json();
     }
@@ -100,11 +101,15 @@ export default function ErpAccounts() {
   // Mutations
   const createInvoiceMutation = useMutation({
     mutationFn: async (invoice: Invoice) => {
-      const res = await fetch("/api/db/erp_invoices", {
+      const res = await authFetch("/api/db/erp_invoices", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(invoice)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to post invoice");
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -114,31 +119,41 @@ export default function ErpAccounts() {
       setInvCustomer("");
       setInvAmount(0);
       setCustomFormVals({});
-    }
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to post invoice")
   });
 
   const updateInvoiceStatusMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: Invoice["status"] }) => {
-      const res = await fetch(`/api/db/erp_invoices/${id}`, {
+      const res = await authFetch(`/api/db/erp_invoices/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status })
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to update invoice status");
+      }
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["erpInvoices"] });
       toast.success("Invoice payment status updated.");
-    }
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to update invoice status")
   });
 
   const createJournalMutation = useMutation({
     mutationFn: async (entry: JournalEntry) => {
-      const res = await fetch("/api/db/erp_journals", {
+      const res = await authFetch("/api/db/erp_journals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(entry)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to post journal entry");
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -148,7 +163,8 @@ export default function ErpAccounts() {
       setJrDebit(0);
       setJrCredit(0);
       setJrDesc("");
-    }
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to post journal entry")
   });
 
   const handleCreateInvoice = (e: React.FormEvent) => {

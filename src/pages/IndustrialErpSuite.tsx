@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Database, Loader2, Lock, RefreshCw, ShoppingBag, X } from "lucide-react";
+import { Database, Loader2, Lock, RefreshCw, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../contexts/AuthContext";
 import type { BusinessUnitKey, ErpSubModuleKey, ErpSuiteState } from "../erp-root/types";
@@ -153,15 +153,6 @@ export default function IndustrialErpSuite() {
               ))}
             </div>
           )}
-
-          <button
-            type="button"
-            onClick={() => navigate("/order-booking")}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-bold text-white cursor-pointer shrink-0 transition-colors"
-          >
-            <ShoppingBag size={13} />
-            <span>Order Booking</span>
-          </button>
 
           <button
             type="button"

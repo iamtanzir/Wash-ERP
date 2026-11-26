@@ -14,7 +14,6 @@ import {
   RefreshCw,
   Scissors,
   ShieldCheck,
-  ShoppingBag,
   ShoppingCart,
   TrendingUp,
   Truck,
@@ -383,15 +382,6 @@ export default function ArchitectureMap({ state, userRoleLabel, onSelectUnit }: 
             <span>Login / Auth</span>
           </button>
           <ArrowRight size={15} className="text-slate-400 shrink-0" />
-          <button
-            type="button"
-            onClick={() => navigate("/order-booking")}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <ShoppingBag size={14} />
-            <span>Order Booking</span>
-          </button>
-          <ArrowRight size={15} className="text-slate-400 shrink-0" />
           <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 text-xs font-semibold whitespace-nowrap">
             <Building2 size={14} className="text-blue-600" />
             <span>Role &amp; Units ({BUSINESS_UNITS.length})</span>
@@ -425,11 +415,7 @@ export default function ArchitectureMap({ state, userRoleLabel, onSelectUnit }: 
                 <button
                   key={mod.key}
                   type="button"
-                  onClick={() =>
-                    mod.key === "core-sales"
-                      ? navigate("/order-booking")
-                      : onSelectUnit(mod.unit, mod.key)
-                  }
+                  onClick={() => onSelectUnit(mod.unit, mod.key)}
                   className={`text-left border rounded-xl p-3.5 transition-all duration-150 cursor-pointer group flex flex-col justify-between gap-2 min-w-0 ${theme.cardCls}`}
                 >
                   <div className="flex items-start justify-between gap-2.5 min-w-0">

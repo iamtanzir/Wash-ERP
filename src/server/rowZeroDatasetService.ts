@@ -120,7 +120,7 @@ const DATASET_SPECS: DatasetSpec[] = [
   },
   {
     key: "merchandising_orders",
-    name: "13-Stage Order Booking & Traceability",
+    name: "Order Booking & Traceability",
     module: "core",
     category: "Merchandising",
     description: "Master order bookings tracking Yarn -> Knit -> Dye -> Cut -> Print -> Sew -> Wash -> Finish -> Ship.",

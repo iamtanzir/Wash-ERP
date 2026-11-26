@@ -1,8 +1,9 @@
 import React, { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, ShoppingCart, ClipboardList, TrendingUp, DollarSign, Star, CheckCircle } from "lucide-react";
+import { Plus, ShoppingCart, ClipboardList, TrendingUp, DollarSign, Star, CheckCircle, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { formatNumber } from "../lib/utils";
+import { authFetch } from "../lib/api";
 
 interface RFQ {
   id?: string;
@@ -52,22 +53,24 @@ export default function ErpPurchase() {
   const { data: rfqs = [], isLoading: loadingRFQs } = useQuery<RFQ[]>({
     queryKey: ["erpPurchaseRFQs"],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_purchase_rfqs");
+      const res = await authFetch("/api/db/erp_purchase_rfqs");
       if (!res.ok) return [];
       const data = await res.json();
       
       // Seed if empty
       if (data.length === 0) {
         const seedRFQs: RFQ[] = [
-          { po_number: "PUR-2026-0001", vendor: "Alpha Chemical Suppliers Ltd", item_desc: "Wash Enzyme (Cellulase Extra Concentrated)", qty: 500, unit_price: 12.5, tax_rate: 5, net_total: 6562.5, status: "PO Confirmed", remarks: "Crucial for Levi's belly washer enzyme washes scheduled next week.", created_at: new Date().toISOString() },
-          { po_number: "PUR-2026-0002", vendor: "EcoDye Resins Corp", item_desc: "Silicone Softener Emulsion", qty: 300, unit_price: 8.2, tax_rate: 5, net_total: 2583.0, status: "Draft RFQ", remarks: "Quotation requested for Zara premium finish tests.", created_at: new Date().toISOString() },
-          { po_number: "PUR-2026-0003", vendor: "Indus Pumice Mining", item_desc: "High Porosity Washing Pumice Stones (Grade A)", qty: 2000, unit_price: 1.1, tax_rate: 0, net_total: 2200.0, status: "Goods Received", remarks: "Stock delivered and logged directly into Stock Room 3.", created_at: new Date().toISOString() },
+          { id: "rfq-seed-1", po_number: "PUR-2026-0001", vendor: "Alpha Chemical Suppliers Ltd", item_desc: "Wash Enzyme (Cellulase Extra Concentrated)", qty: 500, unit_price: 12.5, tax_rate: 5, net_total: 6562.5, status: "PO Confirmed", remarks: "Crucial for Levi's belly washer enzyme washes scheduled next week.", created_at: new Date().toISOString() },
+          { id: "rfq-seed-2", po_number: "PUR-2026-0002", vendor: "EcoDye Resins Corp", item_desc: "Silicone Softener Emulsion", qty: 300, unit_price: 8.2, tax_rate: 5, net_total: 2583.0, status: "Draft RFQ", remarks: "Quotation requested for Zara premium finish tests.", created_at: new Date().toISOString() },
+          { id: "rfq-seed-3", po_number: "PUR-2026-0003", vendor: "Indus Pumice Mining", item_desc: "High Porosity Washing Pumice Stones (Grade A)", qty: 2000, unit_price: 1.1, tax_rate: 0, net_total: 2200.0, status: "Goods Received", remarks: "Stock delivered and logged directly into Stock Room 3.", created_at: new Date().toISOString() },
         ];
         
-        await fetch("/api/db/batch/erp_purchase_rfqs", {
+        await authFetch("/api/db/batch/erp_purchase_rfqs", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ items: seedRFQs })
+          body: JSON.stringify({
+            operations: seedRFQs.map((item) => ({ type: "set", id: item.id!, data: item }))
+          })
         });
         return seedRFQs;
       }
@@ -79,22 +82,24 @@ export default function ErpPurchase() {
   const { data: vendors = [], isLoading: loadingVendors } = useQuery<Vendor[]>({
     queryKey: ["erpPurchaseVendors"],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_purchase_vendors");
+      const res = await authFetch("/api/db/erp_purchase_vendors");
       if (!res.ok) return [];
       const data = await res.json();
       
       // Seed if empty
       if (data.length === 0) {
         const seedVendors: Vendor[] = [
-          { name: "Alpha Chemical Suppliers Ltd", contact: "sales@alphachem.co", item_supplied: "Washing Chemicals", rating: 5, payment_terms: "Net 30", created_at: new Date().toISOString() },
-          { name: "EcoDye Resins Corp", contact: "logistics@ecodye.com", item_supplied: "Organic Resins & Pigments", rating: 4, payment_terms: "Net 45", created_at: new Date().toISOString() },
-          { name: "Indus Pumice Mining", contact: "pumice@indusmines.net", item_supplied: "Pumice Stones & Buffers", rating: 4, payment_terms: "Cash on Delivery", created_at: new Date().toISOString() },
+          { id: "vendor-seed-1", name: "Alpha Chemical Suppliers Ltd", contact: "sales@alphachem.co", item_supplied: "Washing Chemicals", rating: 5, payment_terms: "Net 30", created_at: new Date().toISOString() },
+          { id: "vendor-seed-2", name: "EcoDye Resins Corp", contact: "logistics@ecodye.com", item_supplied: "Organic Resins & Pigments", rating: 4, payment_terms: "Net 45", created_at: new Date().toISOString() },
+          { id: "vendor-seed-3", name: "Indus Pumice Mining", contact: "pumice@indusmines.net", item_supplied: "Pumice Stones & Buffers", rating: 4, payment_terms: "Cash on Delivery", created_at: new Date().toISOString() },
         ];
         
-        await fetch("/api/db/batch/erp_purchase_vendors", {
+        await authFetch("/api/db/batch/erp_purchase_vendors", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ items: seedVendors })
+          body: JSON.stringify({
+            operations: seedVendors.map((item) => ({ type: "set", id: item.id!, data: item }))
+          })
         });
         return seedVendors;
       }
@@ -105,11 +110,15 @@ export default function ErpPurchase() {
   // Mutations
   const createRFQMutation = useMutation({
     mutationFn: async (rfq: RFQ) => {
-      const res = await fetch("/api/db/erp_purchase_rfqs", {
+      const res = await authFetch("/api/db/erp_purchase_rfqs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(rfq)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to post purchase RFQ");
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -119,16 +128,21 @@ export default function ErpPurchase() {
       setQty(100);
       setUnitPrice(4.5);
       setActiveTab("rfq");
-    }
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to post purchase RFQ")
   });
 
   const createVendorMutation = useMutation({
     mutationFn: async (v: Vendor) => {
-      const res = await fetch("/api/db/erp_purchase_vendors", {
+      const res = await authFetch("/api/db/erp_purchase_vendors", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(v)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to create vendor");
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -136,22 +150,28 @@ export default function ErpPurchase() {
       toast.success("Vendor registry created.");
       setVName("");
       setVContact("");
-    }
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to create vendor")
   });
 
   const updateRFQStatusMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: RFQ["status"] }) => {
-      const res = await fetch(`/api/db/erp_purchase_rfqs/${id}`, {
+      const res = await authFetch(`/api/db/erp_purchase_rfqs/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status })
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to update RFQ status");
+      }
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["erpPurchaseRFQs"] });
       toast.success("RFQ/PO status updated.");
-    }
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to update RFQ status")
   });
 
   const handleCreateRFQ = (e: React.FormEvent) => {
@@ -381,8 +401,8 @@ export default function ErpPurchase() {
 
             {/* Procurement Policy */}
             <div className="bg-slate-900 text-slate-200 p-5 rounded-xl border border-slate-800 shadow-xl space-y-3.5 text-xs font-sans">
-              <h4 className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1">
-                🔒 Enterprise Sourcing Rules
+              <h4 className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                <Lock size={14} /> Enterprise Sourcing Rules
               </h4>
               <p className="leading-relaxed text-slate-300">
                 Purchase Order values represent committed raw materials (chemicals, dyes, pumice, packaging). Upon receiving, materials are automatically appended to the <strong>SKU Stock Ledger</strong> balances in the warehouse.

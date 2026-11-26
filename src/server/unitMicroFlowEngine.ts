@@ -743,7 +743,7 @@ export async function updateOrderMicroStep(
         amountUsd: nextCost,
         status: nextStatus === "Done" ? "Completed" : nextStatus,
         stageRef: `${stage.stageNumber}. ${stage.label} -> Step ${prevStep.stepNo}`,
-        notes: nextRemarks || `Auto-synced from 13-Stage Micro-Flow (${prevStep.txType}) linked by Order No ${hydrated.orderNo}.`,
+        notes: nextRemarks || `Auto-synced from Order Micro-Flow (${prevStep.txType}) linked by Order No ${hydrated.orderNo}.`,
         updatedBy: actor,
         updatedAt: now,
       })

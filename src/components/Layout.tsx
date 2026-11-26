@@ -124,7 +124,7 @@ const MODULE_LAUNCHER_ITEMS: Array<{
 
 const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
   core: [
-    { name: "ORDER BOOKING (13-STAGE)", href: "/order-booking", icon: ShoppingBag, desc: "Order Booking & Master ERP", module: "core" },
+    { name: "ORDER BOOKING", href: "/order-booking", icon: ShoppingBag, desc: "Order Booking & Master ERP", module: "core" },
     { name: "MASTER PLAN & TNA", href: "/proactive-plan?unit=all", icon: Calendar, desc: "Cross-Unit Order Flow, 30/31d TNA & Shipment Follow-Up", module: "core" },
     { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "Fabric, Production, Wash, Sewing NPT/HP/EOD & Logistics", module: "core" },
     { name: "ROWZERO STUDIO", href: "/rowzero-studio", icon: Table2, desc: "Big-Data Spreadsheet, Parquet/JSONL Import & Live Pivots", module: "core" },
@@ -138,7 +138,6 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
     { name: "ERP TOOLS", href: "/erp-tools", icon: Calculator, desc: "SAM/SMV, AQL, DHU & Cost calculators", module: "core" },
   ],
   textile: [
-    { name: "ORDER MASTER FLOW", href: "/order-booking", icon: ShoppingBag, desc: "Yarn, Knitting, Dyeing & Fabric Store", module: "textile" },
     { name: "FABRIC PLAN & TNA", href: "/proactive-plan?unit=textile", icon: Calendar, desc: "Yarn, Knitting M/C, Dyeing Vessel & Fabric TNA", module: "textile" },
     { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "Fabric Receive, Dyeing & Subcontract Reports", module: "textile" },
     { name: "TEXTILE UNIT HUB", href: "/erp-suite/textile", icon: Layers, desc: "Textile operations & fabric handoffs", module: "textile" },
@@ -151,7 +150,6 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
     { name: "CPL FABRIC REPORT", href: "/cpl-report", icon: FileText, desc: "Fabric status & CPL calculations", module: "textile" },
   ],
   garments: [
-    { name: "ORDER BOOKING & FLOW", href: "/order-booking", icon: ShoppingBag, desc: "Cutting, Input/Trims, Sewing & Finishing", module: "garments" },
     { name: "SEWING PLAN & TNA", href: "/proactive-plan?unit=garments", icon: Calendar, desc: "Cutting Tables, Sewing Floor/Line Allocation & TNA", module: "garments" },
     { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "Sewing Efficiency (NPT/HP/EOD), Cutting, Input & Poly", module: "garments" },
     { name: "GARMENTS UNIT HUB", href: "/erp-suite/garments", icon: Scissors, desc: "Garments production workbench", module: "garments" },
@@ -164,7 +162,6 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
     { name: "IOT TRACKING", href: "/iot-tracking", icon: Activity, desc: "Real-time production critical path tracking", module: "garments" },
   ],
   "print-emb": [
-    { name: "ORDER MASTER FLOW", href: "/order-booking", icon: ShoppingBag, desc: "Fabric, Panel & Garment Print/Emb routing", module: "print-emb" },
     { name: "PRINT PLAN & TNA", href: "/proactive-plan?unit=print-emb", icon: Calendar, desc: "Strike-Off, Print Carousel, Embroidery & Curing TNA", module: "print-emb" },
     { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "Print/Emb, Subcontract & Reverse Return Reports", module: "print-emb" },
     { name: "PRINT & EMB HUB", href: "/erp-suite/print-emb", icon: Palette, desc: "Print & Embroidery workbench", module: "print-emb" },
@@ -174,7 +171,6 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
     { name: "QC & REJECTION", href: "/erp-suite/print-emb?sub=print-qc", icon: AlertTriangle, desc: "Fastness checks & rejection rework", module: "print-emb" },
   ],
   wash: [
-    { name: "ORDER MASTER FLOW", href: "/order-booking", icon: ShoppingBag, desc: "Garment Wash Unit routing & stages", module: "wash" },
     { name: "WASH PLAN & TNA", href: "/proactive-plan?unit=wash", icon: Calendar, desc: "Washing M/C Allocation, Recipe & Hydro/Dryer TNA", module: "wash" },
     { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "Wash Recv/Deliv/Bal, Rework & Production Register", module: "wash" },
     { name: "WASH UNIT HUB", href: "/erp-suite/wash", icon: WashingMachine, desc: "Wash Recipe, Batch Process, Chemical Store & QC", module: "wash" },
@@ -189,14 +185,12 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
     { name: "ALL BUYER BANK", href: "/data-bank", icon: Database, desc: "Historic buyer data bank archive", module: "wash" },
   ],
   logistics: [
-    { name: "ORDER MASTER FLOW", href: "/order-booking", icon: ShoppingBag, desc: "Final Shipment & Closing stages", module: "logistics" },
     { name: "EXPORT PLAN & TNA", href: "/proactive-plan?unit=logistics", icon: Calendar, desc: "Carton Packing, Final AQL & Container TNA", module: "logistics" },
     { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "Carton, Packing & Shipment Register", module: "logistics" },
     { name: "LOGISTICS & EXPORT HUB", href: "/erp-suite/logistics", icon: Truck, desc: "Finished Goods Intake, Packing Lists, LC & Containers", module: "logistics" },
     { name: "ERP TOOLS", href: "/erp-tools", icon: Calculator, desc: "CBM, carton & export calculators", module: "logistics" },
   ],
   shared: [
-    { name: "ORDER BOOKING", href: "/order-booking", icon: ShoppingBag, desc: "Order Booking & Master ERP", module: "shared" },
     { name: "MASTER PLAN & TNA", href: "/proactive-plan?unit=all", icon: Calendar, desc: "Cross-Unit Order Flow, 30/31d TNA & Shipment Follow-Up", module: "shared" },
     { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "All-Factory 12-Report Register & Sewing Efficiency", module: "shared" },
     { name: "ROWZERO STUDIO", href: "/rowzero-studio", icon: Table2, desc: "Big-Data Spreadsheet, Parquet/JSONL & Reactive Pivots", module: "shared" },
@@ -321,20 +315,31 @@ export default function Layout() {
         return detectedModule;
       }
     }
+    if (location.pathname === "/order-booking" && lastModule !== "overview" && lastModule !== "core") {
+      if (canAccessUnit("core")) return "core";
+      if (isSuperAdmin) return "overview";
+    }
     if (!isSuperAdmin && lastModule === "overview") {
       return accessibleModules[0] || "wash";
     }
     return lastModule;
-  }, [detectedModule, isSuperAdmin, canAccessUnit, accessibleModules, lastModule]);
+  }, [detectedModule, isSuperAdmin, canAccessUnit, accessibleModules, lastModule, location.pathname]);
 
-  // All authorized nav items for the top search bar (strictly scoped to permitted modules)
+  // All authorized nav items for the top search bar (strictly scoped to permitted modules & deduplicated by href)
   const searchableNavItems = useMemo(() => {
-    const list: ModuleNavItem[] = [];
+    const byHref = new Map<string, ModuleNavItem>();
+    const addItem = (item: ModuleNavItem) => {
+      if (!byHref.has(item.href)) {
+        byHref.set(item.href, item);
+      }
+    };
     for (const mod of accessibleModules) {
-      list.push(...(MODULE_SPECIFIC_NAV[mod] || []));
+      for (const item of MODULE_SPECIFIC_NAV[mod] || []) {
+        addItem(item);
+      }
     }
     if (canManageModuleUsers) {
-      list.push({
+      addItem({
         name: isSuperAdmin ? "ALL MODULE USERS" : "MODULE USERS",
         href: "/module-users",
         icon: Users,
@@ -343,17 +348,21 @@ export default function Layout() {
       });
     }
     if (isSuperAdmin) {
-      list.push(
+      const superItems: ModuleNavItem[] = [
+        { name: "ORDER BOOKING", href: "/order-booking", icon: ShoppingBag, desc: "Order Booking & Master ERP", module: "overview" },
         { name: "ERP SYSTEM - FLOW", href: "/erp-suite", icon: FolderTree, desc: "ERP Flow Overview", module: "overview" },
         { name: "ERP FLOW CHART", href: "/flow-architecture", icon: GitBranch, desc: "Flow & Sequence Diagrams", module: "overview" },
         { name: "ROUTING STUDIO", href: "/dynamic-routing", icon: Workflow, desc: "Dynamic Routing Studio", module: "overview" },
         { name: "ROWZERO STUDIO", href: "/rowzero-studio", icon: Table2, desc: "Big-Data Grid, Formulas & Pivots", module: "overview" },
         { name: "SIA FREE DB (50GB)", href: "/admin?tab=sia", icon: Cloud, desc: "Free 50GB Encrypted Multi-Company DB Vault", module: "overview" },
         { name: "ADMIN & DB", href: "/admin", icon: ShieldCheck, desc: "Users, Roles & Database", module: "overview" },
-        { name: "ERP HUB", href: "/open-erp", icon: Globe, desc: "External ERP Bridge", module: "overview" }
-      );
+        { name: "ERP HUB", href: "/open-erp", icon: Globe, desc: "External ERP Bridge", module: "overview" },
+      ];
+      for (const item of superItems) {
+        addItem(item);
+      }
     }
-    return list;
+    return Array.from(byHref.values());
   }, [accessibleModules, canManageModuleUsers, isSuperAdmin]);
 
   const filteredSearchItems = useMemo(
@@ -576,7 +585,7 @@ export default function Layout() {
                 )}
               >
                 <ShoppingBag className="h-4 w-4 shrink-0" />
-                <span className="text-xs tracking-wide">ORDER BOOKING (13-STAGE)</span>
+                <span className="text-xs tracking-wide">ORDER BOOKING</span>
               </Link>
 
               <Link
@@ -754,7 +763,7 @@ export default function Layout() {
                     )}
                   >
                     <GitBranch className="h-4 w-4 shrink-0 text-amber-400" />
-                    <span className="text-xs tracking-wide">FLOW ARCHITECTURE</span>
+                    <span className="text-xs tracking-wide">ERP FLOW</span>
                   </Link>
                   <Link
                     to="/dynamic-routing"
@@ -767,7 +776,7 @@ export default function Layout() {
                     )}
                   >
                     <Workflow className="h-4 w-4 shrink-0 text-amber-400" />
-                    <span className="text-xs tracking-wide">DYNAMIC ROUTING</span>
+                    <span className="text-xs tracking-wide">ROUTING STUDIO</span>
                   </Link>
                   <Link
                     to="/admin"
@@ -780,7 +789,7 @@ export default function Layout() {
                     )}
                   >
                     <ShieldCheck className="h-4 w-4 shrink-0 text-amber-400" />
-                    <span className="text-xs tracking-wide">HOST &amp; CLOUD ADMIN</span>
+                    <span className="text-xs tracking-wide">ADMIN</span>
                   </Link>
                 </>
               )}

@@ -1,8 +1,7 @@
 /**
- * ProactivePlan & ERP AI Assistant
- * Zero-Setup Free AI Engine (No API Key, No Signup)
- * - FLM Free Gateway: https://flm.stonech.at/v1/chat/completions (model: auto)
- * - OmniRoute Free Failover: https://omniroute.online/v1/chat/completions (model: auto)
+ * ProactivePlan & ERP Support Assistant
+ * Automated Planning & Support Engine
+ * - Primary & Failover Inference Gateways
  * - Live ERP Database Context Engine + Deterministic Apparel CPM Fallback
  */
 
@@ -242,8 +241,7 @@ function buildCasualGreetingSupportReply(
 }
 
 /**
- * Query Zero-Setup Keyless Free AI Gateways (FLM Free -> OmniRoute Failover)
- * No API key, no signup required.
+ * Query Cloud Planning & Support Gateways with automatic failover
  */
 async function queryKeylessFreeAi(params: {
   messages: { role: 'system' | 'user' | 'assistant'; content: string }[];
@@ -254,12 +252,12 @@ async function queryKeylessFreeAi(params: {
   const provider = params.provider || 'auto';
   const candidates: { key: 'flm' | 'omniroute'; url: string; label: string }[] =
     provider === 'flm'
-      ? [{ key: 'flm', url: FLM_FREE_ENDPOINT, label: 'FLM Free (No-Key • auto)' }]
+      ? [{ key: 'flm', url: FLM_FREE_ENDPOINT, label: 'Primary Planning Engine' }]
       : provider === 'omniroute'
-        ? [{ key: 'omniroute', url: OMNIROUTE_ENDPOINT, label: 'OmniRoute Free (No-Key • auto)' }]
+        ? [{ key: 'omniroute', url: OMNIROUTE_ENDPOINT, label: 'Balanced Planning Engine' }]
         : [
-            { key: 'flm', url: FLM_FREE_ENDPOINT, label: 'FLM Free (No-Key • auto)' },
-            { key: 'omniroute', url: OMNIROUTE_ENDPOINT, label: 'OmniRoute Free (Auto-Failover)' }
+            { key: 'flm', url: FLM_FREE_ENDPOINT, label: 'Primary Planning Engine' },
+            { key: 'omniroute', url: OMNIROUTE_ENDPOINT, label: 'Balanced Planning Engine (Failover)' }
           ];
 
   for (const candidate of candidates) {
@@ -470,7 +468,7 @@ export function calculateApparelCpmPlan(orders: PlanOrderInput[]): Omit<Proactiv
       critical_risk_orders: criticalOrders.length,
       avg_slack_days: avgSlack,
       factory_efficiency_score: 87,
-      executive_overview: `FLM Free & CPM analyzed ${validOrders.length} production orders totaling ${totalVolume.toLocaleString()} pcs. Factory overall on-time delivery confidence is ${onTimeProb}%. ${criticalOrders.length > 0 ? `${criticalOrders.length} order(s) require proactive rescheduling to prevent bottleneck delays.` : 'All production streams are currently balanced within acceptable slack limits.'}`,
+      executive_overview: `CPM Planning Engine analyzed ${validOrders.length} production orders totaling ${totalVolume.toLocaleString()} pcs. Factory overall on-time delivery confidence is ${onTimeProb}%. ${criticalOrders.length > 0 ? `${criticalOrders.length} order(s) require proactive rescheduling to prevent bottleneck delays.` : 'All production streams are currently balanced within acceptable slack limits.'}`,
     },
     bottlenecks: [
       {
@@ -500,7 +498,7 @@ export function calculateApparelCpmPlan(orders: PlanOrderInput[]): Omit<Proactiv
 }
 
 /**
- * Generate ProactivePlan using Zero-Setup Keyless Free AI (FLM Free -> OmniRoute -> CPM Engine)
+ * Generate ProactivePlan using Cloud Planning Gateways + Deterministic CPM Engine
  */
 export async function generateProactivePlan(params: {
   orders: PlanOrderInput[];
@@ -591,7 +589,7 @@ Return ONLY valid JSON with:
 }
 
 /**
- * Interactive What-If Scenario Simulator powered by FLM Free & OmniRoute (zero key)
+ * Interactive What-If Scenario Simulator Engine
  */
 export async function simulatePlanningScenario(params: {
   prompt: string;
@@ -1093,7 +1091,7 @@ function buildDeterministicDatabaseReply(
 }
 
 /**
- * Built-in Zero-Setup ERP AI Assistant (FLM Free + OmniRoute + Scoped Live DB Reader)
+ * Built-in Zero-Setup ERP Planning & Support Engine (Scoped Live DB Reader)
  */
 export async function chatWithErpAi(params: {
   messages: { role: 'user' | 'assistant'; content: string }[];
@@ -1203,7 +1201,7 @@ export async function chatWithErpAi(params: {
   const activeRules = (relevantRules.length > 0 ? relevantRules : allRules).slice(0, 10);
   const matchedCustomRules = relevantRules.filter(r => r.createdBy !== 'system');
 
-  // 0. Handle pure greetings / casual Banglish small-talk / identity queries cleanly as ERP Support
+  // 0. Handle pure greetings / casual small-talk / identity queries cleanly as ERP Support
   const casualGreetingReply = hasWashAccess ? buildCasualGreetingSupportReply(lastUserMsg, ctx) : null;
   if (casualGreetingReply) {
     return {

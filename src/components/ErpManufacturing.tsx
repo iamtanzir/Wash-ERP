@@ -4,6 +4,7 @@ import { Plus, Calendar, Cpu, WashingMachine } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { formatNumber, formatDate } from "../lib/utils";
+import { authFetch } from "../lib/api";
 
 interface BOM {
   id?: string;
@@ -34,11 +35,14 @@ export default function ErpManufacturing() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<"bom" | "wo">("bom");
 
+  const [yieldTargetId, setYieldTargetId] = useState<string | null>(null);
+  const [yieldQtyInput, setYieldQtyInput] = useState<string>("50");
+
   // Custom Field Meta Query
   const { data: customFields = [] } = useQuery({
     queryKey: ["customFields"],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_custom_fields");
+      const res = await authFetch("/api/db/erp_custom_fields");
       if (!res.ok) return [];
       const all: any[] = await res.json();
       return all.filter(f => f.doctype === "bom");
@@ -65,7 +69,7 @@ export default function ErpManufacturing() {
   const { data: boms = [], isLoading: loadingBoms } = useQuery<BOM[]>({
     queryKey: ["boms"],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_boms");
+      const res = await authFetch("/api/db/erp_boms");
       if (!res.ok) return [];
       return res.json();
     }
@@ -74,7 +78,7 @@ export default function ErpManufacturing() {
   const { data: workOrders = [], isLoading: loadingWOs } = useQuery<WorkOrder[]>({
     queryKey: ["workOrders"],
     queryFn: async () => {
-      const res = await fetch("/api/db/erp_work_orders");
+      const res = await authFetch("/api/db/erp_work_orders");
       if (!res.ok) return [];
       return res.json();
     }
@@ -83,11 +87,14 @@ export default function ErpManufacturing() {
   // Mutations
   const createBomMutation = useMutation({
     mutationFn: async (bom: BOM) => {
-      const res = await fetch("/api/db/erp_boms", {
+      const res = await authFetch("/api/db/erp_boms", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(bom)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to create BOM");
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -98,40 +105,50 @@ export default function ErpManufacturing() {
       setLaborCost(0);
       setMaterialCost(0);
       setCustomFormVals({});
-    }
+    },
+    onError: (err: any) => toast.error(err.message || "Failed to create BOM")
   });
 
   const createWoMutation = useMutation({
     mutationFn: async (wo: WorkOrder) => {
-      const res = await fetch("/api/db/erp_work_orders", {
+      const res = await authFetch("/api/db/erp_work_orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(wo)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to schedule Work Order");
+      }
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["workOrders"] });
       toast.success("Work Order scheduled.");
       setWoBomId("");
-    }
+    },
+    onError: (err: any) => toast.error(err.message || "Failed to schedule Work Order")
   });
 
   const updateWoStatusMutation = useMutation({
     mutationFn: async ({ id, status, qtyProduced }: { id: string; status: string; qtyProduced?: number }) => {
       const payload: any = { status };
       if (qtyProduced !== undefined) payload.qty_produced = qtyProduced;
-      const res = await fetch(`/api/db/erp_work_orders/${id}`, {
+      const res = await authFetch(`/api/db/erp_work_orders/${id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to update Work Order");
+      }
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["workOrders"] });
       toast.success("Work Order status updated.");
-    }
+      setYieldTargetId(null);
+    },
+    onError: (err: any) => toast.error(err.message || "Failed to update Work Order")
   });
 
   const handleCreateBom = (e: React.FormEvent) => {
@@ -472,20 +489,54 @@ export default function ErpManufacturing() {
                         )}
                         {wo.status === "In Progress" && (
                           <>
+                            {yieldTargetId === wo.id ? (
+                              <div className="flex items-center gap-1.5 bg-white border border-emerald-300 rounded px-2 py-1">
+                                <input
+                                  type="number"
+                                  min={1}
+                                  value={yieldQtyInput}
+                                  onChange={(e) => setYieldQtyInput(e.target.value)}
+                                  className="w-16 text-[10px] font-mono border border-slate-200 rounded px-1.5 py-0.5 focus:outline-none focus:border-emerald-500"
+                                  aria-label="Extra completed quantity"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const addNum = Number(yieldQtyInput);
+                                    if (!Number.isFinite(addNum) || addNum <= 0) {
+                                      toast.error("Enter a valid positive quantity.");
+                                      return;
+                                    }
+                                    const totalPrd = (wo.qty_produced || 0) + addNum;
+                                    const nextStatus = totalPrd >= wo.qty_to_produce ? "Completed" : "In Progress";
+                                    updateWoStatusMutation.mutate({ id: wo.id!, status: nextStatus, qtyProduced: totalPrd });
+                                  }}
+                                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold px-2 py-0.5 rounded"
+                                >
+                                  Save
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setYieldTargetId(null)}
+                                  className="text-slate-500 hover:text-slate-800 text-[10px] font-bold px-1.5 py-0.5"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setYieldTargetId(wo.id!);
+                                  setYieldQtyInput("50");
+                                }}
+                                className="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold px-2.5 py-1.5 rounded transition-all"
+                              >
+                                Log Yield
+                              </button>
+                            )}
                             <button
-                              onClick={() => {
-                                const addStr = prompt("Enter extra completed quantities to log:", "50");
-                                if (addStr && !isNaN(Number(addStr))) {
-                                  const totalPrd = (wo.qty_produced || 0) + Number(addStr);
-                                  const nextStatus = totalPrd >= wo.qty_to_produce ? "Completed" : "In Progress";
-                                  updateWoStatusMutation.mutate({ id: wo.id!, status: nextStatus, qtyProduced: totalPrd });
-                                }
-                              }}
-                              className="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold px-2.5 py-1.5 rounded transition-all"
-                            >
-                              Log Yield
-                            </button>
-                            <button
+                              type="button"
                               onClick={() => updateWoStatusMutation.mutate({ id: wo.id!, status: "Completed" })}
                               className="bg-slate-800 hover:bg-slate-900 text-white text-[10px] font-bold px-2.5 py-1.5 rounded transition-all"
                             >
