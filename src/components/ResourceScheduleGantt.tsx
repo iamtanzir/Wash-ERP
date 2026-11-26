@@ -19,6 +19,7 @@ import {
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
+import type { PlanningUnitKey } from "../lib/unitPlanningConfig";
 
 export interface PlannerOrderInput {
   id: string;
@@ -34,6 +35,7 @@ export interface PlannerOrderInput {
 
 interface ResourceScheduleGanttProps {
   orders: PlannerOrderInput[];
+  unitScope?: PlanningUnitKey;
 }
 
 type ViewMode = "day" | "week" | "month";
@@ -43,6 +45,7 @@ interface ResourceDef {
   code: string;
   subtitle: string;
   group: string;
+  unit: Exclude<PlanningUnitKey, "all">;
   dailyCapacityHrs: number;
   icon: "knit" | "cut" | "sew" | "print" | "wash" | "finish";
 }
@@ -66,18 +69,38 @@ interface ScheduledOperation {
 }
 
 const RESOURCES: ResourceDef[] = [
-  { id: "knt-01", code: "KNT-01", subtitle: "Circular Knit 30\"", group: "TEXTILE & DYEING", dailyCapacityHrs: 10, icon: "knit" },
-  { id: "dye-01", code: "DYE-01", subtitle: "HT Jet Dyeing 600kg", group: "TEXTILE & DYEING", dailyCapacityHrs: 10, icon: "knit" },
-  { id: "cut-01", code: "CUT-01", subtitle: "Auto Spreader & Cutter", group: "CUTTING", dailyCapacityHrs: 9, icon: "cut" },
-  { id: "cut-02", code: "CUT-02", subtitle: "Manual Table & Bundle", group: "CUTTING", dailyCapacityHrs: 9, icon: "cut" },
-  { id: "sew-01", code: "SEW-L01", subtitle: "Sewing Line 01 · 44 Opr", group: "SEWING LINES", dailyCapacityHrs: 10, icon: "sew" },
-  { id: "sew-02", code: "SEW-L02", subtitle: "Sewing Line 02 · 42 Opr", group: "SEWING LINES", dailyCapacityHrs: 10, icon: "sew" },
-  { id: "sew-03", code: "SEW-L03", subtitle: "Sewing Line 03 · 46 Opr", group: "SEWING LINES", dailyCapacityHrs: 10, icon: "sew" },
-  { id: "prt-01", code: "PRT-01", subtitle: "Carousel Screen Print", group: "PRINT & EMB", dailyCapacityHrs: 9, icon: "print" },
-  { id: "emb-01", code: "EMB-01", subtitle: "15-Head Embroidery", group: "PRINT & EMB", dailyCapacityHrs: 9, icon: "print" },
-  { id: "wsh-01", code: "WSH-01", subtitle: "Front-Load Washer 350kg", group: "GARMENT WASH", dailyCapacityHrs: 10, icon: "wash" },
-  { id: "wsh-02", code: "WSH-02", subtitle: "Enzyme / Stone 400kg", group: "GARMENT WASH", dailyCapacityHrs: 10, icon: "wash" },
-  { id: "fin-01", code: "FIN-01", subtitle: "Ironing, QC & Poly Line", group: "FINISHING & PACK", dailyCapacityHrs: 10, icon: "finish" },
+  // TEXTILE / FABRIC UNIT
+  { id: "knt-01", code: "KNT-01", subtitle: "Circular Single Jersey 30\"", group: "KNITTING FLOOR", unit: "textile", dailyCapacityHrs: 10, icon: "knit" },
+  { id: "knt-02", code: "KNT-02", subtitle: "Rib & Interlock 34\"", group: "KNITTING FLOOR", unit: "textile", dailyCapacityHrs: 10, icon: "knit" },
+  { id: "dye-01", code: "DYE-01", subtitle: "HT Jet Dyeing Vessel 600kg", group: "DYEING & FINISHING", unit: "textile", dailyCapacityHrs: 10, icon: "knit" },
+  { id: "dye-02", code: "DYE-02", subtitle: "Softflow Vessel 450kg", group: "DYEING & FINISHING", unit: "textile", dailyCapacityHrs: 10, icon: "knit" },
+  { id: "stn-01", code: "STN-01", subtitle: "8-Chamber Stenter & Compact", group: "DYEING & FINISHING", unit: "textile", dailyCapacityHrs: 10, icon: "knit" },
+
+  // GARMENTS UNIT (CUTTING, SEWING FLOOR A/B, FINISHING — ZERO WASHING M/C)
+  { id: "cut-01", code: "CUT-01", subtitle: "Auto Spreader & CAD Cutter", group: "CUTTING SECTION", unit: "garments", dailyCapacityHrs: 9, icon: "cut" },
+  { id: "cut-02", code: "CUT-02", subtitle: "Manual Lay & Bundle Table", group: "CUTTING SECTION", unit: "garments", dailyCapacityHrs: 9, icon: "cut" },
+  { id: "sew-01", code: "FLOOR A · L01", subtitle: "Sewing Line 01 · 44 Opr", group: "SEWING FLOOR A", unit: "garments", dailyCapacityHrs: 10, icon: "sew" },
+  { id: "sew-02", code: "FLOOR A · L02", subtitle: "Sewing Line 02 · 48 Opr", group: "SEWING FLOOR A", unit: "garments", dailyCapacityHrs: 10, icon: "sew" },
+  { id: "sew-03", code: "FLOOR B · L03", subtitle: "Sewing Line 03 · 52 Opr", group: "SEWING FLOOR B", unit: "garments", dailyCapacityHrs: 10, icon: "sew" },
+  { id: "sew-04", code: "FLOOR B · L04", subtitle: "Sewing Line 04 · 46 Opr", group: "SEWING FLOOR B", unit: "garments", dailyCapacityHrs: 10, icon: "sew" },
+  { id: "fin-01", code: "FIN-01", subtitle: "Ironing, Endline QC & Poly", group: "FINISHING & POLY", unit: "garments", dailyCapacityHrs: 10, icon: "finish" },
+
+  // PRINT & EMB UNIT
+  { id: "prt-01", code: "PRT-01", subtitle: "MHM 12-Color Auto Carousel", group: "SCREEN & DIGITAL PRINT", unit: "print-emb", dailyCapacityHrs: 9, icon: "print" },
+  { id: "prt-02", code: "PRT-02", subtitle: "Auto 8-Color Screen Carousel", group: "SCREEN & DIGITAL PRINT", unit: "print-emb", dailyCapacityHrs: 9, icon: "print" },
+  { id: "dtg-01", code: "DTG-01", subtitle: "Digital / Sublimation Unit", group: "SCREEN & DIGITAL PRINT", unit: "print-emb", dailyCapacityHrs: 9, icon: "print" },
+  { id: "emb-01", code: "EMB-01", subtitle: "Tajima 15-Head Embroidery", group: "EMBROIDERY & CURING", unit: "print-emb", dailyCapacityHrs: 9, icon: "print" },
+  { id: "cur-01", code: "CUR-01", subtitle: "Conveyor Curing & Fastness QC", group: "EMBROIDERY & CURING", unit: "print-emb", dailyCapacityHrs: 10, icon: "print" },
+
+  // WASH UNIT (ONLY IN WASH PLAN OR ALL-UNITS MASTER VIEW)
+  { id: "wsh-01", code: "BW-01", subtitle: "Belly Washer 300kg (Heavy)", group: "GARMENT WASH FLOOR", unit: "wash", dailyCapacityHrs: 10, icon: "wash" },
+  { id: "wsh-02", code: "FL-01", subtitle: "Tonello Front Loader 150kg", group: "GARMENT WASH FLOOR", unit: "wash", dailyCapacityHrs: 10, icon: "wash" },
+  { id: "ozn-01", code: "OZN-01", subtitle: "Ozone & Laser Eco Wash", group: "GARMENT WASH FLOOR", unit: "wash", dailyCapacityHrs: 10, icon: "wash" },
+  { id: "hyd-01", code: "HYD-DRY", subtitle: "Hydro Extractor & Steam Dryer", group: "DRY PROCESS & SHADE QC", unit: "wash", dailyCapacityHrs: 10, icon: "wash" },
+
+  // LOGISTICS & EXPORT UNIT
+  { id: "pck-01", code: "PCK-01", subtitle: "Assorted Carton & Scan Line", group: "EXPORT & CONTAINER DISPATCH", unit: "logistics", dailyCapacityHrs: 10, icon: "finish" },
+  { id: "cnt-01", code: "CNT-01", subtitle: "Final AQL & 40ft Container Bay", group: "EXPORT & CONTAINER DISPATCH", unit: "logistics", dailyCapacityHrs: 10, icon: "finish" },
 ];
 
 const OP_PALETTES = [
@@ -163,12 +186,18 @@ function loadSavedOverrides(): {
   }
 }
 
-export default function ResourceScheduleGantt({ orders }: ResourceScheduleGanttProps) {
+export default function ResourceScheduleGantt({ orders, unitScope = "all" }: ResourceScheduleGanttProps) {
   const today = useMemo(() => {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
     return d;
   }, []);
+
+  const scopedResources = useMemo(
+    () => (unitScope === "all" ? RESOURCES : RESOURCES.filter((r) => r.unit === unitScope)),
+    [unitScope]
+  );
+  const scopedResourceIds = useMemo(() => new Set(scopedResources.map((r) => r.id)), [scopedResources]);
 
   const [viewMode, setViewMode] = useState<ViewMode>("week");
   const [anchorDate, setAnchorDate] = useState<Date>(() => startOfWeekMonday(new Date()));
@@ -178,18 +207,36 @@ export default function ResourceScheduleGantt({ orders }: ResourceScheduleGanttP
   const [showAddOp, setShowAddOp] = useState(false);
   const [overrides, setOverrides] = useState(loadSavedOverrides);
 
+  const defaultOpPreset = useMemo(() => {
+    if (unitScope === "textile") return { resourceId: "knt-01", opCode: "FAB10", opLabel: "Knitting / Dye Batch" };
+    if (unitScope === "print-emb") return { resourceId: "prt-01", opCode: "PRT15", opLabel: "Screen Print Run" };
+    if (unitScope === "wash") return { resourceId: "wsh-01", opCode: "WSH30", opLabel: "Wet Wash Batch" };
+    if (unitScope === "logistics") return { resourceId: "pck-01", opCode: "EXP40", opLabel: "Carton & Container" };
+    return { resourceId: "sew-01", opCode: "SEW20", opLabel: "Sewing Floor Run" };
+  }, [unitScope]);
+
   const [newOpDraft, setNewOpDraft] = useState({
-    resourceId: "sew-01",
+    resourceId: defaultOpPreset.resourceId,
     orderRef: orders[0]?.orderRef || "PO-2026-101",
     buyer: orders[0]?.buyer || "H&M",
     styleNo: orders[0]?.styleNo || "ST-101",
-    opCode: "OP20",
-    opLabel: "Sewing Batch",
+    opCode: defaultOpPreset.opCode,
+    opLabel: defaultOpPreset.opLabel,
     startDate: toIsoDate(today),
     startHour: 8,
     durationHrs: 4,
     qtyPcs: 1500,
   });
+
+  React.useEffect(() => {
+    setNewOpDraft((prev) => ({
+      ...prev,
+      resourceId: scopedResourceIds.has(prev.resourceId) ? prev.resourceId : defaultOpPreset.resourceId,
+      opCode: defaultOpPreset.opCode,
+      opLabel: defaultOpPreset.opLabel,
+    }));
+    setSelectedOpId(null);
+  }, [defaultOpPreset, scopedResourceIds]);
 
   const persistOverrides = (next: typeof overrides) => {
     setOverrides(next);
@@ -228,9 +275,12 @@ export default function ResourceScheduleGantt({ orders }: ResourceScheduleGanttP
           ];
 
     const ops: ScheduledOperation[] = [];
-    const sewLines = ["sew-01", "sew-02", "sew-03"];
-    const washMachines = ["wsh-01", "wsh-02"];
+    const sewLines = ["sew-01", "sew-02", "sew-03", "sew-04"];
+    const washMachines = ["wsh-01", "wsh-02", "ozn-01"];
     const cutTables = ["cut-01", "cut-02"];
+    const knitMachines = ["knt-01", "knt-02"];
+    const dyeVessels = ["dye-01", "dye-02"];
+    const printMachines = ["prt-01", "prt-02", "dtg-01"];
 
     activeList.forEach((ord, idx) => {
       const colorIndex = idx % OP_PALETTES.length;
@@ -241,39 +291,73 @@ export default function ResourceScheduleGantt({ orders }: ResourceScheduleGanttP
       const finHrs = Math.max(2, Math.min(5, Math.round(qty / 1500)));
 
       const dayOffset = idx % 3;
+      const kntDate = toIsoDate(addDays(weekStart, dayOffset));
+      const dyeDate = toIsoDate(addDays(weekStart, Math.min(4, dayOffset + 1)));
+      const stnDate = toIsoDate(addDays(weekStart, Math.min(5, dayOffset + 2)));
       const cutDate = toIsoDate(addDays(weekStart, dayOffset));
       const sewDate = toIsoDate(addDays(weekStart, Math.min(4, dayOffset + 1)));
       const prtDate = toIsoDate(addDays(weekStart, Math.min(4, dayOffset + 1)));
+      const curDate = toIsoDate(addDays(weekStart, Math.min(5, dayOffset + 2)));
       const washDate = toIsoDate(addDays(weekStart, Math.min(5, dayOffset + 2)));
       const finDate = toIsoDate(addDays(weekStart, Math.min(5, dayOffset + 3)));
 
-      // Dyeing / Fabric prep for first 2 orders
-      if (idx < 3) {
+      // TEXTILE / FABRIC OPS (Knitting -> Dyeing -> Stenter)
+      ops.push({
+        id: `${ord.id}-knt`,
+        resourceId: knitMachines[idx % knitMachines.length],
+        orderRef: ord.orderRef,
+        buyer: ord.buyer,
+        styleNo: ord.styleNo,
+        opCode: "KNT",
+        opLabel: "Knitting Batch",
+        startDate: kntDate,
+        startHour: idx % 2 === 0 ? 8 : 12,
+        durationHrs: 4,
+        qtyPcs: qty,
+        shipDate: ord.shipDate,
+        colorIndex,
+      });
+      ops.push({
+        id: `${ord.id}-dye`,
+        resourceId: dyeVessels[idx % dyeVessels.length],
+        orderRef: ord.orderRef,
+        buyer: ord.buyer,
+        styleNo: ord.styleNo,
+        opCode: "DYE",
+        opLabel: "HT Dyeing Lot",
+        startDate: dyeDate,
+        startHour: idx % 2 === 0 ? 8 : 13,
+        durationHrs: 4,
+        qtyPcs: qty,
+        shipDate: ord.shipDate,
+        colorIndex,
+      });
+      if (idx < 4) {
         ops.push({
-          id: `${ord.id}-dye`,
-          resourceId: idx % 2 === 0 ? "knt-01" : "dye-01",
+          id: `${ord.id}-stn`,
+          resourceId: "stn-01",
           orderRef: ord.orderRef,
           buyer: ord.buyer,
           styleNo: ord.styleNo,
-          opCode: "OP05",
-          opLabel: idx % 2 === 0 ? "Knit Batch" : "Dye Lot",
-          startDate: toIsoDate(addDays(weekStart, idx % 2)),
+          opCode: "STN",
+          opLabel: "Stenter & 4-Pt QC",
+          startDate: stnDate,
           startHour: 8 + (idx % 2) * 4,
-          durationHrs: 4,
+          durationHrs: 3,
           qtyPcs: qty,
           shipDate: ord.shipDate,
           colorIndex,
         });
       }
 
-      // Cutting
+      // GARMENTS OPS (Cutting -> Sewing Floor A/B -> Finishing)
       ops.push({
         id: `${ord.id}-cut`,
         resourceId: cutTables[idx % cutTables.length],
         orderRef: ord.orderRef,
         buyer: ord.buyer,
         styleNo: ord.styleNo,
-        opCode: "OP10",
+        opCode: "CUT",
         opLabel: "Cut & Bundle",
         startDate: cutDate,
         startHour: idx % 2 === 0 ? 8 : 12,
@@ -282,35 +366,14 @@ export default function ResourceScheduleGantt({ orders }: ResourceScheduleGanttP
         shipDate: ord.shipDate,
         colorIndex,
       });
-
-      // Print / Emb
-      if (idx % 2 === 0) {
-        ops.push({
-          id: `${ord.id}-prt`,
-          resourceId: idx % 4 === 0 ? "prt-01" : "emb-01",
-          orderRef: ord.orderRef,
-          buyer: ord.buyer,
-          styleNo: ord.styleNo,
-          opCode: "OP15",
-          opLabel: idx % 4 === 0 ? "Screen Print" : "Embroidery",
-          startDate: prtDate,
-          startHour: 9,
-          durationHrs: 4,
-          qtyPcs: qty,
-          shipDate: ord.shipDate,
-          colorIndex,
-        });
-      }
-
-      // Sewing
       ops.push({
         id: `${ord.id}-sew`,
         resourceId: sewLines[idx % sewLines.length],
         orderRef: ord.orderRef,
         buyer: ord.buyer,
         styleNo: ord.styleNo,
-        opCode: "OP20",
-        opLabel: "Sewing Line",
+        opCode: "SEW",
+        opLabel: idx % 2 === 0 ? "Floor A Sew Run" : "Floor B Sew Run",
         startDate: sewDate,
         startHour: idx < 3 ? 8 : 11,
         durationHrs: sewHrs,
@@ -318,15 +381,79 @@ export default function ResourceScheduleGantt({ orders }: ResourceScheduleGanttP
         shipDate: ord.shipDate,
         colorIndex,
       });
+      ops.push({
+        id: `${ord.id}-fin`,
+        resourceId: "fin-01",
+        orderRef: ord.orderRef,
+        buyer: ord.buyer,
+        styleNo: ord.styleNo,
+        opCode: "FIN",
+        opLabel: "Iron, QC & Poly",
+        startDate: finDate,
+        startHour: 9 + (idx % 2) * 3,
+        durationHrs: finHrs,
+        qtyPcs: qty,
+        shipDate: ord.shipDate,
+        colorIndex,
+      });
 
-      // Wash
+      // PRINT & EMB OPS (Screen/Digital -> Emb -> Curing)
+      ops.push({
+        id: `${ord.id}-prt`,
+        resourceId: printMachines[idx % printMachines.length],
+        orderRef: ord.orderRef,
+        buyer: ord.buyer,
+        styleNo: ord.styleNo,
+        opCode: "PRT",
+        opLabel: idx % 3 === 2 ? "Digital Print" : "Screen Carousel",
+        startDate: prtDate,
+        startHour: idx % 2 === 0 ? 8 : 12,
+        durationHrs: 4,
+        qtyPcs: qty,
+        shipDate: ord.shipDate,
+        colorIndex,
+      });
+      if (idx % 2 === 0) {
+        ops.push({
+          id: `${ord.id}-emb`,
+          resourceId: "emb-01",
+          orderRef: ord.orderRef,
+          buyer: ord.buyer,
+          styleNo: ord.styleNo,
+          opCode: "EMB",
+          opLabel: "15-Head Emb Run",
+          startDate: prtDate,
+          startHour: 9 + (idx % 2) * 3,
+          durationHrs: 4,
+          qtyPcs: qty,
+          shipDate: ord.shipDate,
+          colorIndex,
+        });
+      }
+      ops.push({
+        id: `${ord.id}-cur`,
+        resourceId: "cur-01",
+        orderRef: ord.orderRef,
+        buyer: ord.buyer,
+        styleNo: ord.styleNo,
+        opCode: "CUR",
+        opLabel: "Curing & Fastness",
+        startDate: curDate,
+        startHour: 9 + (idx % 2) * 3,
+        durationHrs: 3,
+        qtyPcs: qty,
+        shipDate: ord.shipDate,
+        colorIndex,
+      });
+
+      // WASH OPS (Only visible in Wash Plan or All-Units view)
       ops.push({
         id: `${ord.id}-wash`,
         resourceId: washMachines[idx % washMachines.length],
         orderRef: ord.orderRef,
         buyer: ord.buyer,
         styleNo: ord.styleNo,
-        opCode: "OP30",
+        opCode: "WSH",
         opLabel: ord.washType ? ord.washType.slice(0, 14) : "Garment Wash",
         startDate: washDate,
         startHour: idx % 2 === 0 ? 8 : 12,
@@ -335,19 +462,49 @@ export default function ResourceScheduleGantt({ orders }: ResourceScheduleGanttP
         shipDate: ord.shipDate,
         colorIndex,
       });
-
-      // Finishing
       ops.push({
-        id: `${ord.id}-fin`,
-        resourceId: "fin-01",
+        id: `${ord.id}-hyd`,
+        resourceId: "hyd-01",
         orderRef: ord.orderRef,
         buyer: ord.buyer,
         styleNo: ord.styleNo,
-        opCode: "OP40",
-        opLabel: "Finish & Poly",
+        opCode: "DRY",
+        opLabel: "Hydro & Tumble Dry",
         startDate: finDate,
+        startHour: 8 + (idx % 2) * 3,
+        durationHrs: 3,
+        qtyPcs: qty,
+        shipDate: ord.shipDate,
+        colorIndex,
+      });
+
+      // LOGISTICS OPS
+      ops.push({
+        id: `${ord.id}-pck`,
+        resourceId: "pck-01",
+        orderRef: ord.orderRef,
+        buyer: ord.buyer,
+        styleNo: ord.styleNo,
+        opCode: "PCK",
+        opLabel: "Carton Packing",
+        startDate: washDate,
         startHour: 9 + (idx % 2) * 3,
-        durationHrs: finHrs,
+        durationHrs: 4,
+        qtyPcs: qty,
+        shipDate: ord.shipDate,
+        colorIndex,
+      });
+      ops.push({
+        id: `${ord.id}-cnt`,
+        resourceId: "cnt-01",
+        orderRef: ord.orderRef,
+        buyer: ord.buyer,
+        styleNo: ord.styleNo,
+        opCode: "CNT",
+        opLabel: "AQL & Container",
+        startDate: finDate,
+        startHour: 10 + (idx % 2) * 2,
+        durationHrs: 3,
         qtyPcs: qty,
         shipDate: ord.shipDate,
         colorIndex,
@@ -357,7 +514,7 @@ export default function ResourceScheduleGantt({ orders }: ResourceScheduleGanttP
     return ops;
   }, [orders, today]);
 
-  // Apply user reschedule overrides + manual operations
+  // Apply user reschedule overrides + manual operations, strictly filtered by active unitScope
   const operations = useMemo<ScheduledOperation[]>(() => {
     const merged = baseOperations.map((op) => {
       const ov = overrides.moved[op.id];
@@ -370,8 +527,8 @@ export default function ResourceScheduleGantt({ orders }: ResourceScheduleGanttP
         completed: ov.completed ?? op.completed,
       };
     });
-    return [...merged, ...overrides.manualOps];
-  }, [baseOperations, overrides]);
+    return [...merged, ...overrides.manualOps].filter((op) => scopedResourceIds.has(op.resourceId));
+  }, [baseOperations, overrides, scopedResourceIds]);
 
   // Compute per-resource load hours & capacity conflicts (> dailyCapacityHrs or time overlap on same day)
   const { resourceLoadMap, conflictResourceIds, conflictOpIds, kpis } = useMemo(() => {
@@ -463,14 +620,14 @@ export default function ResourceScheduleGantt({ orders }: ResourceScheduleGanttP
 
   const groupedResources = useMemo(() => {
     const groups = new Map<string, ResourceDef[]>();
-    for (const res of RESOURCES) {
+    for (const res of scopedResources) {
       if (onlyConflicts && !conflictResourceIds.has(res.id)) continue;
       const list = groups.get(res.group) || [];
       list.push(res);
       groups.set(res.group, list);
     }
     return Array.from(groups.entries());
-  }, [conflictResourceIds, onlyConflicts]);
+  }, [conflictResourceIds, onlyConflicts, scopedResources]);
 
   const selectedOp = useMemo(
     () => operations.find((o) => o.id === selectedOpId) || null,
@@ -934,7 +1091,7 @@ export default function ResourceScheduleGantt({ orders }: ResourceScheduleGanttP
               onChange={(e) => updateSelectedOp({ resourceId: e.target.value })}
               className="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-white font-bold text-xs"
             >
-              {RESOURCES.map((r) => (
+              {scopedResources.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.code} — {r.subtitle}
                 </option>
@@ -1017,7 +1174,7 @@ export default function ResourceScheduleGantt({ orders }: ResourceScheduleGanttP
                   onChange={(e) => setNewOpDraft({ ...newOpDraft, resourceId: e.target.value })}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-900"
                 >
-                  {RESOURCES.map((r) => (
+                  {scopedResources.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.group} · {r.code} ({r.subtitle})
                     </option>

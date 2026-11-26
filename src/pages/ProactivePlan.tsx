@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api, type DailyLog, type Order } from '../lib/api';
+import { useAuth } from '../contexts/AuthContext';
 import { formatNumber, formatDate } from '../lib/utils';
 import {
   Calendar,
@@ -22,11 +24,22 @@ import {
   Truck,
   Search,
   Network,
+  Scissors,
+  Palette,
+  Factory,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import D3OrderFlowGraph from '../components/D3OrderFlowGraph';
 import ErpAiChatWidget from '../components/ErpAiChatWidget';
 import ResourceScheduleGantt from '../components/ResourceScheduleGantt';
+import {
+  UNIT_PLANNING_META,
+  buildUnitCapacityAllocation,
+  buildUnitSpecificMilestones,
+  normalizePlanningUnit,
+  type PlanningUnitKey,
+  type UnitCalendarMarker,
+} from '../lib/unitPlanningConfig';
 
 interface MpsItem {
   order_id: string;
@@ -116,12 +129,7 @@ interface PlanData {
   line_capacity: LineCapacity[];
 }
 
-interface CalendarMilestoneMarker {
-  code: 'FAB' | 'CUT' | 'SEW' | 'PRT' | 'WSH' | 'FIN' | 'SHP';
-  label: string;
-  date: string; // YYYY-MM-DD
-  status: 'completed' | 'in_progress' | 'pending' | 'delayed';
-}
+type CalendarMilestoneMarker = UnitCalendarMarker;
 
 interface UnifiedPlanningOrder {
   id: string;
@@ -152,15 +160,7 @@ const MONTH_NAMES = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
-const MILESTONE_STYLES: Record<CalendarMilestoneMarker['code'], { label: string; badge: string; dot: string }> = {
-  FAB: { label: 'Fabric', badge: 'bg-cyan-100 text-cyan-800 border-cyan-300', dot: 'bg-cyan-500' },
-  CUT: { label: 'Cutting', badge: 'bg-blue-100 text-blue-800 border-blue-300', dot: 'bg-blue-500' },
-  SEW: { label: 'Sewing', badge: 'bg-indigo-100 text-indigo-800 border-indigo-300', dot: 'bg-indigo-500' },
-  PRT: { label: 'Print/Emb', badge: 'bg-violet-100 text-violet-800 border-violet-300', dot: 'bg-violet-500' },
-  WSH: { label: 'Wash', badge: 'bg-sky-100 text-sky-800 border-sky-300', dot: 'bg-sky-500' },
-  FIN: { label: 'Finishing', badge: 'bg-teal-100 text-teal-800 border-teal-300', dot: 'bg-teal-500' },
-  SHP: { label: 'Shipment', badge: 'bg-emerald-600 text-white border-emerald-700', dot: 'bg-emerald-600' },
-};
+const ALL_UNIT_OPTIONS: PlanningUnitKey[] = ['all', 'textile', 'garments', 'print-emb', 'wash', 'logistics'];
 
 function toIsoDate(val?: string | null): string {
   if (!val) return '';
@@ -212,6 +212,44 @@ function shiftMonthValue(monthVal: string, delta: number): string {
 }
 
 export default function ProactivePlan() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { isSuperAdmin, accessibleModules } = useAuth();
+
+  // Compute allowed unit scopes based on RBAC
+  const allowedUnitOptions = useMemo<PlanningUnitKey[]>(() => {
+    if (isSuperAdmin) return ALL_UNIT_OPTIONS;
+    const list: PlanningUnitKey[] = [];
+    if (accessibleModules.includes('textile')) list.push('textile');
+    if (accessibleModules.includes('garments')) list.push('garments');
+    if (accessibleModules.includes('print-emb')) list.push('print-emb');
+    if (accessibleModules.includes('wash')) list.push('wash');
+    if (accessibleModules.includes('logistics')) list.push('logistics');
+    if (list.length > 1 || accessibleModules.includes('core') || accessibleModules.includes('shared')) {
+      return ['all', ...list];
+    }
+    return list.length > 0 ? list : ['garments'];
+  }, [isSuperAdmin, accessibleModules]);
+
+  const activeUnit: PlanningUnitKey = useMemo(() => {
+    const paramRaw = searchParams.get('unit');
+    if (paramRaw) {
+      const normalized = normalizePlanningUnit(paramRaw);
+      if (allowedUnitOptions.includes(normalized)) return normalized;
+    }
+    if (allowedUnitOptions.length === 1) return allowedUnitOptions[0];
+    return allowedUnitOptions.includes('garments') && !isSuperAdmin ? 'garments' : allowedUnitOptions[0];
+  }, [searchParams, allowedUnitOptions, isSuperAdmin]);
+
+  const unitMeta = UNIT_PLANNING_META[activeUnit];
+  const activeMilestoneStyles = unitMeta.milestoneStyles;
+
+  const handleSelectUnit = (nextUnit: PlanningUnitKey) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('unit', nextUnit);
+    setSearchParams(next, { replace: true });
+    setSelectedMarkerDetail(null);
+  };
+
   const {
     data: planningOverview,
     isLoading: isOrdersLoading,
@@ -286,24 +324,15 @@ export default function ProactivePlan() {
       if (t.file_no) tnaByRef.set(t.file_no.toUpperCase(), t);
     });
 
-    const buildDefaultMilestones = (shipIso: string, status: string, hasRecv: boolean, hasDel: boolean): CalendarMilestoneMarker[] => {
-      const done = status.toLowerCase() === 'shipped' || status.toLowerCase() === 'closed';
-      const mkStatus = (dateIso: string, completedCond: boolean): CalendarMilestoneMarker['status'] => {
-        if (done || completedCond) return 'completed';
-        if (dateIso < todayIso) return 'delayed';
-        if (dateIso === todayIso) return 'in_progress';
-        return 'pending';
-      };
-      return [
-        { code: 'FAB', label: 'Fabric In-House', date: addDaysIso(shipIso, -22), status: mkStatus(addDaysIso(shipIso, -22), hasRecv) },
-        { code: 'CUT', label: 'Cutting Start', date: addDaysIso(shipIso, -16), status: mkStatus(addDaysIso(shipIso, -16), hasRecv) },
-        { code: 'SEW', label: 'Sewing Input', date: addDaysIso(shipIso, -12), status: mkStatus(addDaysIso(shipIso, -12), hasRecv) },
-        { code: 'PRT', label: 'Print / Emb', date: addDaysIso(shipIso, -9), status: mkStatus(addDaysIso(shipIso, -9), hasRecv) },
-        { code: 'WSH', label: 'Wash Batch', date: addDaysIso(shipIso, -6), status: mkStatus(addDaysIso(shipIso, -6), hasDel) },
-        { code: 'FIN', label: 'Finishing & QC', date: addDaysIso(shipIso, -3), status: mkStatus(addDaysIso(shipIso, -3), hasDel) },
-        { code: 'SHP', label: 'Ex-Factory / Ship', date: shipIso, status: mkStatus(shipIso, done) },
-      ];
-    };
+    const buildDefaultMilestones = (shipIso: string, status: string, hasRecv: boolean, hasDel: boolean): CalendarMilestoneMarker[] =>
+      buildUnitSpecificMilestones({
+        unit: activeUnit,
+        shipIso,
+        todayIso,
+        status,
+        hasRecv,
+        hasDel,
+      });
 
     const computeShipmentRisk = (daysLeft: number, status: string): UnifiedPlanningOrder['shipmentRisk'] => {
       const st = status.toLowerCase();
@@ -329,7 +358,7 @@ export default function ProactivePlan() {
       const daysLeft = diffDaysFromToday(rawShip);
 
       let milestones: CalendarMilestoneMarker[] = [];
-      if (tna?.milestones?.length) {
+      if (activeUnit === 'all' && tna?.milestones?.length) {
         const seen = new Set<string>();
         tna.milestones.forEach((m) => {
           const code = classifyMilestoneCode(m.name);
@@ -390,7 +419,7 @@ export default function ProactivePlan() {
       const firstColor = Array.isArray(mo.colorSizes) && mo.colorSizes[0]?.color ? mo.colorSizes[0].color : (mo.color || '-');
 
       let merchMilestones: CalendarMilestoneMarker[] = [];
-      if (Array.isArray(mo.tna) && mo.tna.length > 0) {
+      if (activeUnit === 'all' && Array.isArray(mo.tna) && mo.tna.length > 0) {
         const seen = new Set<string>();
         mo.tna.forEach((t: any) => {
           const code = classifyMilestoneCode(String(t.task || t.name || t.ownerUnit || ''));
@@ -410,14 +439,6 @@ export default function ProactivePlan() {
           }
         });
       }
-      if (!merchMilestones.some((m) => m.code === 'SHP')) {
-        merchMilestones.push({
-          code: 'SHP',
-          label: 'Final Shipment',
-          date: shipIso,
-          status: status.toLowerCase() === 'shipped' ? 'completed' : shipIso < todayIso ? 'delayed' : 'pending',
-        });
-      }
       if (merchMilestones.length <= 1) {
         merchMilestones = buildDefaultMilestones(shipIso, status, false, false);
       }
@@ -429,9 +450,12 @@ export default function ProactivePlan() {
           existing.shipDate = shipIso;
           existing.daysLeft = daysLeft;
           existing.shipmentRisk = computeShipmentRisk(daysLeft, existing.status);
+          if (activeUnit !== 'all') {
+            existing.milestones = buildDefaultMilestones(shipIso, existing.status, existing.totalRecv > 0, existing.totalDel > 0);
+          }
         }
         if (mo.currentStage) existing.currentStage = String(mo.currentStage);
-        if (merchMilestones.length > existing.milestones.length) {
+        if (activeUnit === 'all' && merchMilestones.length > existing.milestones.length) {
           existing.milestones = merchMilestones;
         }
       } else {
@@ -481,7 +505,7 @@ export default function ProactivePlan() {
       dailyLogs: logs,
       workOrders: wos,
     };
-  }, [planningOverview, planData, todayIso]);
+  }, [planningOverview, planData, todayIso, activeUnit]);
 
   // Unique buyers across all ERP & Booked orders
   const uniqueBuyers = useMemo(
@@ -683,36 +707,158 @@ export default function ProactivePlan() {
   };
 
   const handleExportMpsCsv = () => {
-    if (!planData?.mps?.length) {
+    if (!unitMpsRows.length) {
       handleExportShipmentCsv();
       return;
     }
-    const headers = [
-      'Order Ref', 'Buyer', 'Style', 'Qty', 'Wash Type', 'Cutting Start',
-      'Sewing Line', 'Daily Target', 'Wash Batch', 'Machine', 'Finishing',
-      'Projected Ship', 'Target Ship', 'Slack Days', 'Risk',
-    ];
-    const rows = planData.mps.map((m) => [
-      `"${m.file_no}"`, `"${m.buyer}"`, `"${m.style_no}"`, m.order_qty,
-      `"${m.wash_type}"`, m.cutting_start, `"${m.sewing_line}"`, m.daily_sewing_target,
-      m.wash_batch_date, `"${m.wash_machine_type}"`, m.finishing_date,
-      m.projected_ship_date, m.target_ship_date, m.slack_days, m.delay_risk.toUpperCase(),
-    ]);
+    let headers: string[];
+    let rows: Array<Array<string | number>>;
+
+    if (activeUnit === 'textile') {
+      headers = ['Order Ref', 'Buyer', 'Style', 'Req Fabric (Kg)', 'Yarn In-House', 'Knitting M/C', 'Dyeing Vessel', 'Stenter / QC', 'Issue to Cut', 'Slack Days', 'Risk'];
+      rows = unitMpsRows.map((m) => [
+        `"${m.orderRef}"`, `"${m.buyer}"`, `"${m.styleNo}"`, m.fabricKg, m.yarnInHouse,
+        `"${m.knitMachine}"`, `"${m.dyeVessel}"`, m.stenterQcDate, m.fabricIssueDate, m.slackDays, m.risk.toUpperCase(),
+      ]);
+    } else if (activeUnit === 'print-emb') {
+      headers = ['Order Ref', 'Buyer', 'Style', 'Panel Qty', 'Strike-Off', 'Screen / CAD', 'Print / Emb M/C', 'Curing & QC', 'Return to Sew', 'Slack Days', 'Risk'];
+      rows = unitMpsRows.map((m) => [
+        `"${m.orderRef}"`, `"${m.buyer}"`, `"${m.styleNo}"`, m.orderQty, m.strikeOffDate,
+        m.screenPrepDate, `"${m.printMachine}"`, m.curingQcDate, m.returnToSewDate, m.slackDays, m.risk.toUpperCase(),
+      ]);
+    } else if (activeUnit === 'wash') {
+      headers = ['Order Ref', 'Buyer', 'Style', 'Qty', 'Wash Type', 'Sew Recv', 'Washing M/C', 'Wash Batch', 'Cycle Hrs', 'Deliv to Finish', 'Slack Days', 'Risk'];
+      rows = unitMpsRows.map((m) => [
+        `"${m.orderRef}"`, `"${m.buyer}"`, `"${m.styleNo}"`, m.orderQty, `"${m.washType}"`,
+        m.washRecvDate, `"${m.washMachine}"`, m.washBatchDate, m.washCycleHours, m.finishingDate, m.slackDays, m.risk.toUpperCase(),
+      ]);
+    } else if (activeUnit === 'logistics') {
+      headers = ['Order Ref', 'Buyer', 'Style', 'Export Qty', 'Carton Pack', 'Final AQL', 'Container Bay', 'Ex-Factory', 'Slack Days', 'Risk'];
+      rows = unitMpsRows.map((m) => [
+        `"${m.orderRef}"`, `"${m.buyer}"`, `"${m.styleNo}"`, m.orderQty, m.packDate,
+        m.finalAqlDate, '"CNT-01 · 40ft HQ"', m.targetShipDate, m.slackDays, m.risk.toUpperCase(),
+      ]);
+    } else {
+      headers = ['Order Ref', 'Buyer', 'Style', 'Order Qty', 'Cutting Start', 'Sewing Floor & Line', 'Daily Target', 'Sewing Start', 'Sewing End', 'Finishing / Poly', 'Ex-Factory', 'Slack Days', 'Risk'];
+      rows = unitMpsRows.map((m) => [
+        `"${m.orderRef}"`, `"${m.buyer}"`, `"${m.styleNo}"`, m.orderQty, m.cuttingStart,
+        `"${m.sewingFloorLine}"`, m.dailySewTarget, m.sewingStart, m.sewingEnd, m.finishingDate, m.targetShipDate, m.slackDays, m.risk.toUpperCase(),
+      ]);
+    }
+
     const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
     const link = document.createElement('a');
     link.setAttribute('href', encodeURI(csvContent));
-    link.setAttribute('download', `Planning_MPS_${todayIso}.csv`);
+    link.setAttribute('download', `${activeUnit.toUpperCase()}_Plan_MPS_${todayIso}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast.success('MPS CSV exported');
+    toast.success(`${unitMeta.shortLabel} CSV exported`);
   };
 
-  const filteredMps = (planData?.mps || []).filter((item) => {
-    const matchBuyer = selectedBuyerFilter === 'all' || item.buyer === selectedBuyerFilter;
-    const matchRisk = selectedRiskFilter === 'all' || item.delay_risk === selectedRiskFilter;
-    return matchBuyer && matchRisk;
-  });
+  const unitCapacity = useMemo(
+    () =>
+      buildUnitCapacityAllocation(
+        activeUnit,
+        filteredUnifiedOrders.map((o) => ({
+          orderRef: o.orderRef,
+          buyer: o.buyer,
+          styleNo: o.styleNo,
+          orderQty: o.orderQty,
+          unit: o.unit,
+          washType: o.washType,
+          shipDate: o.shipDate,
+          daysLeft: o.daysLeft,
+        }))
+      ),
+    [activeUnit, filteredUnifiedOrders]
+  );
+
+  // Build Unit-Specific MPS Schedule rows (combines live orders with AI CPM plan if generated)
+  const unitMpsRows = useMemo(() => {
+    const mpsLookup = new Map<string, MpsItem>();
+    (planData?.mps || []).forEach((m) => {
+      mpsLookup.set(String(m.order_id), m);
+      if (m.file_no) mpsLookup.set(m.file_no.toUpperCase(), m);
+    });
+
+    const sewingFloors = [
+      'Floor A · Line 01',
+      'Floor A · Line 02',
+      'Floor A · Line 03',
+      'Floor B · Line 04',
+      'Floor B · Line 05',
+      'Floor B · Line 06',
+    ];
+    const knitMachines = ['KNT-01 (30" S/J)', 'KNT-02 (34" Rib)', 'KNT-03 (32" Fleece)'];
+    const dyeVessels = ['DYE-01 (HT Jet 600kg)', 'DYE-02 (Softflow 450kg)', 'DYE-03 (Reactive 250kg)'];
+    const printMachines = ['PRT-01 (MHM 12-Col)', 'PRT-02 (Auto 8-Col)', 'EMB-01 (Tajima 15H)', 'DTG-01 (Digital)'];
+    const washMachines = ['BW-01 (300kg)', 'BW-02 (300kg)', 'Tonello FL-01 (150kg)', 'OZONE-X1 (200kg)'];
+
+    return filteredUnifiedOrders
+      .map((ord, idx) => {
+        const ai = mpsLookup.get(ord.id) || mpsLookup.get(ord.orderRef.toUpperCase());
+        const qty = Math.max(0, ord.orderQty);
+        const fabricKg = Math.max(120, Math.round(qty * 0.24));
+        const dailySewTarget = ai?.daily_sewing_target || Math.max(850, Math.min(1650, Math.round(qty / Math.max(3, Math.ceil(qty / 1200)))));
+        const risk: 'low' | 'medium' | 'high' | 'critical' =
+          ai?.delay_risk ||
+          (ord.shipmentRisk === 'overdue'
+            ? 'critical'
+            : ord.shipmentRisk === 'critical'
+            ? 'high'
+            : ord.shipmentRisk === 'tight'
+            ? 'medium'
+            : 'low');
+        const slackDays = ai?.slack_days ?? ord.daysLeft;
+
+        return {
+          id: ord.id,
+          orderRef: ord.orderRef,
+          buyer: ord.buyer,
+          styleNo: ord.styleNo,
+          item: ord.item,
+          orderQty: qty,
+          fabricKg,
+          washType: ord.washType,
+          // Garments / Sewing
+          cuttingStart: ai?.cutting_start || addDaysIso(ord.shipDate, -15),
+          sewingFloorLine: sewingFloors[idx % sewingFloors.length],
+          sewingStart: ai?.sewing_start || addDaysIso(ord.shipDate, -12),
+          sewingEnd: ai?.sewing_end || addDaysIso(ord.shipDate, -6),
+          dailySewTarget,
+          finishingDate: ai?.finishing_date || addDaysIso(ord.shipDate, -3),
+          // Fabric / Textile
+          yarnInHouse: addDaysIso(ord.shipDate, -30),
+          knitMachine: knitMachines[idx % knitMachines.length],
+          knitDate: addDaysIso(ord.shipDate, -27),
+          dyeVessel: dyeVessels[idx % dyeVessels.length],
+          dyeDate: addDaysIso(ord.shipDate, -23),
+          stenterQcDate: addDaysIso(ord.shipDate, -19),
+          fabricIssueDate: addDaysIso(ord.shipDate, -17),
+          // Print & Emb
+          strikeOffDate: addDaysIso(ord.shipDate, -19),
+          screenPrepDate: addDaysIso(ord.shipDate, -16),
+          printMachine: printMachines[idx % printMachines.length],
+          printRunDate: addDaysIso(ord.shipDate, -11),
+          curingQcDate: addDaysIso(ord.shipDate, -9),
+          returnToSewDate: addDaysIso(ord.shipDate, -8),
+          // Wash
+          washRecvDate: addDaysIso(ord.shipDate, -8),
+          washMachine: ai?.wash_machine_type || washMachines[idx % washMachines.length],
+          washBatchDate: ai?.wash_batch_date || addDaysIso(ord.shipDate, -6),
+          washCycleHours: ai?.wash_cycle_hours || 2.5,
+          // Export / Logistics
+          packDate: addDaysIso(ord.shipDate, -4),
+          finalAqlDate: addDaysIso(ord.shipDate, -3),
+          containerDate: addDaysIso(ord.shipDate, -1),
+          targetShipDate: ai?.target_ship_date || ord.shipDate,
+          slackDays,
+          risk,
+        };
+      })
+      .filter((row) => selectedRiskFilter === 'all' || row.risk === selectedRiskFilter);
+  }, [filteredUnifiedOrders, planData, selectedRiskFilter]);
 
   const graphOrders = useMemo(() => {
     if (selectedBuyerFilter === 'all') return erpOrdersForGraph;
@@ -721,68 +867,97 @@ export default function ProactivePlan() {
 
   return (
     <div className="space-y-5 w-full max-w-[1600px] mx-auto pb-12 font-sans">
-      {/* Compact Header Bar */}
-      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Planning &amp; TNA
-            </h1>
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
-              All Units
-            </span>
-            <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 tabular-nums">
-              {unifiedOrders.length} Orders
-            </span>
+      {/* Compact Header Bar + Unit-Wise Planning Switcher */}
+      <div className="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-xs space-y-3.5">
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                {unitMeta.label} &amp; TNA
+              </h1>
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200">
+                {unitMeta.headerBadge}
+              </span>
+              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 tabular-nums">
+                {filteredUnifiedOrders.length} Orders
+              </span>
+            </div>
+            <p className="text-xs text-slate-600 mt-1">
+              {unitMeta.subtitle}
+            </p>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Order Flow • {calendarMeta.daysInMonth}-Day TNA Calendar • Shipment Follow-Up
-          </p>
+
+          {/* Global Buyer Filter + Sync + Auto-Plan */}
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+            <select
+              value={selectedBuyerFilter}
+              onChange={(e) => setSelectedBuyerFilter(e.target.value)}
+              className="text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              aria-label="Filter by Buyer"
+            >
+              <option value="all">All Buyers ({uniqueBuyers.length})</option>
+              {uniqueBuyers.map((b) => (
+                <option key={b} value={b}>{b}</option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => refetchOverview()}
+              disabled={isRefreshingOverview}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw size={14} className={isRefreshingOverview ? 'animate-spin' : ''} />
+              <span>Sync</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={activeTab === 'shipment' ? handleExportShipmentCsv : handleExportMpsCsv}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition-colors cursor-pointer"
+            >
+              <Download size={14} />
+              <span>CSV</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleGeneratePlan(true)}
+              disabled={isGenerating || erpOrdersForGraph.length === 0}
+              className="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-bold py-2 px-4 rounded-lg text-xs transition-colors cursor-pointer"
+            >
+              {isGenerating ? <RefreshCw className="animate-spin" size={14} /> : <Cpu size={14} />}
+              <span>{isGenerating ? 'Planning...' : 'Auto-Plan'}</span>
+            </button>
+          </div>
         </div>
 
-        {/* Global Buyer Filter + Sync + Auto-Plan */}
-        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-          <select
-            value={selectedBuyerFilter}
-            onChange={(e) => setSelectedBuyerFilter(e.target.value)}
-            className="text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-            aria-label="Filter by Buyer"
-          >
-            <option value="all">All Buyers ({uniqueBuyers.length})</option>
-            {uniqueBuyers.map((b) => (
-              <option key={b} value={b}>{b}</option>
-            ))}
-          </select>
-
-          <button
-            type="button"
-            onClick={() => refetchOverview()}
-            disabled={isRefreshingOverview}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw size={14} className={isRefreshingOverview ? 'animate-spin' : ''} />
-            <span>Sync</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={activeTab === 'shipment' ? handleExportShipmentCsv : handleExportMpsCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition-colors cursor-pointer"
-          >
-            <Download size={14} />
-            <span>CSV</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleGeneratePlan(true)}
-            disabled={isGenerating || erpOrdersForGraph.length === 0}
-            className="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-bold py-2 px-4 rounded-lg text-xs transition-colors cursor-pointer"
-          >
-            {isGenerating ? <RefreshCw className="animate-spin" size={14} /> : <Cpu size={14} />}
-            <span>{isGenerating ? 'Planning...' : 'Auto-Plan'}</span>
-          </button>
-        </div>
+        {/* Unit-Wise Planning Selector Bar (Garments Sewing vs Fabric vs Print vs Wash vs Logistics) */}
+        {allowedUnitOptions.length > 1 && (
+          <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mr-1.5 flex items-center gap-1">
+              <Factory size={12} /> Unit Plan Mode:
+            </span>
+            {allowedUnitOptions.map((uKey) => {
+              const meta = UNIT_PLANNING_META[uKey];
+              const isSelected = activeUnit === uKey;
+              return (
+                <button
+                  key={uKey}
+                  type="button"
+                  onClick={() => handleSelectUnit(uKey)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors border cursor-pointer ${
+                    isSelected
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50 hover:text-indigo-800 hover:border-indigo-200'
+                  }`}
+                >
+                  {meta.shortLabel}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Compact KPI Strip */}
@@ -873,10 +1048,11 @@ export default function ProactivePlan() {
         </div>
       ) : (
         <div>
-          {/* TAB 0: INTERACTIVE RESOURCE SCHEDULE GANTT BOARD */}
+          {/* TAB 0: INTERACTIVE UNIT-WISE RESOURCE SCHEDULE GANTT BOARD */}
           {activeTab === 'schedule' && (
             <ResourceScheduleGantt
-              orders={unifiedOrders.map((o) => ({
+              unitScope={activeUnit}
+              orders={filteredUnifiedOrders.map((o) => ({
                 id: o.id,
                 orderRef: o.orderRef,
                 buyer: o.buyer,
@@ -955,14 +1131,14 @@ export default function ProactivePlan() {
                     )}
                   </div>
 
-                  {/* Milestone Color Legend */}
+                  {/* Unit-Specific Milestone Color Legend */}
                   <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold">
-                    {(Object.keys(MILESTONE_STYLES) as CalendarMilestoneMarker['code'][]).map((code) => (
+                    {Object.values(activeMilestoneStyles).map((st) => (
                       <span
-                        key={code}
-                        className={`px-2 py-0.5 rounded border ${MILESTONE_STYLES[code].badge}`}
+                        key={st.code}
+                        className={`px-2 py-0.5 rounded border ${st.badge}`}
                       >
-                        {code}: {MILESTONE_STYLES[code].label}
+                        {st.code}: {st.label}
                       </span>
                     ))}
                   </div>
@@ -975,7 +1151,12 @@ export default function ProactivePlan() {
                       <span className="font-mono font-bold text-indigo-700">{selectedMarkerDetail.orderRef}</span>
                       <span className="font-bold text-slate-800">{selectedMarkerDetail.buyer}</span>
                       <span className="text-slate-500">({selectedMarkerDetail.styleNo})</span>
-                      <span className={`px-2 py-0.5 rounded border text-[10px] font-bold ${MILESTONE_STYLES[selectedMarkerDetail.marker.code].badge}`}>
+                      <span
+                        className={`px-2 py-0.5 rounded border text-[10px] font-bold ${
+                          activeMilestoneStyles[selectedMarkerDetail.marker.code]?.badge ||
+                          'bg-slate-100 text-slate-800 border-slate-300'
+                        }`}
+                      >
                         {selectedMarkerDetail.marker.label}
                       </span>
                       <span className="font-mono text-slate-700">Target: {formatDate(selectedMarkerDetail.marker.date)}</span>
@@ -1072,8 +1253,12 @@ export default function ProactivePlan() {
                                     {markers.length > 0 && (
                                       <div className="flex flex-col items-center gap-0.5">
                                         {markers.map((mk, mIdx) => {
-                                          const style = MILESTONE_STYLES[mk.code];
-                                          const isDelayedShip = mk.code === 'SHP' && mk.status === 'delayed';
+                                          const style = activeMilestoneStyles[mk.code] || {
+                                            badge: 'bg-slate-100 text-slate-800 border-slate-300',
+                                          };
+                                          const isDelayedTerminal =
+                                            (mk.code === 'SHP' || mk.code === 'FDL' || mk.code === 'RET' || mk.code === 'WDL') &&
+                                            mk.status === 'delayed';
                                           return (
                                             <button
                                               key={`${mk.code}-${mIdx}`}
@@ -1088,7 +1273,7 @@ export default function ProactivePlan() {
                                               }
                                               title={`${ord.orderRef} (${ord.buyer}) — ${mk.label}: ${mk.date} (${mk.status})`}
                                               className={`px-1 py-0.5 rounded border text-[9px] font-extrabold leading-none tracking-tight cursor-pointer transition-transform hover:scale-105 ${
-                                                isDelayedShip
+                                                isDelayedTerminal
                                                   ? 'bg-rose-600 text-white border-rose-700'
                                                   : style.badge
                                               }`}
@@ -1111,41 +1296,40 @@ export default function ProactivePlan() {
                 </div>
               </div>
 
-              {/* Compact Critical Path Cards (when AI plan is available) */}
-              {planData?.tna && planData.tna.length > 0 && (
+              {/* Unit-Specific Critical Path Cards (Derived directly from active unit's TNA milestones) */}
+              {filteredUnifiedOrders.length > 0 && (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {planData.tna
-                    .filter((t) => selectedBuyerFilter === 'all' || t.buyer === selectedBuyerFilter)
-                    .map((tnaItem) => (
-                      <div
-                        key={tnaItem.order_id}
-                        className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col justify-between"
-                      >
-                        <div>
-                          <div className="flex justify-between items-start mb-3 border-b border-slate-100 pb-2">
-                            <div>
-                              <h4 className="font-bold text-slate-900 text-xs">{tnaItem.buyer}</h4>
-                              <p className="text-[11px] text-indigo-600 font-mono">{tnaItem.style_no} • {tnaItem.file_no}</p>
+                  {filteredUnifiedOrders.slice(0, 9).map((ord) => (
+                    <div
+                      key={ord.id + ord.orderRef}
+                      className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="flex justify-between items-start mb-3 border-b border-slate-100 pb-2">
+                          <div>
+                            <h4 className="font-bold text-slate-900 text-xs">{ord.buyer}</h4>
+                            <p className="text-[11px] text-indigo-600 font-mono">{ord.styleNo} • {ord.orderRef}</p>
+                          </div>
+                          <span className="px-2 py-0.5 bg-slate-100 text-slate-700 text-[10px] font-bold rounded">
+                            {unitMeta.shortLabel} ({ord.milestones.length} Steps)
+                          </span>
+                        </div>
+                        <div className="space-y-2">
+                          {ord.milestones.map((m, mIdx) => (
+                            <div key={mIdx} className="flex items-center justify-between text-xs gap-2">
+                              <span className={`truncate ${m.status === 'delayed' ? 'text-rose-700 font-bold' : 'text-slate-700'}`}>
+                                <span className="font-mono text-[10px] font-extrabold text-slate-500 mr-1.5">[{m.code}]</span>
+                                {m.label}
+                              </span>
+                              <span className="font-mono text-[10px] text-slate-500 shrink-0">
+                                {formatDate(m.date)}
+                              </span>
                             </div>
-                            <span className="px-2 py-0.5 bg-slate-100 text-slate-700 text-[10px] font-bold rounded">
-                              {tnaItem.milestones.length} Stages
-                            </span>
-                          </div>
-                          <div className="space-y-2">
-                            {tnaItem.milestones.map((m, mIdx) => (
-                              <div key={mIdx} className="flex items-center justify-between text-xs gap-2">
-                                <span className={`truncate ${m.status === 'delayed' ? 'text-rose-700 font-bold' : 'text-slate-700'}`}>
-                                  {m.name}
-                                </span>
-                                <span className="font-mono text-[10px] text-slate-500 shrink-0">
-                                  {formatDate(m.target_date)}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
+                          ))}
                         </div>
                       </div>
-                    ))}
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -1303,13 +1487,13 @@ export default function ProactivePlan() {
             </div>
           )}
 
-          {/* TAB 4: MASTER PRODUCTION SCHEDULE (MPS) */}
+          {/* TAB 4: UNIT-SPECIFIC MASTER PRODUCTION SCHEDULE (MPS) */}
           {activeTab === 'mps' && (
             <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
               <div className="p-4 border-b border-slate-200 bg-slate-50 flex flex-wrap justify-between items-center gap-3">
                 <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
                   <Calendar size={16} className="text-indigo-600" />
-                  Master Production Schedule (MPS)
+                  {unitMeta.mpsTitle}
                 </h3>
                 <div className="flex items-center gap-2">
                   <select
@@ -1324,7 +1508,7 @@ export default function ProactivePlan() {
                     <option value="critical">Critical</option>
                   </select>
                   <span className="text-xs font-mono font-bold text-slate-600">
-                    {filteredMps.length} / {planData?.mps?.length || 0}
+                    {unitMpsRows.length} Orders
                   </span>
                 </div>
               </div>
@@ -1335,76 +1519,183 @@ export default function ProactivePlan() {
                     <tr>
                       <th className="p-3">Order / Buyer</th>
                       <th className="p-3">Style</th>
-                      <th className="p-3 text-right">Qty</th>
-                      <th className="p-3">Cutting</th>
-                      <th className="p-3">Sewing Line</th>
-                      <th className="p-3">Wash Batch</th>
-                      <th className="p-3">Finishing</th>
-                      <th className="p-3">Ex-Factory</th>
+                      {activeUnit === 'textile' ? (
+                        <>
+                          <th className="p-3 text-right">Req Fabric</th>
+                          <th className="p-3">Yarn In-House</th>
+                          <th className="p-3">Knitting M/C</th>
+                          <th className="p-3">Dyeing Vessel</th>
+                          <th className="p-3">Stenter / QC</th>
+                          <th className="p-3">Issue to Cut</th>
+                        </>
+                      ) : activeUnit === 'print-emb' ? (
+                        <>
+                          <th className="p-3 text-right">Panel Qty</th>
+                          <th className="p-3">Strike-Off</th>
+                          <th className="p-3">Screen / CAD</th>
+                          <th className="p-3">Print / Emb M/C</th>
+                          <th className="p-3">Curing &amp; QC</th>
+                          <th className="p-3">Return to Sew</th>
+                        </>
+                      ) : activeUnit === 'wash' ? (
+                        <>
+                          <th className="p-3 text-right">Qty</th>
+                          <th className="p-3">Wash Type</th>
+                          <th className="p-3">Sew Recv</th>
+                          <th className="p-3">Washing M/C</th>
+                          <th className="p-3">Wash Batch</th>
+                          <th className="p-3">Deliv to Finish</th>
+                        </>
+                      ) : activeUnit === 'logistics' ? (
+                        <>
+                          <th className="p-3 text-right">Export Qty</th>
+                          <th className="p-3">Carton Pack</th>
+                          <th className="p-3">Final AQL</th>
+                          <th className="p-3">Container Bay</th>
+                          <th className="p-3">Ex-Factory</th>
+                          <th className="p-3">Vessel Cut-Off</th>
+                        </>
+                      ) : (
+                        /* Garments (Sewing) & All Units Master */
+                        <>
+                          <th className="p-3 text-right">Order Qty</th>
+                          <th className="p-3">Cutting Start</th>
+                          <th className="p-3">Sewing Floor &amp; Line</th>
+                          <th className="p-3 text-right">Daily Target</th>
+                          <th className="p-3">Finishing / Poly</th>
+                          <th className="p-3">Ex-Factory</th>
+                        </>
+                      )}
                       <th className="p-3 text-center">Slack</th>
                       <th className="p-3">Risk</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredMps.map((item) => (
-                      <tr key={item.order_id} className="hover:bg-slate-50">
+                    {unitMpsRows.map((item) => (
+                      <tr key={item.id + item.orderRef} className="hover:bg-slate-50">
                         <td className="p-3">
                           <span className="font-bold text-slate-900 block">{item.buyer}</span>
-                          <span className="font-mono text-indigo-600 text-[11px]">{item.file_no}</span>
+                          <span className="font-mono text-indigo-600 text-[11px]">{item.orderRef}</span>
                         </td>
                         <td className="p-3">
-                          <span className="font-semibold text-slate-800 block">{item.style_no}</span>
+                          <span className="font-semibold text-slate-800 block">{item.styleNo}</span>
                           <span className="text-slate-500 text-[10px]">{item.item}</span>
                         </td>
-                        <td className="p-3 text-right font-mono font-bold tabular-nums">{formatNumber(item.order_qty)}</td>
-                        <td className="p-3 font-mono text-slate-700">{formatDate(item.cutting_start)}</td>
-                        <td className="p-3">
-                          <span className="px-2 py-0.5 bg-blue-50 text-blue-800 text-[11px] font-bold rounded border border-blue-200">
-                            {item.sewing_line}
-                          </span>
-                        </td>
-                        <td className="p-3">
-                          <span className="font-mono block">{formatDate(item.wash_batch_date)}</span>
-                          <span className="text-[10px] text-indigo-700 flex items-center gap-1">
-                            <WashingMachine size={11} /> {item.wash_machine_type}
-                          </span>
-                        </td>
-                        <td className="p-3 font-mono">{formatDate(item.finishing_date)}</td>
-                        <td className="p-3 font-mono font-bold">{formatDate(item.target_ship_date)}</td>
+
+                        {activeUnit === 'textile' ? (
+                          <>
+                            <td className="p-3 text-right font-mono font-bold tabular-nums">{formatNumber(item.fabricKg)} kg</td>
+                            <td className="p-3 font-mono text-slate-700">{formatDate(item.yarnInHouse)}</td>
+                            <td className="p-3">
+                              <span className="px-2 py-0.5 bg-indigo-50 text-indigo-800 text-[11px] font-bold rounded border border-indigo-200 block w-fit">
+                                {item.knitMachine}
+                              </span>
+                              <span className="text-[10px] font-mono text-slate-500">{formatDate(item.knitDate)}</span>
+                            </td>
+                            <td className="p-3">
+                              <span className="px-2 py-0.5 bg-cyan-50 text-cyan-800 text-[11px] font-bold rounded border border-cyan-200 block w-fit">
+                                {item.dyeVessel}
+                              </span>
+                              <span className="text-[10px] font-mono text-slate-500">{formatDate(item.dyeDate)}</span>
+                            </td>
+                            <td className="p-3 font-mono text-slate-700">{formatDate(item.stenterQcDate)}</td>
+                            <td className="p-3 font-mono font-bold text-emerald-700">{formatDate(item.fabricIssueDate)}</td>
+                          </>
+                        ) : activeUnit === 'print-emb' ? (
+                          <>
+                            <td className="p-3 text-right font-mono font-bold tabular-nums">{formatNumber(item.orderQty)} pcs</td>
+                            <td className="p-3 font-mono text-slate-700">{formatDate(item.strikeOffDate)}</td>
+                            <td className="p-3 font-mono text-slate-700">{formatDate(item.screenPrepDate)}</td>
+                            <td className="p-3">
+                              <span className="px-2 py-0.5 bg-violet-50 text-violet-800 text-[11px] font-bold rounded border border-violet-200 inline-flex items-center gap-1">
+                                <Palette size={11} /> {item.printMachine}
+                              </span>
+                              <span className="block text-[10px] font-mono text-slate-500">{formatDate(item.printRunDate)}</span>
+                            </td>
+                            <td className="p-3 font-mono text-slate-700">{formatDate(item.curingQcDate)}</td>
+                            <td className="p-3 font-mono font-bold text-emerald-700">{formatDate(item.returnToSewDate)}</td>
+                          </>
+                        ) : activeUnit === 'wash' ? (
+                          <>
+                            <td className="p-3 text-right font-mono font-bold tabular-nums">{formatNumber(item.orderQty)} pcs</td>
+                            <td className="p-3 font-semibold text-slate-700">{item.washType}</td>
+                            <td className="p-3 font-mono text-slate-700">{formatDate(item.washRecvDate)}</td>
+                            <td className="p-3">
+                              <span className="px-2 py-0.5 bg-sky-50 text-sky-800 text-[11px] font-bold rounded border border-sky-200 inline-flex items-center gap-1">
+                                <WashingMachine size={11} /> {item.washMachine}
+                              </span>
+                            </td>
+                            <td className="p-3 font-mono text-slate-700">{formatDate(item.washBatchDate)} ({item.washCycleHours}h)</td>
+                            <td className="p-3 font-mono font-bold text-emerald-700">{formatDate(item.finishingDate)}</td>
+                          </>
+                        ) : activeUnit === 'logistics' ? (
+                          <>
+                            <td className="p-3 text-right font-mono font-bold tabular-nums">{formatNumber(item.orderQty)} pcs</td>
+                            <td className="p-3 font-mono text-slate-700">{formatDate(item.packDate)}</td>
+                            <td className="p-3 font-mono text-slate-700">{formatDate(item.finalAqlDate)}</td>
+                            <td className="p-3">
+                              <span className="px-2 py-0.5 bg-blue-50 text-blue-800 text-[11px] font-bold rounded border border-blue-200">
+                                CNT-01 · 40ft HQ
+                              </span>
+                            </td>
+                            <td className="p-3 font-mono text-slate-700">{formatDate(item.containerDate)}</td>
+                            <td className="p-3 font-mono font-bold text-emerald-700">{formatDate(item.targetShipDate)}</td>
+                          </>
+                        ) : (
+                          /* Garments (Sewing) & All Units Master — Sewing Floor & Line Allocation */
+                          <>
+                            <td className="p-3 text-right font-mono font-bold tabular-nums">{formatNumber(item.orderQty)}</td>
+                            <td className="p-3 font-mono text-slate-700">{formatDate(item.cuttingStart)}</td>
+                            <td className="p-3">
+                              <span className="px-2 py-0.5 bg-blue-50 text-blue-800 text-[11px] font-bold rounded border border-blue-200 inline-flex items-center gap-1">
+                                <Scissors size={11} /> {item.sewingFloorLine}
+                              </span>
+                              <span className="block text-[10px] font-mono text-slate-500">
+                                {formatDate(item.sewingStart)} → {formatDate(item.sewingEnd)}
+                              </span>
+                            </td>
+                            <td className="p-3 text-right font-mono font-bold text-indigo-700 tabular-nums">
+                              {formatNumber(item.dailySewTarget)}/d
+                            </td>
+                            <td className="p-3 font-mono text-slate-700">{formatDate(item.finishingDate)}</td>
+                            <td className="p-3 font-mono font-bold text-slate-900">{formatDate(item.targetShipDate)}</td>
+                          </>
+                        )}
+
                         <td className="p-3 text-center font-mono font-bold">
                           <span
                             className={`px-2 py-0.5 rounded text-[11px] ${
-                              item.slack_days > 2
+                              item.slackDays > 2
                                 ? 'bg-emerald-50 text-emerald-700'
-                                : item.slack_days >= 0
+                                : item.slackDays >= 0
                                 ? 'bg-amber-50 text-amber-700'
                                 : 'bg-rose-50 text-rose-700'
                             }`}
                           >
-                            {item.slack_days > 0 ? `+${item.slack_days}d` : `${item.slack_days}d`}
+                            {item.slackDays > 0 ? `+${item.slackDays}d` : `${item.slackDays}d`}
                           </span>
                         </td>
                         <td className="p-3 uppercase text-[10px] font-bold">
                           <span
                             className={`px-2 py-0.5 rounded ${
-                              item.delay_risk === 'critical'
+                              item.risk === 'critical'
                                 ? 'bg-rose-100 text-rose-800'
-                                : item.delay_risk === 'high'
+                                : item.risk === 'high'
                                 ? 'bg-orange-100 text-orange-800'
-                                : item.delay_risk === 'medium'
+                                : item.risk === 'medium'
                                 ? 'bg-amber-100 text-amber-800'
                                 : 'bg-emerald-100 text-emerald-800'
                             }`}
                           >
-                            {item.delay_risk}
+                            {item.risk}
                           </span>
                         </td>
                       </tr>
                     ))}
-                    {filteredMps.length === 0 && (
+                    {unitMpsRows.length === 0 && (
                       <tr>
                         <td colSpan={10} className="p-10 text-center text-slate-400">
-                          Click "Auto-Plan" to generate Master Production Schedule.
+                          No orders match the selected buyer or risk filter.
                         </td>
                       </tr>
                     )}
@@ -1414,14 +1705,22 @@ export default function ProactivePlan() {
             </div>
           )}
 
-          {/* TAB 5: CAPACITY PLANNER */}
+          {/* TAB 5: UNIT-WISE CAPACITY PLANNER (Sewing Floors/Lines for Garments, Knitting/Dyeing for Fabric, Carousels/Emb for Print, Washers ONLY for Wash) */}
           {activeTab === 'capacity' && (
             <div className="space-y-4">
               <div className="bg-white rounded-xl border border-slate-200 p-5">
-                <div className="flex justify-between items-center mb-4">
+                <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <WashingMachine size={17} className="text-indigo-600" />
-                    Wash Machine Allocations
+                    {activeUnit === 'wash' ? (
+                      <WashingMachine size={17} className="text-sky-600" />
+                    ) : activeUnit === 'print-emb' ? (
+                      <Palette size={17} className="text-violet-600" />
+                    ) : activeUnit === 'garments' ? (
+                      <Scissors size={17} className="text-indigo-600" />
+                    ) : (
+                      <Layers size={17} className="text-indigo-600" />
+                    )}
+                    {unitMeta.capacityPrimaryTitle}
                   </h3>
                   <button
                     type="button"
@@ -1432,86 +1731,101 @@ export default function ProactivePlan() {
                   </button>
                 </div>
 
-                {(!planData?.machine_capacity || planData.machine_capacity.length === 0) ? (
-                  <p className="text-xs text-slate-400 py-6 text-center">Click "Auto-Plan" to compute machine &amp; line loads.</p>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {planData.machine_capacity.map((mc, idx) => (
-                      <div key={idx} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
-                        <div className="flex justify-between items-start mb-2">
-                          <div>
-                            <p className="font-bold text-slate-900 text-xs">{mc.unit_name}</p>
-                            <p className="text-[11px] text-slate-500">{mc.machine_type}</p>
-                          </div>
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold font-mono ${
-                              mc.status === 'overloaded'
-                                ? 'bg-rose-100 text-rose-800'
-                                : mc.status === 'near_capacity'
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-emerald-100 text-emerald-800'
-                            }`}
-                          >
-                            {mc.utilization_pct}%
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {unitCapacity.primary.map((card) => (
+                    <div key={card.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
+                      <div className="flex justify-between items-start gap-2 mb-2">
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 block">
+                            {card.subGroup}
                           </span>
+                          <p className="font-bold text-slate-900 text-xs truncate">{card.code}</p>
+                          <p className="text-[11px] text-slate-500 truncate">{card.name}</p>
                         </div>
-                        <div className="w-full bg-slate-200 rounded-full h-1.5 my-2 overflow-hidden">
-                          <div
-                            className={`h-1.5 rounded-full ${
-                              mc.utilization_pct > 100 ? 'bg-rose-500' : mc.utilization_pct > 90 ? 'bg-amber-500' : 'bg-indigo-600'
-                            }`}
-                            style={{ width: `${Math.min(100, mc.utilization_pct)}%` }}
-                          />
-                        </div>
-                        <div className="grid grid-cols-3 gap-2 text-center text-[11px] mt-2 pt-2 border-t border-slate-200">
-                          <div>
-                            <p className="text-[9px] text-slate-400 uppercase font-bold">Cap</p>
-                            <p className="font-mono font-bold text-slate-700">{mc.max_capacity_kg}kg</p>
-                          </div>
-                          <div>
-                            <p className="text-[9px] text-slate-400 uppercase font-bold">Batches</p>
-                            <p className="font-mono font-bold text-slate-700">{mc.planned_batches}/{mc.daily_batch_limit}</p>
-                          </div>
-                          <div>
-                            <p className="text-[9px] text-slate-400 uppercase font-bold">Pcs</p>
-                            <p className="font-mono font-bold text-indigo-700">{formatNumber(mc.allocated_qty_pcs)}</p>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {planData?.line_capacity && planData.line_capacity.length > 0 && (
-                <div className="bg-white rounded-xl border border-slate-200 p-5">
-                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-4">
-                    <Layers size={17} className="text-indigo-600" />
-                    Sewing Line Loads
-                  </h3>
-                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-                    {planData.line_capacity.map((lc, idx) => (
-                      <div key={idx} className="p-3 rounded-xl border border-slate-200 text-center">
-                        <p className="font-bold text-slate-900 text-xs">{lc.line_name}</p>
                         <span
-                          className={`inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold font-mono ${
-                            lc.status === 'overloaded'
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold font-mono shrink-0 ${
+                            card.status === 'overloaded'
                               ? 'bg-rose-100 text-rose-800'
-                              : lc.status === 'balanced'
+                              : card.status === 'near_capacity'
+                              ? 'bg-amber-100 text-amber-800'
+                              : card.status === 'balanced'
                               ? 'bg-indigo-100 text-indigo-800'
                               : 'bg-emerald-100 text-emerald-800'
                           }`}
                         >
-                          {lc.utilization_pct}%
+                          {card.utilizationPct}%
                         </span>
-                        <div className="text-[11px] text-slate-600 mt-2 pt-2 border-t border-slate-100 space-y-1 font-mono">
+                      </div>
+                      <div className="w-full bg-slate-200 rounded-full h-1.5 my-2 overflow-hidden">
+                        <div
+                          className={`h-1.5 rounded-full ${
+                            card.utilizationPct > 100
+                              ? 'bg-rose-500'
+                              : card.utilizationPct >= 88
+                              ? 'bg-amber-500'
+                              : 'bg-indigo-600'
+                          }`}
+                          style={{ width: `${Math.min(100, card.utilizationPct)}%` }}
+                        />
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 text-center text-[11px] mt-2 pt-2 border-t border-slate-200">
+                        <div>
+                          <p className="text-[9px] text-slate-500 uppercase font-bold">{card.metric1Label}</p>
+                          <p className="font-mono font-bold text-slate-800">{card.metric1Value}</p>
+                        </div>
+                        <div>
+                          <p className="text-[9px] text-slate-500 uppercase font-bold">{card.metric2Label}</p>
+                          <p className="font-mono font-bold text-indigo-700">{card.metric2Value}</p>
+                        </div>
+                        <div>
+                          <p className="text-[9px] text-slate-500 uppercase font-bold">{card.metric3Label}</p>
+                          <p className="font-mono font-bold text-emerald-700">{card.metric3Value}</p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {unitCapacity.secondary.length > 0 && (
+                <div className="bg-white rounded-xl border border-slate-200 p-5">
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-4">
+                    <Cpu size={17} className="text-slate-700" />
+                    {unitMeta.capacitySecondaryTitle}
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {unitCapacity.secondary.map((card) => (
+                      <div key={card.id} className="p-3.5 rounded-xl border border-slate-200 bg-white">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="text-[10px] font-bold uppercase text-slate-500 block">{card.subGroup}</span>
+                            <p className="font-bold text-slate-900 text-xs truncate">{card.code}</p>
+                            <p className="text-[11px] text-slate-500 truncate">{card.name}</p>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold font-mono shrink-0 ${
+                              card.status === 'overloaded'
+                                ? 'bg-rose-100 text-rose-800'
+                                : card.status === 'near_capacity'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-emerald-100 text-emerald-800'
+                            }`}
+                          >
+                            {card.utilizationPct}%
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-600 mt-2.5 pt-2 border-t border-slate-100 space-y-1 font-mono">
                           <div className="flex justify-between">
-                            <span className="text-slate-400">Pcs</span>
-                            <span className="font-bold">{formatNumber(lc.total_pcs_allocated)}</span>
+                            <span className="text-slate-500">{card.metric1Label}</span>
+                            <span className="font-bold text-slate-800">{card.metric1Value}</span>
                           </div>
                           <div className="flex justify-between">
-                            <span className="text-slate-400">Eff</span>
-                            <span className="font-bold text-emerald-600">{lc.efficiency_pct}%</span>
+                            <span className="text-slate-500">{card.metric2Label}</span>
+                            <span className="font-bold text-indigo-700">{card.metric2Value}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-slate-500">{card.metric3Label}</span>
+                            <span className="font-bold text-emerald-700">{card.metric3Value}</span>
                           </div>
                         </div>
                       </div>
@@ -1522,17 +1836,17 @@ export default function ProactivePlan() {
             </div>
           )}
 
-          {/* TAB 6: SIMULATOR & BOTTLENECKS */}
+          {/* TAB 6: UNIT-SPECIFIC SIMULATOR & BOTTLENECKS */}
           {activeTab === 'simulate' && (
             <div className="space-y-4">
-              {planData?.bottlenecks && planData.bottlenecks.length > 0 && (
+              {unitCapacity.bottlenecks.length > 0 && (
                 <div className="bg-white rounded-xl border border-slate-200 p-5">
                   <h3 className="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
                     <ShieldAlert size={16} className="text-amber-500" />
-                    Active Bottlenecks
+                    Active {unitMeta.shortLabel} Bottlenecks
                   </h3>
                   <div className="space-y-2">
-                    {planData.bottlenecks.map((bn, idx) => (
+                    {unitCapacity.bottlenecks.map((bn, idx) => (
                       <div
                         key={idx}
                         className={`p-3 rounded-lg border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
@@ -1550,10 +1864,10 @@ export default function ProactivePlan() {
                         </div>
                         <button
                           type="button"
-                          onClick={() => setActiveTab('shipment')}
+                          onClick={() => setActiveTab('capacity')}
                           className="text-indigo-700 font-bold flex items-center gap-1 shrink-0 cursor-pointer"
                         >
-                          Inspect <ArrowRight size={12} />
+                          Inspect Capacity <ArrowRight size={12} />
                         </button>
                       </div>
                     ))}
@@ -1565,7 +1879,7 @@ export default function ProactivePlan() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <Zap size={16} className="text-indigo-600" />
-                    What-If Scenario Simulator
+                    {unitMeta.shortLabel} What-If Scenario Simulator
                   </h3>
                   <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px] font-bold">
                     {(['auto', 'flm', 'omniroute'] as const).map((p) => (
@@ -1584,11 +1898,7 @@ export default function ProactivePlan() {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
-                  {[
-                    'Fabric delayed 4 days for Buyer NEXT',
-                    'Add 2h overtime on Sewing Line 2 & 3',
-                    'Rush order: move shipment 7 days earlier',
-                  ].map((preset) => (
+                  {unitMeta.simulatorPresets.map((preset) => (
                     <button
                       key={preset}
                       type="button"
@@ -1609,7 +1919,7 @@ export default function ProactivePlan() {
                     value={scenarioPrompt}
                     onChange={(e) => setScenarioPrompt(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleRunSimulation()}
-                    placeholder="Simulate delay, overtime, or line shift..."
+                    placeholder={unitMeta.simulatorPlaceholder}
                     className="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3.5 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500"
                   />
                   <button
