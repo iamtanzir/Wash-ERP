@@ -45,6 +45,7 @@ import UnitMicroFlowPanel, {
 } from "../components/UnitMicroFlowPanel";
 import SuperAdminMicroFlowStudio from "../components/SuperAdminMicroFlowStudio";
 import RdbLoopControlCenter from "../components/RdbLoopControlCenter";
+import ComboPositionPanel from "../components/ComboPositionPanel";
 
 const DEFAULT_SIZES = ["XS", "S", "M", "L", "XL", "XXL"];
 
@@ -186,6 +187,7 @@ function placementSummary(routing: OrderProcessRouting): string {
 
 type DetailTab =
   | "execution"
+  | "combo_position"
   | "rdb_loop"
   | "matrix"
   | "bom"
@@ -914,6 +916,7 @@ export default function OrderBookingFlow() {
               {(
                 [
                   { id: "execution", label: "Master Flow" },
+                  { id: "combo_position", label: "Combo Position" },
                   { id: "rdb_loop", label: "RDB Loop" },
                   { id: "matrix", label: "Color × Size" },
                   { id: "bom", label: "BOM" },
@@ -935,7 +938,9 @@ export default function OrderBookingFlow() {
                         ? "bg-amber-600 text-white"
                         : tab.id === "rdb_loop"
                           ? "bg-blue-600 text-white"
-                          : "bg-slate-900 text-white"
+                          : tab.id === "combo_position"
+                            ? "bg-emerald-700 text-white"
+                            : "bg-slate-900 text-white"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
@@ -2281,6 +2286,19 @@ export default function OrderBookingFlow() {
                 )}
               </div>
             </div>
+          )}
+
+          {/* TAB: COMBO POSITION + GLOBAL ORDER TRACKER + ORDER CONTROL LOG */}
+          {activeTab === "combo_position" && (
+            <ComboPositionPanel
+              order={selectedOrder}
+              showFinancials={showFinancials}
+              onJumpToStage={(sk) => {
+                setSelectedStageKey(sk);
+                setActiveTab("execution");
+              }}
+              onOpenRdbLoop={() => setActiveTab("rdb_loop")}
+            />
           )}
 
           {/* TAB: RDB DEPENDENCY LOOP, WAITING GATES & 6-RULE STUCK POINT ENGINE */}

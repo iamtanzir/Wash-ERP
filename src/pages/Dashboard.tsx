@@ -26,6 +26,7 @@ import {
 
 import { useAuth } from '../contexts/AuthContext';
 import WashRevenuePnLBar from '../components/WashRevenuePnLBar';
+import GlobalOrderTracker from '../components/GlobalOrderTracker';
 
 interface OrderStats {
   order: Order;
@@ -34,6 +35,8 @@ interface OrderStats {
   todayDel: number;
   totalDel: number;
   totalReady: number;
+  inTransitQty: number;
+  transferReceivedQty: number;
   unit: string;
   firstRcvDate?: string;
   balance: number;
@@ -113,20 +116,38 @@ export default function Dashboard() {
     refetchInterval: 5 * 60 * 1000, // 5 minutes
   });
 
-  const isRefreshing = fetchingOrders || fetchingLogs;
+  const {
+    data: transferLogsRes,
+    isFetching: fetchingTransfers,
+    refetch: refetchTransfers,
+  } = useQuery({
+    queryKey: ['transferLogs'],
+    queryFn: () => api.getTransferLogs(),
+    refetchInterval: 2 * 60 * 1000,
+  });
+
+  const isRefreshing = fetchingOrders || fetchingLogs || fetchingTransfers;
 
   const handleManualRefresh = () => {
     refetchOrders();
     refetchLogs();
+    refetchTransfers();
   };
 
   const processedData = useMemo(() => {
-    if (!activeOrders || !allLogsRes) return { grouped: {} as Record<string, OrderStats[]>, totalWip: 0, todayRcv: 0, todayDel: 0, grandTotals: { ordQty: 0, todayRcv: 0, totalRcv: 0, todayDel: 0, totalDel: 0, balance: 0, ready: 0 }};
+    if (!activeOrders || !allLogsRes) return { grouped: {} as Record<string, OrderStats[]>, totalWip: 0, todayRcv: 0, todayDel: 0, grandTotals: { ordQty: 0, todayRcv: 0, totalRcv: 0, todayDel: 0, totalDel: 0, inTransit: 0, transferReceived: 0, balance: 0, ready: 0 }};
 
     const todayStr = new Date().toISOString().split('T')[0];
     const statsMap = new Map<string, OrderStats>();
+    const transferByOrder: Record<string, { inTransitQty: number; receivedQty: number }> =
+      transferLogsRes?.summary?.byOrder || {};
 
     activeOrders.forEach(o => {
+      const lotStats =
+        (o.id && transferByOrder[o.id]) ||
+        (o.file_no && transferByOrder[o.file_no]) ||
+        { inTransitQty: 0, receivedQty: 0 };
+
       statsMap.set(o.id!, {
         order: o,
         todayRcv: 0,
@@ -134,6 +155,8 @@ export default function Dashboard() {
         todayDel: 0,
         totalDel: 0,
         totalReady: 0,
+        inTransitQty: Number(lotStats.inTransitQty || 0),
+        transferReceivedQty: Number(lotStats.receivedQty || 0),
         unit: 'INCTL', // default
         balance: 0,
         latestRemarks: o.remarks || ''
@@ -178,6 +201,8 @@ export default function Dashboard() {
       totalRcv: 0,
       todayDel: 0,
       totalDel: 0,
+      inTransit: 0,
+      transferReceived: 0,
       balance: 0,
       ready: 0
     };
@@ -195,12 +220,14 @@ export default function Dashboard() {
       grandTotals.totalRcv += stat.totalRcv;
       grandTotals.todayDel += stat.todayDel;
       grandTotals.totalDel += stat.totalDel;
+      grandTotals.inTransit += stat.inTransitQty;
+      grandTotals.transferReceived += stat.transferReceivedQty;
       grandTotals.balance += stat.balance;
       grandTotals.ready += stat.totalReady;
     });
 
     return { grouped, totalWip, todayRcv, todayDel, grandTotals };
-  }, [activeOrders, allLogsRes]);
+  }, [activeOrders, allLogsRes, transferLogsRes]);
 
   const { grouped, totalWip, todayRcv, todayDel, grandTotals } = processedData;
 
@@ -228,6 +255,8 @@ export default function Dashboard() {
             "Total Received (pcs)": stat.totalRcv || 0,
             "Today Delivery (pcs)": stat.todayDel || 0,
             "Total Delivery (pcs)": stat.totalDel || 0,
+            "In-Transit Lot (pcs)": stat.inTransitQty || 0,
+            "Received Lot (pcs)": stat.transferReceivedQty || 0,
             "Balance (pcs)": stat.balance || 0,
             "Ready For Delivery (pcs)": stat.totalReady || 0,
             "Type of Wash": stat.order.wash_type || '-',
@@ -251,10 +280,12 @@ export default function Dashboard() {
             acc.totRcv += stat.totalRcv;
             acc.tDel += stat.todayDel;
             acc.totDel += stat.totalDel;
+            acc.inTransit += stat.inTransitQty || 0;
+            acc.tLotRcv += stat.transferReceivedQty || 0;
             acc.bal += stat.balance;
             acc.ready += stat.totalReady;
             return acc;
-          }, { ord: 0, tRcv: 0, totRcv: 0, tDel: 0, totDel: 0, bal: 0, ready: 0 });
+          }, { ord: 0, tRcv: 0, totRcv: 0, tDel: 0, totDel: 0, inTransit: 0, tLotRcv: 0, bal: 0, ready: 0 });
 
           const totalRow: any = {
             "Unit": `${unit} Total`,
@@ -269,6 +300,8 @@ export default function Dashboard() {
             "Total Received (pcs)": unitGrand.totRcv,
             "Today Delivery (pcs)": unitGrand.tDel,
             "Total Delivery (pcs)": unitGrand.totDel,
+            "In-Transit Lot (pcs)": unitGrand.inTransit,
+            "Received Lot (pcs)": unitGrand.tLotRcv,
             "Balance (pcs)": unitGrand.bal,
             "Ready For Delivery (pcs)": unitGrand.ready,
             "Type of Wash": "",
@@ -301,6 +334,8 @@ export default function Dashboard() {
           "Total Received (pcs)": grandTotals.totalRcv,
           "Today Delivery (pcs)": grandTotals.todayDel,
           "Total Delivery (pcs)": grandTotals.totalDel,
+          "In-Transit Lot (pcs)": grandTotals.inTransit,
+          "Received Lot (pcs)": grandTotals.transferReceived,
           "Balance (pcs)": grandTotals.balance,
           "Ready For Delivery (pcs)": grandTotals.ready,
           "Type of Wash": "",
@@ -333,6 +368,8 @@ export default function Dashboard() {
         { wch: 18 }, // Total Received
         { wch: 18 }, // Today Delivery
         { wch: 18 }, // Total Delivery
+        { wch: 18 }, // In-Transit Lot
+        { wch: 18 }, // Received Lot
         { wch: 14 }, // Balance
         { wch: 20 }, // Ready For Delivery
         { wch: 16 }, // Type of Wash
@@ -746,6 +783,9 @@ export default function Dashboard() {
             </div>
           </div>
 
+          {/* Global Order Tracker (Gantt Progress Bar + Waiting State Alerts + Transfer_Log) */}
+          <GlobalOrderTracker onTransferChanged={() => refetchTransfers()} />
+
           {/* Production Performance Visualization Chart */}
           <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-100 pb-4">
@@ -1115,10 +1155,13 @@ export default function Dashboard() {
             </Link>
           </div>
 
-          {/* Orders Table */}
+          {/* Combo Position & Garments Wash Status Report Table */}
           <div className="flex flex-col bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden h-full min-h-[420px]">
             <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-700 uppercase tracking-wider">Garments Wash Status Report (GMT)</h3>
+              <div>
+                <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">Combo Position — Garments Wash &amp; Transfer_Log Status</h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">Live Order / Combo balances with Lot-wise In-Transit and Received quantities</p>
+              </div>
               <div className="flex gap-2">
                 <input 
                   type="text" 
@@ -1148,10 +1191,10 @@ export default function Dashboard() {
               <table className="w-full text-center border-collapse min-w-max text-[11px] font-medium font-sans">
                 <thead>
                   <tr>
-                    <th colSpan={14} className="border border-black bg-white px-2 py-1 text-center">
+                    <th colSpan={16} className="border border-black bg-white px-2 py-1 text-center">
                       <div className="flex justify-between items-center w-full">
                         <div className="w-[150px]"></div>
-                        <h2 className="text-xl font-bold font-serif underline decoration-2 underline-offset-4 tracking-wide">Wash Garments Received & Delivery Report</h2>
+                        <h2 className="text-xl font-bold font-serif underline decoration-2 underline-offset-4 tracking-wide">Combo Position &amp; Wash Garments Transfer Report</h2>
                         <div className="w-[150px] flex justify-end">
                           <span className="font-bold border border-black bg-white px-2 py-1 flex items-center">
                             Date: <span className="ml-2 bg-yellow-200 px-3 py-0.5 border border-black inline-block min-w-[100px] text-center">{new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }).replace(/ /g, '-')}</span>
@@ -1188,6 +1231,12 @@ export default function Dashboard() {
                     <th className="px-1 py-2 border border-black align-middle">
                       <FilterSelect column="totalDel" options={filterOptions.totalDel} label={<>Total<br/>Delivery</>} />
                     </th>
+                    <th className="px-2 py-2 border border-black align-middle bg-amber-100 text-amber-950">
+                      In-Transit<br/><span className="text-[9px] font-semibold">(Lot Qty)</span>
+                    </th>
+                    <th className="px-2 py-2 border border-black align-middle bg-emerald-100 text-emerald-950">
+                      Received<br/><span className="text-[9px] font-semibold">(Lot Qty)</span>
+                    </th>
                     <th className="px-2 py-2 border border-black align-middle">
                       <FilterSelect column="balance" options={filterOptions.balance} label="Balance" />
                     </th>
@@ -1206,13 +1255,13 @@ export default function Dashboard() {
                 <tbody className="text-[11px] text-black bg-white">
                   {Object.keys(filteredGroups).length === 0 ? (
                     <tr>
-                      <td colSpan={14} className="px-6 py-8 text-center text-slate-400 italic border border-black">No active orders found</td>
+                      <td colSpan={16} className="px-6 py-8 text-center text-slate-400 italic border border-black">No active orders found</td>
                     </tr>
                   ) : (
                     Object.entries(filteredGroups).map(([unit, stats]: [string, OrderStats[]]) => {
                       return (
                         <React.Fragment key={unit}>
-                          {stats.map((stat, idx) => (
+                          {stats.map((stat) => (
                             <tr key={stat.order.id} className="hover:bg-blue-50/50">
                               <td className="px-2 py-1.5 text-center border border-black whitespace-nowrap font-bold bg-yellow-200">{unit}</td>
                               <td className="px-2 py-1.5 border border-black text-center">{stat.order.buyer}</td>
@@ -1223,6 +1272,12 @@ export default function Dashboard() {
                               <td className="px-2 py-1.5 text-center border border-black">{stat.totalRcv > 0 ? formatNumber(stat.totalRcv) : 0}</td>
                               <td className="px-2 py-1.5 text-center border border-black">{stat.todayDel > 0 ? formatNumber(stat.todayDel) : 0}</td>
                               <td className="px-2 py-1.5 text-center border border-black">{stat.totalDel > 0 ? formatNumber(stat.totalDel) : 0}</td>
+                              <td className="px-2 py-1.5 text-center border border-black bg-amber-50 font-mono font-bold text-amber-900">
+                                {formatNumber(stat.inTransitQty)}
+                              </td>
+                              <td className="px-2 py-1.5 text-center border border-black bg-emerald-50 font-mono font-bold text-emerald-900">
+                                {formatNumber(stat.transferReceivedQty)}
+                              </td>
                               <td className="px-2 py-1.5 text-center border border-black">{formatNumber(stat.balance)}</td>
                               <td className="px-2 py-1.5 text-center border border-black">{stat.totalReady > 0 ? formatNumber(stat.totalReady) : 0}</td>
                               <td className="px-2 py-1.5 text-center border border-black">{stat.order.wash_type || '-'}</td>
@@ -1246,6 +1301,8 @@ export default function Dashboard() {
                       <td className="px-2 py-2 text-center border border-black">{formatNumber(grandTotals.totalRcv)}</td>
                       <td className="px-2 py-2 text-center border border-black">{formatNumber(grandTotals.todayDel)}</td>
                       <td className="px-2 py-2 text-center border border-black">{formatNumber(grandTotals.totalDel)}</td>
+                      <td className="px-2 py-2 text-center border border-black bg-amber-100 font-mono text-amber-950">{formatNumber(grandTotals.inTransit)}</td>
+                      <td className="px-2 py-2 text-center border border-black bg-emerald-100 font-mono text-emerald-950">{formatNumber(grandTotals.transferReceived)}</td>
                       <td className="px-2 py-2 text-center border border-black">{formatNumber(grandTotals.balance)}</td>
                       <td className="px-2 py-2 text-center border border-black">{formatNumber(grandTotals.ready)}</td>
                       <td colSpan={3} className="px-2 py-2 border border-black"></td>

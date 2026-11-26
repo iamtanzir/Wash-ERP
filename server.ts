@@ -62,14 +62,22 @@ import {
     testDolibarrConnection,
     pushBuyersToDolibarr,
     pullDolibarrResource,
+    testOnfinityConnection,
+    pushBuyersToOnfinity,
+    pullOnfinityResource,
     probeOracleApexServer,
     fetchOracleOrdsData,
+    fetchSourceForgeErpCatalog,
+    inspectSourceForgeProject,
+    searchOpenSourceApexErpRepos,
     buildRealWorldErpPayload,
     generateOpenSourceErpCompose,
     type ErpNextConfig,
     type ErpNextDoctype,
     type DolibarrConfig,
     type DolibarrResource,
+    type OnfinityConfig,
+    type OnfinityResource,
     type OpenErpPlatform,
     type SandboxWorkflowAction
 } from "./src/server/openSourceErpHub.js";
@@ -82,6 +90,13 @@ import {
     executeLocalWashSqlQuery,
     type OracleFreeSqlConfig
 } from "./src/server/oracleFreeSql.js";
+import {
+    createTransferLogEntry,
+    receiveTransferLogEntry,
+    computeTransferLogSummary,
+    buildGlobalOrderTracker,
+    type TransferLogRecord
+} from "./src/server/transferLogService.js";
 import {
     getIndustrialErpState,
     createIndustrialErpRecord,
@@ -133,6 +148,11 @@ import {
     updateRdbJobFlags,
     type RdbTransferJob,
 } from "./src/server/rdbTransferEngine.js";
+import {
+    buildReportRegisterData,
+    createSewingLineLog,
+    deleteSewingLineLog,
+} from "./src/server/reportRegisterEngine.js";
 import type { DiagramPresetId } from "./src/erp-root/routingTypes.js";
 import {
     ASSIGNABLE_ROLES,
@@ -1618,10 +1638,11 @@ app.get("/api/rpc-bridge/docker-compose", authenticate, (req, res) => {
 // ============================================================================
 app.get("/api/open-erp/configs", authenticate, requireSuperAdmin, async (req, res) => {
     try {
-        const [odoo, erpnext, dolibarr, apex, freesql, labRuns] = await Promise.all([
+        const [odoo, erpnext, dolibarr, onfinity, apex, freesql, labRuns] = await Promise.all([
             db.getDoc("erp_integrations", "rpc_bridge").catch(() => null),
             db.getDoc("erp_integrations", "erpnext_bridge").catch(() => null),
             db.getDoc("erp_integrations", "dolibarr_bridge").catch(() => null),
+            db.getDoc("erp_integrations", "onfinity_bridge").catch(() => null),
             db.getDoc("erp_integrations", "oracle_apex_bridge").catch(() => null),
             db.getDoc("erp_integrations", "freesql_bridge").catch(() => null),
             db.getDocs("open_erp_lab_runs").catch(() => [])
@@ -1657,6 +1678,19 @@ app.get("/api/open-erp/configs", authenticate, requireSuperAdmin, async (req, re
                 hasApiKey: Boolean(dolibarr?.apiKey),
                 dolibarrVersion: dolibarr?.dolibarrVersion || null,
                 lastSyncAt: dolibarr?.lastSyncAt || null,
+            },
+            onfinity: {
+                configured: Boolean(onfinity?.url && (onfinity?.apiToken || (onfinity?.username && onfinity?.password))),
+                url: onfinity?.url || "http://localhost:8085",
+                username: onfinity?.username || "SuperUser",
+                clientId: onfinity?.clientId || "1000000",
+                orgId: onfinity?.orgId || "0",
+                roleId: onfinity?.roleId || "",
+                hasPassword: Boolean(onfinity?.password),
+                hasApiToken: Boolean(onfinity?.apiToken),
+                frameworkVersion: onfinity?.frameworkVersion || null,
+                authMode: onfinity?.authMode || null,
+                lastSyncAt: onfinity?.lastSyncAt || null,
             },
             apex: {
                 url: apex?.url || "",
@@ -1888,6 +1922,130 @@ app.post("/api/open-erp/dolibarr/pull", authenticate, requireSuperAdmin, async (
     }
 });
 
+// Onfinity / VIENNA Advantage (VAFramework 4.X) AD REST Connect, Push & Pull
+app.post("/api/open-erp/onfinity/connect", authenticate, requireSuperAdmin, async (req, res) => {
+    try {
+        const saved = await db.getDoc("erp_integrations", "onfinity_bridge").catch(() => null);
+        const { url, username, password, apiToken, clientId, orgId, roleId } = req.body || {};
+        const cleanUrl = String(url || saved?.url || "").trim();
+        const cleanUser = String(username ?? saved?.username ?? "").trim();
+        const cleanPass = String(password || saved?.password || "");
+        const cleanToken = String(apiToken || saved?.apiToken || "").trim();
+
+        if (!cleanUrl || (!cleanToken && (!cleanUser || !cleanPass))) {
+            return res.status(400).json({
+                error: "Onfinity Base URL and either an API Bearer Token or Username & Password are required."
+            });
+        }
+
+        const cfg: OnfinityConfig = {
+            url: cleanUrl,
+            ...(cleanUser ? { username: cleanUser } : {}),
+            ...(cleanPass ? { password: cleanPass } : {}),
+            ...(cleanToken ? { apiToken: cleanToken } : {}),
+            clientId: String(clientId ?? saved?.clientId ?? "1000000").trim(),
+            orgId: String(orgId ?? saved?.orgId ?? "0").trim(),
+            ...(roleId || saved?.roleId ? { roleId: String(roleId ?? saved?.roleId ?? "").trim() } : {}),
+        };
+
+        const result = await testOnfinityConnection(cfg);
+        await db.setDoc("erp_integrations", "onfinity_bridge", {
+            id: "onfinity_bridge",
+            ...cfg,
+            frameworkVersion: result.frameworkVersion,
+            authMode: result.authMode,
+            detectedEndpoint: result.detectedEndpoint,
+            lastSyncAt: new Date().toISOString(),
+        });
+        res.json({
+            success: true,
+            frameworkVersion: result.frameworkVersion,
+            authMode: result.authMode,
+            latencyMs: result.latencyMs,
+            message: `Connected to Onfinity (${result.frameworkVersion} · ${result.latencyMs}ms).`,
+        });
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to connect to Onfinity / VAFramework 4.X" });
+    }
+});
+
+app.post("/api/open-erp/onfinity/push", authenticate, requireSuperAdmin, async (req, res) => {
+    try {
+        const saved = await db.getDoc("erp_integrations", "onfinity_bridge").catch(() => null);
+        if (!saved?.url || (!saved?.apiToken && (!saved?.username || !saved?.password))) {
+            return res.status(400).json({ error: "Connect Onfinity / VAFramework 4.X first." });
+        }
+        const orders = await db.getDocs("erp_orders").catch(() => []);
+        const buyerNames = orders.map((o: any) => o.buyer).filter(Boolean);
+        const stats = await pushBuyersToOnfinity(saved as OnfinityConfig, buyerNames);
+        await db.setDoc("erp_integrations", "onfinity_bridge", {
+            ...saved,
+            lastSyncAt: new Date().toISOString(),
+        });
+        res.json({
+            success: true,
+            stats,
+            message: `Onfinity C_BPartner synced (${stats.created} created, ${stats.existing} existing).`,
+        });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Onfinity push failed" });
+    }
+});
+
+app.post("/api/open-erp/onfinity/pull", authenticate, requireSuperAdmin, async (req, res) => {
+    try {
+        const resource = String(req.body?.resource || "C_BPartner") as OnfinityResource;
+        const allowed: OnfinityResource[] = ["C_BPartner", "M_Product", "C_Order", "PP_Order", "M_InOut", "AD_Workflow"];
+        if (!allowed.includes(resource)) {
+            return res.status(400).json({ error: `Unsupported Onfinity AD table "${resource}"` });
+        }
+        const saved = await db.getDoc("erp_integrations", "onfinity_bridge").catch(() => null);
+        if (!saved?.url || (!saved?.apiToken && (!saved?.username || !saved?.password))) {
+            return res.status(400).json({ error: "Connect Onfinity / VAFramework 4.X first." });
+        }
+        const records = await pullOnfinityResource(saved as OnfinityConfig, resource, 50);
+        const targetMap: Record<OnfinityResource, string> = {
+            C_BPartner: "erp_crm_leads",
+            M_Product: "erp_inventory_items",
+            C_Order: "erp_rfqs",
+            PP_Order: "erp_work_orders",
+            M_InOut: "erp_shipments",
+            AD_Workflow: "erp_audit_logs",
+        };
+        const targetCol = targetMap[resource];
+        let imported = 0;
+        for (const rec of records) {
+            const safeKey = String(
+                rec.C_BPartner_ID || rec.M_Product_ID || rec.C_Order_ID || rec.PP_Order_ID || rec.M_InOut_ID || rec.AD_Workflow_ID || rec.id || rec.DocumentNo || imported
+            ).replace(/[^a-zA-Z0-9_-]/g, "_");
+            const docId = `onfinity_${resource.toLowerCase()}_${safeKey}`;
+            await db.setDoc(targetCol, docId, {
+                id: docId,
+                external_erp: "onfinity",
+                external_resource: resource,
+                name: rec.Name || rec.name || rec.DocumentNo || rec.Value || docId,
+                title: rec.Name || rec.DocumentNo || rec.Description || docId,
+                customer_name: rec.Name || rec.BPartnerName || rec.DocumentNo || docId,
+                qty_to_produce: Number(rec.QtyOrdered || rec.QtyEntered) || 0,
+                status: String(rec.DocStatus || rec.IsActive || "Active"),
+                raw: rec,
+                synced_at: new Date().toISOString(),
+            });
+            imported++;
+        }
+        res.json({
+            success: true,
+            resource,
+            targetCollection: targetCol,
+            importedCount: imported,
+            records,
+            message: `Pulled ${imported} Onfinity ${resource} records into ${targetCol}.`,
+        });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Onfinity pull failed" });
+    }
+});
+
 // Oracle APEX Live Server Probe, ORDS REST Pull, & Order Bridge Import
 app.post("/api/open-erp/apex/probe", authenticate, requireSuperAdmin, async (req, res) => {
     try {
@@ -1984,13 +2142,43 @@ app.post("/api/open-erp/apex/import-rows", authenticate, requireSuperAdmin, asyn
     }
 });
 
-// Hands-On Practice Lab Execution (Odoo / ERPNext / Dolibarr interactive workflow)
+// SourceForge Open-Source ERP Directory (Live REST) & Open-Source Oracle APEX Search
+app.get("/api/open-erp/sourceforge/catalog", authenticate, requireSuperAdmin, async (req, res) => {
+    try {
+        const data = await fetchSourceForgeErpCatalog();
+        res.json({ success: true, ...data });
+    } catch (error: any) {
+        res.status(502).json({ error: error.message || "Failed to fetch SourceForge ERP catalog" });
+    }
+});
+
+app.post("/api/open-erp/sourceforge/inspect", authenticate, requireSuperAdmin, async (req, res) => {
+    try {
+        const rawProject = String(req.body?.project || "").trim();
+        const project = await inspectSourceForgeProject(rawProject);
+        res.json({ success: true, project });
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to inspect SourceForge project" });
+    }
+});
+
+app.get("/api/open-erp/apex-oss/search", authenticate, requireSuperAdmin, async (req, res) => {
+    try {
+        const q = String(req.query?.q || "oracle apex erp").trim();
+        const data = await searchOpenSourceApexErpRepos(q);
+        res.json({ success: true, ...data });
+    } catch (error: any) {
+        res.status(502).json({ error: error.message || "Failed to search open-source Oracle APEX projects" });
+    }
+});
+
+// Hands-On Practice Lab Execution (Odoo / ERPNext / Dolibarr / Onfinity interactive workflow)
 app.post("/api/open-erp/sandbox/execute", authenticate, requireSuperAdmin, async (req, res) => {
     try {
         const platform = String(req.body?.platform || "odoo") as OpenErpPlatform;
         const action = String(req.body?.action || "create_work_order") as SandboxWorkflowAction;
-        if (!["odoo", "erpnext", "dolibarr"].includes(platform)) {
-            return res.status(400).json({ error: "Invalid platform. Choose odoo, erpnext, or dolibarr." });
+        if (!["odoo", "erpnext", "dolibarr", "onfinity"].includes(platform)) {
+            return res.status(400).json({ error: "Invalid platform. Choose odoo, erpnext, dolibarr, or onfinity." });
         }
         if (!["create_buyer", "create_work_order", "create_chemical_po"].includes(action)) {
             return res.status(400).json({ error: "Invalid sandbox action." });
@@ -2045,10 +2233,11 @@ app.post("/api/open-erp/sandbox/execute", authenticate, requireSuperAdmin, async
 
 app.get("/api/open-erp/docker-compose", authenticate, requireSuperAdmin, (req, res) => {
     const rawStack = String(req.query?.stack || "all").toLowerCase();
-    const stack = (["odoo", "erpnext", "dolibarr", "oracle-free", "all"].includes(rawStack) ? rawStack : "all") as
+    const stack = (["odoo", "erpnext", "dolibarr", "onfinity", "oracle-free", "all"].includes(rawStack) ? rawStack : "all") as
         | "odoo"
         | "erpnext"
         | "dolibarr"
+        | "onfinity"
         | "oracle-free"
         | "all";
     const yaml = generateOpenSourceErpCompose(stack);
@@ -2564,6 +2753,39 @@ app.get("/api/planning/overview", authenticate, requireModuleAccess(PLANNING_UNI
         });
     } catch (error: any) {
         res.status(500).json({ error: error.message || "Failed to load planning overview" });
+    }
+});
+
+// Enterprise RMG Report Register (Fabric, Dyeing, Cutting, Print, Wash, Input, Sewing NPT/HP/EOD, Subcontract, Reverse, Carton, Shipment)
+app.get("/api/report-register", authenticate, requireModuleAccess(PLANNING_UNITS, "read"), async (req: any, res) => {
+    try {
+        const data = await buildReportRegisterData(db, {
+            from: typeof req.query.from === "string" ? req.query.from : undefined,
+            to: typeof req.query.to === "string" ? req.query.to : undefined,
+            buyer: typeof req.query.buyer === "string" ? req.query.buyer : undefined,
+            unit: typeof req.query.unit === "string" ? req.query.unit : undefined,
+        });
+        res.json(data);
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to load report register" });
+    }
+});
+
+app.post("/api/report-register/sewing-log", authenticate, requireModuleAccess(["garments", "core", "shared"], "write"), async (req: any, res) => {
+    try {
+        const created = await createSewingLineLog(db, req.body || {}, String(req.user?.username || "operator"));
+        res.status(201).json(created);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to save sewing line log" });
+    }
+});
+
+app.delete("/api/report-register/sewing-log/:id", authenticate, requireModuleAccess(["garments", "core", "shared"], "delete"), async (req: any, res) => {
+    try {
+        await deleteSewingLineLog(db, req.params.id);
+        res.json({ success: true });
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to delete sewing line log" });
     }
 });
 
@@ -4169,6 +4391,111 @@ app.post("/api/routing-engine/resolve", authenticate, requireSuperAdmin, async (
         res.json(result);
     } catch (error: any) {
         res.status(400).json({ error: error.message || "Failed to resolve dynamic route" });
+    }
+});
+
+// ============================================================================
+// Transfer_Log Service & Global Order Tracker (Gantt + Waiting State Alerts)
+// ============================================================================
+app.get("/api/transfer-logs", authenticate, async (req, res) => {
+    try {
+        const rawLogs = (await db.getDocs("transfer_logs").catch(() => [])) as TransferLogRecord[];
+        const { logs, summary } = computeTransferLogSummary(Array.isArray(rawLogs) ? rawLogs : []);
+        const orderIdQ = String(req.query?.orderId || "").trim().toLowerCase();
+        const orderNoQ = String(req.query?.orderNo || "").trim().toLowerCase();
+        const stageQ = String(req.query?.stage || "").trim().toLowerCase();
+        const statusQ = String(req.query?.status || "").trim().toLowerCase();
+
+        const filtered = logs.filter((l) => {
+            if (orderIdQ && l.orderId.toLowerCase() !== orderIdQ) return false;
+            if (orderNoQ && l.orderNo.toLowerCase() !== orderNoQ) return false;
+            if (stageQ && l.fromStage !== stageQ && l.toStage !== stageQ) return false;
+            if (statusQ && l.status.toLowerCase() !== statusQ) return false;
+            return true;
+        });
+
+        res.json({ logs: filtered, summary });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to load Transfer_Log entries" });
+    }
+});
+
+app.post("/api/transfer-logs", authenticate, async (req, res) => {
+    try {
+        const userRole = String((req as any).user?.role || "viewer").toLowerCase();
+        if (userRole === "viewer") {
+            return res.status(403).json({ error: "Read-only viewers cannot issue transfer lots." });
+        }
+        const existing = (await db.getDocs("transfer_logs").catch(() => [])) as TransferLogRecord[];
+        const actor = String((req as any).user?.username || "operator");
+        const entry = createTransferLogEntry(req.body || {}, Array.isArray(existing) ? existing : [], actor);
+        await db.setDoc("transfer_logs", entry.id, entry);
+        res.status(201).json({
+            success: true,
+            log: entry,
+            message: `Issued ${entry.lotNo} (${entry.sentQty} ${entry.uom}: ${entry.fromStage.toUpperCase()} -> ${entry.toStage.toUpperCase()})`,
+        });
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to create Transfer_Log entry" });
+    }
+});
+
+app.patch("/api/transfer-logs/:id/receive", authenticate, async (req, res) => {
+    try {
+        const userRole = String((req as any).user?.role || "viewer").toLowerCase();
+        if (userRole === "viewer") {
+            return res.status(403).json({ error: "Read-only viewers cannot receive transfer lots." });
+        }
+        const id = String(req.params.id || "").trim();
+        const existing = (await db.getDoc("transfer_logs", id).catch(() => null)) as TransferLogRecord | null;
+        if (!existing) {
+            return res.status(404).json({ error: "Transfer_Log entry not found" });
+        }
+        const actor = String((req as any).user?.username || "operator");
+        const updated = receiveTransferLogEntry(existing, req.body || {}, actor);
+        await db.setDoc("transfer_logs", updated.id, updated);
+        res.json({
+            success: true,
+            log: updated,
+            message: `Received ${Number(req.body?.receiveQty || 0)} ${updated.uom} for ${updated.lotNo} (${updated.status})`,
+        });
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to receive Transfer_Log lot" });
+    }
+});
+
+app.delete("/api/transfer-logs/:id", authenticate, async (req, res) => {
+    try {
+        const userRole = String((req as any).user?.role || "viewer").toLowerCase();
+        if (!["super_admin", "admin", "manager", "md", "module_admin"].includes(userRole)) {
+            return res.status(403).json({ error: "Admin or Manager role required to delete Transfer_Log records." });
+        }
+        const id = String(req.params.id || "").trim();
+        if (!id) return res.status(400).json({ error: "Transfer log ID is required" });
+        await db.deleteDoc("transfer_logs", id);
+        res.json({ success: true });
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to delete Transfer_Log entry" });
+    }
+});
+
+app.get("/api/global-order-tracker", authenticate, async (req, res) => {
+    try {
+        const [erpOrders, masterOrders, transferLogs, dailyLogs] = await Promise.all([
+            db.getDocs("erp_orders").catch(() => []),
+            db.getDocs("master_erp_orders").catch(() => []),
+            db.getDocs("transfer_logs").catch(() => []),
+            db.getDocs("daily_logs").catch(() => []),
+        ]);
+        const data = buildGlobalOrderTracker(
+            Array.isArray(erpOrders) ? erpOrders : [],
+            Array.isArray(masterOrders) ? masterOrders : [],
+            Array.isArray(transferLogs) ? (transferLogs as TransferLogRecord[]) : [],
+            Array.isArray(dailyLogs) ? dailyLogs : []
+        );
+        res.json(data);
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to build Global Order Tracker" });
     }
 });
 

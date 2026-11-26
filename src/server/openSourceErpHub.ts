@@ -3,8 +3,9 @@
  * Supports real live API protocols:
  * - ERPNext / Frappe REST API (/api/resource/*, /api/method/*)
  * - Dolibarr ERP & CRM REST API (/api/index.php/* with DOLAPIKEY)
+ * - Onfinity / VIENNA Advantage (VAFramework 4.X) Application Dictionary REST API
  * - Oracle APEX Live HTTP Probe & ORDS REST Fetch
- * - Self-Hosted Docker Compose Stack Generators (Odoo 18, ERPNext v15, Dolibarr 20)
+ * - Self-Hosted Docker Compose Stack Generators (Odoo 18, ERPNext v15, Dolibarr 20, Onfinity VA 4.X)
  */
 
 export interface ErpNextConfig {
@@ -17,6 +18,16 @@ export interface ErpNextConfig {
 export interface DolibarrConfig {
   url: string;
   apiKey: string;
+}
+
+export interface OnfinityConfig {
+  url: string;
+  username?: string;
+  password?: string;
+  apiToken?: string;
+  clientId?: string;
+  orgId?: string;
+  roleId?: string;
 }
 
 export interface ApexConnectionConfig {
@@ -64,6 +75,24 @@ function assertSafeHttpUrl(raw: string): URL {
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new Error("Only HTTP and HTTPS endpoints are supported.");
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error("Do not embed credentials directly inside the endpoint URL.");
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (
+    host === "0.0.0.0" ||
+    host === "::" ||
+    host === "metadata.google.internal" ||
+    host === "metadata.goog" ||
+    host === "169.254.169.254" ||
+    host === "100.100.100.200" ||
+    host.startsWith("169.254.") ||
+    host.startsWith("fe80:") ||
+    host.startsWith("fc00:") ||
+    host.startsWith("fd00:")
+  ) {
+    throw new Error("Target host is blocked for network security.");
   }
   return parsed;
 }
@@ -342,6 +371,234 @@ export async function pullDolibarrResource(
 }
 
 // ============================================================================
+// 2B. Onfinity / VIENNA Advantage (VAFramework 4.X) AD REST API Connector
+// ============================================================================
+
+export type OnfinityResource =
+  | "C_BPartner"
+  | "M_Product"
+  | "C_Order"
+  | "PP_Order"
+  | "M_InOut"
+  | "AD_Workflow";
+
+function buildOnfinityHeaders(
+  config: OnfinityConfig,
+  hasBody: boolean,
+  overrideToken?: string
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    ...(hasBody ? { "Content-Type": "application/json" } : {}),
+  };
+  const token = (overrideToken || config.apiToken || "").trim();
+  if (token) {
+    headers.Authorization = token.toLowerCase().startsWith("bearer ")
+      ? token
+      : `Bearer ${token}`;
+  } else if (config.username && config.password) {
+    const basic = Buffer.from(`${config.username.trim()}:${config.password}`).toString("base64");
+    headers.Authorization = `Basic ${basic}`;
+  }
+  if (config.clientId?.trim()) headers["X-AD-Client-ID"] = config.clientId.trim();
+  if (config.orgId?.trim()) headers["X-AD-Org-ID"] = config.orgId.trim();
+  if (config.roleId?.trim()) headers["X-AD-Role-ID"] = config.roleId.trim();
+  return headers;
+}
+
+async function callOnfinityApi<T = any>(
+  config: OnfinityConfig,
+  endpointPath: string,
+  options: { method?: "GET" | "POST" | "PUT"; body?: any; timeoutMs?: number; token?: string } = {}
+): Promise<T> {
+  const base = assertSafeHttpUrl(config.url).toString().replace(/\/+$/, "");
+  const path = endpointPath.startsWith("/") ? endpointPath : `/${endpointPath}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs || 12000);
+
+  try {
+    const res = await fetch(`${base}${path}`, {
+      method: options.method || "GET",
+      headers: buildOnfinityHeaders(config, Boolean(options.body), options.token),
+      body: options.body ? JSON.stringify(options.body) : undefined,
+      signal: controller.signal,
+    });
+
+    const text = await res.text();
+    let json: any = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = null;
+    }
+
+    if (!res.ok) {
+      const msg =
+        json?.Message ||
+        json?.message ||
+        json?.error?.message ||
+        json?.error ||
+        `Onfinity VAFramework HTTP ${res.status}: ${res.statusText}`;
+      throw new Error(String(msg).slice(0, 260));
+    }
+
+    return json as T;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function resolveOnfinityToken(config: OnfinityConfig): Promise<{
+  token?: string;
+  authMode: "bearer" | "session" | "basic";
+  detectedEndpoint: string;
+}> {
+  if (config.apiToken?.trim()) {
+    return { token: config.apiToken.trim(), authMode: "bearer", detectedEndpoint: "/api" };
+  }
+  if (config.username?.trim() && config.password) {
+    try {
+      const loginRes = await callOnfinityApi<any>(config, "/api/Auth/Login", {
+        method: "POST",
+        body: {
+          userName: config.username.trim(),
+          password: config.password,
+          ...(config.clientId ? { AD_Client_ID: Number(config.clientId) || config.clientId } : {}),
+          ...(config.orgId ? { AD_Org_ID: Number(config.orgId) || config.orgId } : {}),
+          ...(config.roleId ? { AD_Role_ID: Number(config.roleId) || config.roleId } : {}),
+        },
+        timeoutMs: 8000,
+      });
+      const sessionToken = loginRes?.token || loginRes?.Token || loginRes?.access_token;
+      if (sessionToken) {
+        return { token: String(sessionToken), authMode: "session", detectedEndpoint: "/api/Auth/Login" };
+      }
+    } catch {
+      // Fallback to HTTP Basic authentication on VAFramework REST API
+    }
+    return { authMode: "basic", detectedEndpoint: "/api" };
+  }
+  throw new Error("Provide either an Onfinity API Bearer Token or Username & Password.");
+}
+
+export async function testOnfinityConnection(config: OnfinityConfig): Promise<{
+  frameworkVersion: string;
+  authMode: "bearer" | "session" | "basic";
+  detectedEndpoint: string;
+  latencyMs: number;
+  clientId: string;
+  orgId: string;
+}> {
+  const startedAt = Date.now();
+  const auth = await resolveOnfinityToken(config);
+  const probeEndpoints = ["/api/C_BPartner?limit=1", "/WebAPI/api/C_BPartner?limit=1", "/api/AD_Window?limit=1"];
+  let lastError: Error | null = null;
+
+  for (const ep of probeEndpoints) {
+    try {
+      const res = await callOnfinityApi<any>(config, ep, { token: auth.token, timeoutMs: 8000 });
+      const version =
+        res?.version ||
+        res?.frameworkVersion ||
+        res?.VAFrameworkVersion ||
+        "VAFramework 4.X REST";
+      return {
+        frameworkVersion: String(version),
+        authMode: auth.authMode,
+        detectedEndpoint: ep,
+        latencyMs: Date.now() - startedAt,
+        clientId: config.clientId || "1000000",
+        orgId: config.orgId || "0",
+      };
+    } catch (err: any) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+    }
+  }
+
+  throw lastError || new Error("Unable to reach Onfinity / VAFramework 4.X REST API.");
+}
+
+function extractOnfinityRows(payload: any): Record<string, any>[] {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.records)) return payload.records;
+  if (Array.isArray(payload?.data)) return payload.data;
+  if (Array.isArray(payload?.items)) return payload.items;
+  if (Array.isArray(payload?.Result)) return payload.Result;
+  if (Array.isArray(payload?.result)) return payload.result;
+  return payload && typeof payload === "object" ? [payload] : [];
+}
+
+export async function pushBuyersToOnfinity(
+  config: OnfinityConfig,
+  buyerNames: string[]
+): Promise<{ created: number; existing: number; errors: string[] }> {
+  const uniqueBuyers = Array.from(
+    new Set(buyerNames.map((b) => String(b || "").trim()).filter(Boolean))
+  );
+  const auth = await resolveOnfinityToken(config);
+  let created = 0;
+  let existing = 0;
+  const errors: string[] = [];
+
+  let existingRows: Record<string, any>[] = [];
+  try {
+    const res = await callOnfinityApi<any>(config, "/api/C_BPartner?limit=250", { token: auth.token });
+    existingRows = extractOnfinityRows(res);
+  } catch {
+    existingRows = [];
+  }
+
+  const existingNames = new Set(
+    existingRows.map((r) => String(r?.Name || r?.name || "").trim().toLowerCase())
+  );
+
+  for (const name of uniqueBuyers) {
+    if (existingNames.has(name.toLowerCase())) {
+      existing++;
+      continue;
+    }
+    try {
+      const valueCode = name
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, "_")
+        .replace(/^_|_$/g, "")
+        .slice(0, 32) || `BP_${Date.now()}`;
+      await callOnfinityApi(config, "/api/C_BPartner", {
+        method: "POST",
+        token: auth.token,
+        body: {
+          Value: valueCode,
+          Name: name,
+          IsCustomer: "Y",
+          IsActive: "Y",
+          ...(config.clientId ? { AD_Client_ID: Number(config.clientId) || config.clientId } : {}),
+          ...(config.orgId ? { AD_Org_ID: Number(config.orgId) || config.orgId } : {}),
+          Description: "Synced from ERP SYSTEM",
+        },
+      });
+      created++;
+    } catch (err: any) {
+      errors.push(`${name}: ${err?.message || "Failed"}`);
+    }
+  }
+
+  return { created, existing, errors };
+}
+
+export async function pullOnfinityResource(
+  config: OnfinityConfig,
+  resource: OnfinityResource,
+  limit = 50
+): Promise<Record<string, any>[]> {
+  const auth = await resolveOnfinityToken(config);
+  const safeLimit = Math.min(200, Math.max(1, limit));
+  const res = await callOnfinityApi<any>(config, `/api/${resource}?limit=${safeLimit}`, {
+    token: auth.token,
+  });
+  return extractOnfinityRows(res).slice(0, safeLimit);
+}
+
+// ============================================================================
 // 3. Oracle APEX Live Server Probe & ORDS REST Fetcher
 // ============================================================================
 
@@ -471,10 +728,10 @@ export async function fetchOracleOrdsData(params: {
 }
 
 // ============================================================================
-// 4. Hands-On Open-Source ERP Payload Translator (Odoo / ERPNext / Dolibarr)
+// 4. Hands-On Open-Source ERP Payload Translator (Odoo / ERPNext / Dolibarr / Onfinity)
 // ============================================================================
 
-export type OpenErpPlatform = "odoo" | "erpnext" | "dolibarr";
+export type OpenErpPlatform = "odoo" | "erpnext" | "dolibarr" | "onfinity";
 export type SandboxWorkflowAction = "create_buyer" | "create_work_order" | "create_chemical_po";
 
 export function buildRealWorldErpPayload(
@@ -554,6 +811,28 @@ export function buildRealWorldErpPayload(
           customer_type: "Company",
           customer_group: "Commercial",
           territory: "All Territories",
+        },
+        targetCollection: "erp_crm_leads",
+        localDoc,
+      };
+    }
+
+    if (platform === "onfinity") {
+      return {
+        protocol: "Onfinity VAFramework 4.X REST",
+        endpoint: "POST /api/C_BPartner",
+        method: "POST AD Table C_BPartner (Business Partner)",
+        headers: {
+          Authorization: "Bearer <VA_API_TOKEN>",
+          "X-AD-Client-ID": "1000000",
+          "Content-Type": "application/json",
+        },
+        body: {
+          Value: input.buyerName.toUpperCase().replace(/[^A-Z0-9]+/g, "_").slice(0, 28),
+          Name: input.buyerName,
+          IsCustomer: "Y",
+          IsActive: "Y",
+          Description: "Created via Hands-On Lab (VAFramework 4.X)",
         },
         targetCollection: "erp_crm_leads",
         localDoc,
@@ -640,6 +919,28 @@ export function buildRealWorldErpPayload(
           qty: input.qty,
           sales_order: input.fileNo,
           description: `Buyer: ${input.buyerName} | Wash: ${input.washType}`,
+        },
+        targetCollection: "erp_work_orders",
+        localDoc,
+      };
+    }
+
+    if (platform === "onfinity") {
+      return {
+        protocol: "Onfinity VAFramework 4.X REST",
+        endpoint: "POST /api/PP_Order",
+        method: "POST AD Table PP_Order (Manufacturing Order)",
+        headers: {
+          Authorization: "Bearer <VA_API_TOKEN>",
+          "X-AD-Client-ID": "1000000",
+          "Content-Type": "application/json",
+        },
+        body: {
+          DocumentNo: input.fileNo,
+          Description: `${input.buyerName} | Style ${input.styleNo} | ${input.washType}`,
+          QtyOrdered: input.qty,
+          DocStatus: "IP",
+          PriorityRule: "5",
         },
         targetCollection: "erp_work_orders",
         localDoc,
@@ -736,6 +1037,34 @@ export function buildRealWorldErpPayload(
     };
   }
 
+  if (platform === "onfinity") {
+    return {
+      protocol: "Onfinity VAFramework 4.X REST",
+      endpoint: "POST /api/C_Order",
+      method: "POST AD Table C_Order (Purchase Order)",
+      headers: {
+        Authorization: "Bearer <VA_API_TOKEN>",
+        "X-AD-Client-ID": "1000000",
+        "Content-Type": "application/json",
+      },
+      body: {
+        IsSOTrx: "N",
+        POReference: input.fileNo,
+        Description: `${input.chemicalName} (${input.chemicalKg} kg) — ${input.washType}`,
+        DocStatus: "DR",
+        OrderLines: [
+          {
+            ProductName: input.chemicalName,
+            QtyOrdered: input.chemicalKg,
+            UOMSymbol: "Kg",
+          },
+        ],
+      },
+      targetCollection: "erp_rfqs",
+      localDoc,
+    };
+  }
+
   return {
     protocol: "Dolibarr REST API",
     endpoint: "POST /api/index.php/supplierorders",
@@ -764,7 +1093,39 @@ export function buildRealWorldErpPayload(
 // 5. Self-Hosted Open-Source ERP Docker Compose Templates (Hands-On Local Lab)
 // ============================================================================
 
-export function generateOpenSourceErpCompose(stack: "odoo" | "erpnext" | "dolibarr" | "oracle-free" | "all"): string {
+export function generateOpenSourceErpCompose(
+  stack: "odoo" | "erpnext" | "dolibarr" | "onfinity" | "oracle-free" | "all"
+): string {
+  if (stack === "onfinity") {
+    return `# Onfinity ERP & CRM / VIENNA Advantage (VAFramework 4.X) - Database & Self-Host Stack
+# Official Open-Source Repository:
+#   https://github.com/VIENNA-Advantage-ERP-CRM/official-VAFramework-ERP-CRM-4.X
+# Official Installation Packages:
+#   https://onfinity.io/installation-packages.php
+#
+# Quick Setup Steps:
+#   1. docker compose -f docker-compose.onfinity.yml up -d
+#   2. git clone https://github.com/VIENNA-Advantage-ERP-CRM/official-VAFramework-ERP-CRM-4.X.git
+#   3. Restore VAFramework 4.X PostgreSQL dump into database "onfinity_va" (port 5432)
+#   4. Configure Web.config / IIS / .NET host pointing to localhost:5432 and connect in ERP Hub -> Onfinity / VA 4.X
+services:
+  onfinity-db:
+    image: postgres:16-alpine
+    container_name: wash-erp-onfinity-pg
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=onfinity_va
+      - POSTGRES_USER=vienna
+      - POSTGRES_PASSWORD=ChangeMeOnfinity2026!
+    volumes:
+      - onfinity-pg-data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  onfinity-pg-data:
+`;
+  }
   if (stack === "oracle-free") {
     return `# Oracle AI Database Free (Official Oracle Container Registry)
 # Registry: https://container-registry.oracle.com (database/free)
@@ -971,3 +1332,255 @@ volumes:
   dolibarr-docs:
 `;
 }
+
+// ============================================================================
+// 6. SourceForge Open-Source ERP Directory (Live REST) & Oracle APEX OSS Search
+// ============================================================================
+
+export interface SourceForgeProjectInfo {
+  shortname: string;
+  name: string;
+  url: string;
+  filesUrl: string;
+  homepage: string | null;
+  summary: string;
+  createdAt: string | null;
+  categories: string[];
+  downloads30d: number | null;
+  dbSupport: string;
+  bridgeTab?: "onfinity" | "dolibarr" | "freesql" | "apex";
+}
+
+export interface OpenSourceApexRepo {
+  id: number;
+  fullName: string;
+  name: string;
+  url: string;
+  description: string;
+  stars: number;
+  forks: number;
+  language: string;
+  license: string;
+  updatedAt: string;
+  topics: string[];
+}
+
+const SOURCEFORGE_CURATED_SLUGS: Array<{
+  slug: string;
+  dbSupport: string;
+  bridgeTab?: "onfinity" | "dolibarr" | "freesql" | "apex";
+}> = [
+  { slug: "idempiere", dbSupport: "Oracle DB & PostgreSQL (AD Engine)", bridgeTab: "onfinity" },
+  { slug: "adempiere", dbSupport: "Oracle DB & PostgreSQL (AD Engine)", bridgeTab: "onfinity" },
+  { slug: "compiere", dbSupport: "Oracle DB & PostgreSQL (AD Engine)", bridgeTab: "onfinity" },
+  { slug: "openbravo", dbSupport: "Oracle DB & PostgreSQL", bridgeTab: "freesql" },
+  { slug: "dolibarr", dbSupport: "MariaDB / MySQL / PostgreSQL", bridgeTab: "dolibarr" },
+  { slug: "ofbiz", dbSupport: "Oracle DB / PostgreSQL / Derby", bridgeTab: "freesql" },
+  { slug: "weberp", dbSupport: "MySQL / MariaDB (Web ERP)" },
+  { slug: "frontaccounting", dbSupport: "MySQL / MariaDB (Accounting ERP)" },
+  { slug: "rukovoditel", dbSupport: "MySQL / Oracle-compatible ERP/CRM" },
+];
+
+export function parseSourceForgeSlug(rawInput: string): string {
+  const trimmed = String(rawInput || "").trim();
+  if (!trimmed) {
+    throw new Error("Enter a SourceForge project slug or URL (e.g. idempiere).");
+  }
+  let slug = trimmed;
+  if (/^https?:\/\//i.test(trimmed)) {
+    let parsed: URL;
+    try {
+      parsed = new URL(trimmed);
+    } catch {
+      throw new Error("Invalid SourceForge URL.");
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (host !== "sourceforge.net" && host !== "www.sourceforge.net") {
+      throw new Error("Only sourceforge.net project URLs are allowed.");
+    }
+    const match = parsed.pathname.match(/^\/(?:projects|p)\/([a-z0-9][a-z0-9._-]{0,63})/i);
+    if (!match) {
+      throw new Error("Could not extract project slug from SourceForge URL.");
+    }
+    slug = match[1];
+  }
+  if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(slug)) {
+    throw new Error("Invalid SourceForge project slug.");
+  }
+  return slug.toLowerCase();
+}
+
+async function fetchSourceForge30dDownloads(slug: string): Promise<number | null> {
+  const end = new Date();
+  const start = new Date(end.getTime() - 30 * 24 * 3600 * 1000);
+  const fmt = (d: Date) => d.toISOString().slice(0, 10);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  try {
+    const res = await fetch(
+      `https://sourceforge.net/projects/${encodeURIComponent(slug)}/files/stats/json?start_date=${fmt(start)}&end_date=${fmt(end)}`,
+      { headers: { Accept: "application/json", "User-Agent": "WashERP-OpenHub/1.0" }, signal: controller.signal }
+    );
+    if (!res.ok) return null;
+    const data: any = await res.json();
+    if (typeof data?.total === "number") return data.total;
+    if (Array.isArray(data?.downloads)) {
+      return data.downloads.reduce((sum: number, row: any) => sum + (Number(row?.[1]) || 0), 0);
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function inspectSourceForgeProject(
+  rawSlugOrUrl: string,
+  metaHint?: { dbSupport?: string; bridgeTab?: "onfinity" | "dolibarr" | "freesql" | "apex" }
+): Promise<SourceForgeProjectInfo> {
+  const slug = parseSourceForgeSlug(rawSlugOrUrl);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+
+  try {
+    const [metaRes, downloads30d] = await Promise.all([
+      fetch(`https://sourceforge.net/rest/p/${encodeURIComponent(slug)}`, {
+        headers: { Accept: "application/json", "User-Agent": "WashERP-OpenHub/1.0" },
+        signal: controller.signal,
+      }),
+      fetchSourceForge30dDownloads(slug),
+    ]);
+
+    if (!metaRes.ok) {
+      throw new Error(`SourceForge project "${slug}" not found (HTTP ${metaRes.status}).`);
+    }
+
+    const data: any = await metaRes.json();
+    const categories: string[] = [];
+    if (data?.categories && typeof data.categories === "object") {
+      for (const group of Object.values(data.categories)) {
+        if (Array.isArray(group)) {
+          for (const item of group as any[]) {
+            if (item?.fullname) categories.push(String(item.fullname));
+          }
+        }
+      }
+    }
+
+    const rawDesc = String(data?.short_description || data?.summary || "").replace(/\r?\n+/g, " ").trim();
+    const safeHomepage =
+      typeof data?.external_homepage === "string" && /^https?:\/\//i.test(data.external_homepage)
+        ? data.external_homepage
+        : null;
+
+    return {
+      shortname: String(data?.shortname || slug),
+      name: String(data?.name || slug),
+      url: `https://sourceforge.net/projects/${encodeURIComponent(slug)}/`,
+      filesUrl: `https://sourceforge.net/projects/${encodeURIComponent(slug)}/files/`,
+      homepage: safeHomepage,
+      summary: rawDesc.slice(0, 260) || "Open-source project hosted on SourceForge.",
+      createdAt: data?.creation_date ? String(data.creation_date) : null,
+      categories: categories.slice(0, 5),
+      downloads30d,
+      dbSupport: metaHint?.dbSupport || "Windows / Cross-Platform",
+      bridgeTab: metaHint?.bridgeTab,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+let cachedSfCatalog: { expiresAt: number; items: SourceForgeProjectInfo[] } | null = null;
+
+export async function fetchSourceForgeErpCatalog(): Promise<{
+  directoryUrl: string;
+  projects: SourceForgeProjectInfo[];
+  fetchedAt: string;
+}> {
+  const directoryUrl = "https://sourceforge.net/directory/windows/?q=oracle%20apex%20erp";
+  if (cachedSfCatalog && cachedSfCatalog.expiresAt > Date.now()) {
+    return {
+      directoryUrl,
+      projects: cachedSfCatalog.items,
+      fetchedAt: new Date(cachedSfCatalog.expiresAt - 10 * 60 * 1000).toISOString(),
+    };
+  }
+
+  const settled = await Promise.allSettled(
+    SOURCEFORGE_CURATED_SLUGS.map((entry) =>
+      inspectSourceForgeProject(entry.slug, {
+        dbSupport: entry.dbSupport,
+        bridgeTab: entry.bridgeTab,
+      })
+    )
+  );
+
+  const items = settled
+    .filter((r): r is PromiseFulfilledResult<SourceForgeProjectInfo> => r.status === "fulfilled")
+    .map((r) => r.value);
+
+  cachedSfCatalog = {
+    expiresAt: Date.now() + 10 * 60 * 1000,
+    items,
+  };
+
+  return {
+    directoryUrl,
+    projects: items,
+    fetchedAt: new Date().toISOString(),
+  };
+}
+
+export async function searchOpenSourceApexErpRepos(rawQuery: string): Promise<{
+  query: string;
+  totalCount: number;
+  items: OpenSourceApexRepo[];
+}> {
+  const cleanQuery = String(rawQuery || "oracle apex erp").trim().slice(0, 100) || "oracle apex erp";
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 9000);
+
+  try {
+    const res = await fetch(
+      `https://api.github.com/search/repositories?q=${encodeURIComponent(cleanQuery)}&sort=stars&order=desc&per_page=12`,
+      {
+        headers: {
+          Accept: "application/vnd.github+json",
+          "User-Agent": "WashERP-OpenHub/1.0",
+        },
+        signal: controller.signal,
+      }
+    );
+
+    if (!res.ok) {
+      throw new Error(`Open-source repository search returned HTTP ${res.status}.`);
+    }
+
+    const data: any = await res.json();
+    const rawItems = Array.isArray(data?.items) ? data.items : [];
+    const items: OpenSourceApexRepo[] = rawItems.map((repo: any) => ({
+      id: Number(repo.id) || 0,
+      fullName: String(repo.full_name || ""),
+      name: String(repo.name || ""),
+      url: /^https:\/\//i.test(String(repo.html_url || "")) ? String(repo.html_url) : "https://github.com",
+      description: String(repo.description || "Open-source Oracle APEX / ERP repository.").slice(0, 220),
+      stars: Number(repo.stargazers_count) || 0,
+      forks: Number(repo.forks_count) || 0,
+      language: String(repo.language || "PL/SQL / SQL"),
+      license: String(repo.license?.spdx_id || repo.license?.name || "Open Source"),
+      updatedAt: String(repo.updated_at || ""),
+      topics: Array.isArray(repo.topics) ? repo.topics.slice(0, 4).map(String) : [],
+    }));
+
+    return {
+      query: cleanQuery,
+      totalCount: Number(data?.total_count) || items.length,
+      items,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+

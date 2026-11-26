@@ -5,6 +5,7 @@ const routeImporters: Record<string, () => Promise<unknown>> = {
   "/": () => import("../pages/IndustrialErpSuite"),
   "/login": () => import("../pages/Login"),
   "/order-booking": () => import("../pages/OrderBookingFlow"),
+  "/report-register": () => import("../pages/ReportRegister"),
   "/flow-architecture": () => import("../pages/ErpFlowArchitecture"),
   "/wash-dashboard": () => import("../pages/Dashboard"),
   "/wash-floor-live": () => import("../pages/WashFloorLive"),

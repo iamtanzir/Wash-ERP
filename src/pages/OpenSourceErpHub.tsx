@@ -23,8 +23,9 @@ import { toast } from "sonner";
 import { api } from "../lib/api";
 import { cn } from "../lib/utils";
 import { useAuth } from "../contexts/AuthContext";
+import SourceForgeApexDirectory from "../components/SourceForgeApexDirectory";
 
-type HubTab = "apex" | "freesql" | "hands-on" | "odoo" | "erpnext" | "dolibarr" | "docker";
+type HubTab = "apex" | "freesql" | "hands-on" | "odoo" | "erpnext" | "dolibarr" | "onfinity" | "docker";
 
 const ERP_COMPARISON = [
   {
@@ -53,6 +54,15 @@ const ERP_COMPARISON = [
     buyerModel: "thirdparties",
     orderModel: "mos / orders",
     ram: "512 MB RAM",
+  },
+  {
+    name: "Onfinity / VAFramework 4.X",
+    license: "Open Source (GitHub)",
+    protocol: "AD REST API (/api/*)",
+    rmgModules: "Application Dictionary, MRP/BOM, Production Planning, DMS, Multi-Tenant ERP/CRM",
+    buyerModel: "C_BPartner",
+    orderModel: "C_Order / PP_Order",
+    ram: "4 GB RAM (.NET + PG)",
   },
   {
     name: "Oracle APEX (24.1)",
@@ -108,7 +118,7 @@ export default function OpenSourceErpHub() {
   const [busyQuickSql, setBusyQuickSql] = useState(false);
 
   // Hands-On Practice Lab State
-  const [labPlatform, setLabPlatform] = useState<"odoo" | "erpnext" | "dolibarr">("odoo");
+  const [labPlatform, setLabPlatform] = useState<"odoo" | "erpnext" | "dolibarr" | "onfinity">("odoo");
   const [labAction, setLabAction] = useState<"create_buyer" | "create_work_order" | "create_chemical_po">(
     "create_work_order"
   );
@@ -156,6 +166,20 @@ export default function OpenSourceErpHub() {
   const [dolibarrResource, setDolibarrResource] = useState("thirdparties");
   const [busyDolibarr, setBusyDolibarr] = useState(false);
 
+  // Onfinity / VIENNA Advantage (VAFramework 4.X) State
+  const [onfinityForm, setOnfinityForm] = useState({
+    url: "http://localhost:8085",
+    username: "SuperUser",
+    password: "",
+    apiToken: "",
+    clientId: "1000000",
+    orgId: "0",
+    roleId: "",
+  });
+  const [onfinityMeta, setOnfinityMeta] = useState<any>(null);
+  const [onfinityResource, setOnfinityResource] = useState("C_BPartner");
+  const [busyOnfinity, setBusyOnfinity] = useState(false);
+
   // Pulled records preview
   const [pulledPreview, setPulledPreview] = useState<{ source: string; records: Record<string, any>[] } | null>(
     null
@@ -201,6 +225,17 @@ export default function OpenSourceErpHub() {
           url: cfg.dolibarr.url || prev.url,
         }));
         setDolibarrMeta(cfg.dolibarr);
+      }
+      if (cfg?.onfinity) {
+        setOnfinityForm((prev) => ({
+          ...prev,
+          url: cfg.onfinity.url || prev.url,
+          username: cfg.onfinity.username || prev.username,
+          clientId: cfg.onfinity.clientId || prev.clientId,
+          orgId: cfg.onfinity.orgId || prev.orgId,
+          roleId: cfg.onfinity.roleId || prev.roleId,
+        }));
+        setOnfinityMeta(cfg.onfinity);
       }
       if (Array.isArray(cfg?.labRuns)) {
         setLabRuns(cfg.labRuns);
@@ -447,6 +482,46 @@ export default function OpenSourceErpHub() {
     }
   };
 
+  // Onfinity / VIENNA Advantage (VAFramework 4.X) Handlers
+  const handleConnectOnfinity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusyOnfinity(true);
+    try {
+      const res = await api.connectOnfinity(onfinityForm);
+      toast.success(res.message || "Connected to Onfinity / VAFramework 4.X");
+      loadConfigs();
+    } catch (err: any) {
+      toast.error(err?.message || "Onfinity connection failed");
+    } finally {
+      setBusyOnfinity(false);
+    }
+  };
+
+  const handlePushOnfinity = async () => {
+    setBusyOnfinity(true);
+    try {
+      const res = await api.pushOnfinityBuyers();
+      toast.success(res.message || "Buyers synced to Onfinity C_BPartner");
+    } catch (err: any) {
+      toast.error(err?.message || "Onfinity buyer sync failed");
+    } finally {
+      setBusyOnfinity(false);
+    }
+  };
+
+  const handlePullOnfinity = async () => {
+    setBusyOnfinity(true);
+    try {
+      const res = await api.pullOnfinityResource(onfinityResource);
+      toast.success(res.message);
+      setPulledPreview({ source: `Onfinity VA 4.X · ${onfinityResource}`, records: res.records || [] });
+    } catch (err: any) {
+      toast.error(err?.message || "Onfinity AD pull failed");
+    } finally {
+      setBusyOnfinity(false);
+    }
+  };
+
   // Oracle FreeSQL Handlers
   const handleConnectFreeSql = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -546,10 +621,11 @@ export default function OpenSourceErpHub() {
   const navTabs: { id: HubTab; label: string; sub: string }[] = [
     { id: "apex", label: "Oracle APEX", sub: "APEX & ORDS Bridge" },
     { id: "freesql", label: "Oracle FreeSQL", sub: "SQL*Net · PL/SQL · QuickSQL" },
-    { id: "hands-on", label: "Hands-On ERP Lab", sub: "Odoo · ERPNext · Dolibarr" },
+    { id: "hands-on", label: "Hands-On ERP Lab", sub: "Odoo · ERPNext · Dolibarr · Onfinity" },
     { id: "odoo", label: "Odoo Connector", sub: "JSON-RPC 2.0" },
     { id: "erpnext", label: "ERPNext Connector", sub: "Frappe REST" },
     { id: "dolibarr", label: "Dolibarr Connector", sub: "DOLAPIKEY REST" },
+    { id: "onfinity", label: "Onfinity / VA 4.X", sub: "VAFramework AD REST" },
     { id: "docker", label: "Self-Host Docker", sub: "Local Practice Stacks" },
   ];
 
@@ -630,7 +706,7 @@ export default function OpenSourceErpHub() {
       </div>
 
       {/* Interactive Segmented Tab Bar */}
-      <div className="bg-slate-100 p-1 rounded-xl grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1">
+      <div className="bg-slate-100 p-1 rounded-xl grid grid-cols-2 sm:grid-cols-4 gap-1">
         {navTabs.map((t) => {
           const active = activeTab === t.id;
           return (
@@ -906,6 +982,8 @@ export default function OpenSourceErpHub() {
               </div>
             </div>
           )}
+          {/* SourceForge Open-Source ERP Directory & Oracle APEX OSS Finder */}
+          <SourceForgeApexDirectory onSwitchTab={setActiveTab} />
         </div>
       )}
 
@@ -1322,12 +1400,13 @@ export default function OpenSourceErpHub() {
                 <label className="block text-xs font-semibold text-slate-700">
                   1. Choose Open-Source ERP Architecture
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {(
                     [
                       { id: "odoo", label: "Odoo 18", proto: "JSON-RPC 2.0" },
                       { id: "erpnext", label: "ERPNext v15", proto: "Frappe REST" },
                       { id: "dolibarr", label: "Dolibarr 20", proto: "REST DOLAPIKEY" },
+                      { id: "onfinity", label: "Onfinity VA 4.X", proto: "AD REST API" },
                     ] as const
                   ).map((p) => (
                     <button
@@ -1914,7 +1993,256 @@ export default function OpenSourceErpHub() {
         </div>
       )}
 
-      {/* TAB 6: SELF-HOSTED DOCKER HANDS-ON STACKS */}
+      {/* TAB 6: ONFINITY / VIENNA ADVANTAGE (VAFRAMEWORK 4.X) CONNECTOR */}
+      {activeTab === "onfinity" && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <form onSubmit={handleConnectOnfinity} className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">Onfinity / VAFramework 4.X REST API</h2>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Connect to self-hosted Onfinity ERP &amp; CRM (VIENNA Advantage 4.X) Application Dictionary endpoints.
+                  </p>
+                </div>
+                <span className="text-xs font-mono font-semibold text-slate-700 shrink-0">
+                  {onfinityMeta?.configured
+                    ? `Connected · ${onfinityMeta.frameworkVersion || "VA 4.X"}`
+                    : "Not connected"}
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Onfinity / VA Base URL</label>
+                  <input
+                    type="text"
+                    required
+                    value={onfinityForm.url}
+                    onChange={(e) => setOnfinityForm({ ...onfinityForm, url: e.target.value })}
+                    placeholder="https://erp.yourcompany.com or http://localhost:8085"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    API Bearer Token <span className="font-normal text-slate-500">(recommended, or use Username/Password below)</span>
+                  </label>
+                  <input
+                    type="password"
+                    value={onfinityForm.apiToken}
+                    onChange={(e) => setOnfinityForm({ ...onfinityForm, apiToken: e.target.value })}
+                    placeholder={onfinityMeta?.hasApiToken ? "Saved token on server (leave blank to reuse)" : "VAFramework Bearer / JWT Token"}
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-900"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Username</label>
+                    <input
+                      type="text"
+                      value={onfinityForm.username}
+                      onChange={(e) => setOnfinityForm({ ...onfinityForm, username: e.target.value })}
+                      placeholder="SuperUser"
+                      className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+                    <input
+                      type="password"
+                      value={onfinityForm.password}
+                      onChange={(e) => setOnfinityForm({ ...onfinityForm, password: e.target.value })}
+                      placeholder={onfinityMeta?.hasPassword ? "Saved on server" : "Password"}
+                      className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-900"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">AD_Client_ID</label>
+                    <input
+                      type="text"
+                      value={onfinityForm.clientId}
+                      onChange={(e) => setOnfinityForm({ ...onfinityForm, clientId: e.target.value })}
+                      placeholder="1000000"
+                      className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">AD_Org_ID</label>
+                    <input
+                      type="text"
+                      value={onfinityForm.orgId}
+                      onChange={(e) => setOnfinityForm({ ...onfinityForm, orgId: e.target.value })}
+                      placeholder="0"
+                      className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">AD_Role_ID</label>
+                    <input
+                      type="text"
+                      value={onfinityForm.roleId}
+                      onChange={(e) => setOnfinityForm({ ...onfinityForm, roleId: e.target.value })}
+                      placeholder="Optional"
+                      className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-900"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={busyOnfinity}
+                className="w-full bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white text-xs font-semibold py-2.5 rounded-lg cursor-pointer"
+              >
+                {busyOnfinity ? "Testing Onfinity VAFramework REST..." : "Test & Save Onfinity Connection"}
+              </button>
+            </form>
+
+            <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">Application Dictionary (AD) Sync</h2>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Push RMG buyers as Business Partners (<code className="font-mono">C_BPartner</code>) or pull live VAFramework 4.X tables directly into your ERP.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handlePushOnfinity}
+                disabled={busyOnfinity}
+                className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white text-xs font-semibold py-2.5 rounded-lg cursor-pointer"
+              >
+                Push ERP SYSTEM Buyers → Onfinity (/api/C_BPartner)
+              </button>
+
+              <div className="border-t border-slate-200 pt-4 space-y-2.5">
+                <label className="block text-xs font-semibold text-slate-700">Pull Onfinity / VAFramework AD Table</label>
+                <div className="flex gap-2">
+                  <select
+                    value={onfinityResource}
+                    onChange={(e) => setOnfinityResource(e.target.value)}
+                    className="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono text-slate-900"
+                  >
+                    <option value="C_BPartner">C_BPartner (Buyers &amp; Vendors)</option>
+                    <option value="M_Product">M_Product (Fabrics, Styles &amp; Chemicals)</option>
+                    <option value="C_Order">C_Order (Sales &amp; Purchase Orders)</option>
+                    <option value="PP_Order">PP_Order (Manufacturing / Wash Orders)</option>
+                    <option value="M_InOut">M_InOut (Material Receipts &amp; Shipments)</option>
+                    <option value="AD_Workflow">AD_Workflow (Approval Workflows)</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={handlePullOnfinity}
+                    disabled={busyOnfinity}
+                    className="bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-300 text-white text-xs font-semibold px-4 py-2 rounded-lg cursor-pointer"
+                  >
+                    Pull Records
+                  </button>
+                </div>
+              </div>
+
+              <div className="border-t border-slate-200 pt-4 space-y-2">
+                <div className="text-xs font-bold text-slate-800">Official VAFramework 4.X GitHub Clone</div>
+                <div className="bg-slate-900 text-emerald-300 font-mono text-[11px] rounded-lg p-3 flex items-center justify-between gap-2">
+                  <span className="truncate">
+                    git clone https://github.com/VIENNA-Advantage-ERP-CRM/official-VAFramework-ERP-CRM-4.X.git
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyText(
+                        "git clone https://github.com/VIENNA-Advantage-ERP-CRM/official-VAFramework-ERP-CRM-4.X.git",
+                        "onfinity-clone"
+                      )
+                    }
+                    className="text-slate-300 hover:text-white shrink-0 cursor-pointer"
+                    title="Copy git clone command"
+                  >
+                    {copiedKey === "onfinity-clone" ? <Check size={13} /> : <Copy size={13} />}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* VAFramework 4.X Core Architecture & Official Links */}
+          <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-slate-200 pb-4">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Onfinity ERP &amp; CRM — Official VAFramework 4.X Architecture
+                </h3>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  C# / .NET + HTML5 metadata-driven open-source ERP framework with PostgreSQL / Oracle database support.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href="https://github.com/VIENNA-Advantage-ERP-CRM/official-VAFramework-ERP-CRM-4.X"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3 py-2 rounded-lg"
+                >
+                  <span>GitHub VAFramework 4.X</span>
+                  <ExternalLink size={12} />
+                </a>
+                <a
+                  href="https://onfinity.io/installation-packages.php"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-2 rounded-lg"
+                >
+                  <span>Installation Packages</span>
+                  <ExternalLink size={12} />
+                </a>
+                <a
+                  href="https://onfinity.io/open-source-erp.php"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-300 text-xs font-semibold px-3 py-2 rounded-lg"
+                >
+                  <span>Onfinity Open Source</span>
+                  <ExternalLink size={12} />
+                </a>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+              {[
+                {
+                  title: "Application Dictionary (AD)",
+                  desc: "Metadata-driven tables, windows, tabs, and fields — automatically exposed over REST API without hand-coding CRUD.",
+                },
+                {
+                  title: "Production & MRP Planning",
+                  desc: "Resource scheduling, BOM routing, work orders (PP_Order), and capacity tracking paired with our Resource Schedule Gantt.",
+                },
+                {
+                  title: "Workflow & DMS Engine",
+                  desc: "Built-in multi-stage document approvals (AD_Workflow) and Document Management System for buyer POs & lab dips.",
+                },
+                {
+                  title: "Multi-Tenant Core",
+                  desc: "Client (AD_Client_ID) and Organization (AD_Org_ID) isolation across factories, wash units, and sub-factories.",
+                },
+              ].map((card) => (
+                <div key={card.title} className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 space-y-1">
+                  <div className="text-xs font-bold text-slate-900">{card.title}</div>
+                  <p className="text-[11px] text-slate-600 leading-relaxed">{card.desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 7: SELF-HOSTED DOCKER HANDS-ON STACKS */}
       {activeTab === "docker" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {(
@@ -1925,6 +2253,13 @@ export default function OpenSourceErpHub() {
                 port: "container-registry.oracle.com/database/free:latest · Port 1521/FREEPDB1",
                 cmd: "docker compose -f docker-compose.oracle-free.yml up -d",
                 note: "Official Oracle Container Registry image (Free Tier: 2 CPUs, 2 GB RAM, 12 GB storage). Connects directly in the Oracle FreeSQL tab.",
+              },
+              {
+                stack: "onfinity",
+                title: "Onfinity / VAFramework 4.X (PostgreSQL Base)",
+                port: "PostgreSQL 16 (Port 5432) + GitHub official-VAFramework-ERP-CRM-4.X",
+                cmd: "docker compose -f docker-compose.onfinity.yml up -d",
+                note: "Spins up PostgreSQL 16 for VAFramework 4.X database restore alongside the official GitHub repo and Onfinity installation packages.",
               },
               {
                 stack: "odoo",

@@ -26,6 +26,7 @@ import {
 import { toast } from 'sonner';
 import D3OrderFlowGraph from '../components/D3OrderFlowGraph';
 import ErpAiChatWidget from '../components/ErpAiChatWidget';
+import ResourceScheduleGantt from '../components/ResourceScheduleGantt';
 
 interface MpsItem {
   order_id: string;
@@ -224,7 +225,7 @@ export default function ProactivePlan() {
   });
 
   // Navigation & Filter States
-  const [activeTab, setActiveTab] = useState<'flow' | 'tna' | 'shipment' | 'mps' | 'capacity' | 'simulate'>('flow');
+  const [activeTab, setActiveTab] = useState<'schedule' | 'flow' | 'tna' | 'shipment' | 'mps' | 'capacity' | 'simulate'>('schedule');
   const [selectedBuyerFilter, setSelectedBuyerFilter] = useState<string>('all');
   const [selectedRiskFilter, setSelectedRiskFilter] = useState<string>('all');
   const [shipmentStatusFilter, setShipmentStatusFilter] = useState<string>('all');
@@ -822,6 +823,7 @@ export default function ProactivePlan() {
       <div className="flex flex-wrap items-center justify-between border-b border-slate-200 gap-2">
         <div className="flex flex-wrap items-center gap-1">
           {[
+            { id: 'schedule' as const, label: 'Resource Schedule', icon: Layers },
             { id: 'flow' as const, label: 'Order Flow Graph', icon: Network },
             { id: 'tna' as const, label: `TNA Calendar (${calendarMeta.daysInMonth}d)`, icon: Calendar },
             { id: 'shipment' as const, label: 'Shipment Follow-Up', icon: Truck },
@@ -871,6 +873,23 @@ export default function ProactivePlan() {
         </div>
       ) : (
         <div>
+          {/* TAB 0: INTERACTIVE RESOURCE SCHEDULE GANTT BOARD */}
+          {activeTab === 'schedule' && (
+            <ResourceScheduleGantt
+              orders={unifiedOrders.map((o) => ({
+                id: o.id,
+                orderRef: o.orderRef,
+                buyer: o.buyer,
+                styleNo: o.styleNo,
+                orderQty: o.orderQty,
+                washType: o.washType,
+                unit: o.unit,
+                shipDate: o.shipDate,
+                status: o.status,
+              }))}
+            />
+          )}
+
           {/* TAB 1: LIVE ORDER FLOW DIRECTED GRAPH (Moved from Wash Dashboard to Planning Dept) */}
           {activeTab === 'flow' && (
             <div className="space-y-4">

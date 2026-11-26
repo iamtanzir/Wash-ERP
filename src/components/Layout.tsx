@@ -124,6 +124,7 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
   core: [
     { name: "ORDER BOOKING (13-STAGE)", href: "/order-booking", icon: ShoppingBag, desc: "Order Booking & Master ERP", module: "core" },
     { name: "PLANNING & TNA", href: "/proactive-plan", icon: Calendar, desc: "Order Flow, 30/31d TNA & Shipment Follow-Up", module: "core" },
+    { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "Fabric, Production, Wash, Sewing NPT/HP/EOD & Logistics", module: "core" },
     { name: "CORE UNIT HUB", href: "/erp-suite/core", icon: Building2, desc: "Core & Shared Modules", module: "core" },
     { name: "MASTER DATA", href: "/erp-suite/core?sub=core-master-data", icon: Database, desc: "Company, Branch, Item & Supplier registry", module: "core" },
     { name: "HR & PAYROLL", href: "/erp-suite/core?sub=core-hr", icon: Users, desc: "Headcount, attendance & payroll", module: "core" },
@@ -136,6 +137,7 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
   textile: [
     { name: "ORDER MASTER FLOW", href: "/order-booking", icon: ShoppingBag, desc: "Yarn, Knitting, Dyeing & Fabric Store", module: "textile" },
     { name: "PLANNING & TNA", href: "/proactive-plan", icon: Calendar, desc: "Order Flow, 30/31d TNA & Shipment Follow-Up", module: "textile" },
+    { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "Fabric Receive, Dyeing & Subcontract Reports", module: "textile" },
     { name: "TEXTILE UNIT HUB", href: "/erp-suite/textile", icon: Layers, desc: "Textile operations & fabric handoffs", module: "textile" },
     { name: "YARN STORE", href: "/erp-suite/textile?sub=textile-yarn-store", icon: Database, desc: "Lot-wise yarn stock ledger", module: "textile" },
     { name: "KNITTING / WEAVING", href: "/erp-suite/textile?sub=textile-knitting", icon: Activity, desc: "Machine runs & greige roll logs", module: "textile" },
@@ -148,6 +150,7 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
   garments: [
     { name: "ORDER BOOKING & FLOW", href: "/order-booking", icon: ShoppingBag, desc: "Cutting, Input/Trims, Sewing & Finishing", module: "garments" },
     { name: "PLANNING & TNA", href: "/proactive-plan", icon: Calendar, desc: "Order Flow, 30/31d TNA & Shipment Follow-Up", module: "garments" },
+    { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "Sewing Efficiency (NPT/HP/EOD), Cutting, Input & Poly", module: "garments" },
     { name: "GARMENTS UNIT HUB", href: "/erp-suite/garments", icon: Scissors, desc: "Garments production workbench", module: "garments" },
     { name: "CUTTING SECTION", href: "/erp-suite/garments?sub=garments-cutting", icon: Scissors, desc: "Marker efficiency & bundle tickets", module: "garments" },
     { name: "SEWING LINE", href: "/erp-suite/garments?sub=garments-sewing", icon: Activity, desc: "Hourly sewing output & line balancing", module: "garments" },
@@ -160,6 +163,7 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
   "print-emb": [
     { name: "ORDER MASTER FLOW", href: "/order-booking", icon: ShoppingBag, desc: "Fabric, Panel & Garment Print/Emb routing", module: "print-emb" },
     { name: "PLANNING & TNA", href: "/proactive-plan", icon: Calendar, desc: "Order Flow, 30/31d TNA & Shipment Follow-Up", module: "print-emb" },
+    { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "Print/Emb, Subcontract & Reverse Return Reports", module: "print-emb" },
     { name: "PRINT & EMB HUB", href: "/erp-suite/print-emb", icon: Palette, desc: "Print & Embroidery workbench", module: "print-emb" },
     { name: "PRINT DESIGN & CAD", href: "/erp-suite/print-emb?sub=print-cad", icon: SlidersHorizontal, desc: "Color separations & buyer strike-offs", module: "print-emb" },
     { name: "SCREEN / DIGITAL PRINT", href: "/erp-suite/print-emb?sub=print-screen-digital", icon: Layers, desc: "Carousel print runs & Wash handoffs", module: "print-emb" },
@@ -169,6 +173,7 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
   wash: [
     { name: "ORDER MASTER FLOW", href: "/order-booking", icon: ShoppingBag, desc: "Garment Wash Unit routing & stages", module: "wash" },
     { name: "PLANNING & TNA", href: "/proactive-plan", icon: Calendar, desc: "Order Flow, 30/31d TNA & Shipment Follow-Up", module: "wash" },
+    { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "Wash Recv/Deliv/Bal, Rework & Production Register", module: "wash" },
     { name: "WASH UNIT HUB", href: "/erp-suite/wash", icon: WashingMachine, desc: "Wash Recipe, Batch Process, Chemical Store & QC", module: "wash" },
     { name: "WASH DASHBOARD", href: "/wash-dashboard", icon: LayoutDashboard, desc: "Live wash KPIs, charts & order overview", module: "wash" },
     { name: "WASH FLOOR LIVE TV", href: "/wash-floor-live", icon: Tv, desc: "Full-screen factory TV live floor monitor", module: "wash" },
@@ -183,12 +188,14 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
   logistics: [
     { name: "ORDER MASTER FLOW", href: "/order-booking", icon: ShoppingBag, desc: "Final Shipment & Closing stages", module: "logistics" },
     { name: "PLANNING & TNA", href: "/proactive-plan", icon: Calendar, desc: "Order Flow, 30/31d TNA & Shipment Follow-Up", module: "logistics" },
+    { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "Carton, Packing & Shipment Register", module: "logistics" },
     { name: "LOGISTICS & EXPORT HUB", href: "/erp-suite/logistics", icon: Truck, desc: "Finished Goods Intake, Packing Lists, LC & Containers", module: "logistics" },
     { name: "ERP TOOLS", href: "/erp-tools", icon: Calculator, desc: "CBM, carton & export calculators", module: "logistics" },
   ],
   shared: [
     { name: "ORDER BOOKING", href: "/order-booking", icon: ShoppingBag, desc: "Order Booking & Master ERP", module: "shared" },
     { name: "PLANNING & TNA", href: "/proactive-plan", icon: Calendar, desc: "Order Flow, 30/31d TNA & Shipment Follow-Up", module: "shared" },
+    { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "All-Factory 12-Report Register & Sewing Efficiency", module: "shared" },
     { name: "WORKFLOW ENGINE", href: "/erp-suite/shared?sub=shared-workflow", icon: GitBranch, desc: "Cross-unit approval queue", module: "shared" },
     { name: "AUDIT & NOTIFICATION", href: "/erp-suite/shared?sub=shared-audit", icon: ClipboardCheck, desc: "Stock, Cost & Handoff audit trail", module: "shared" },
     { name: "REPORT ENGINE", href: "/erp-suite/shared?sub=shared-reports", icon: FileText, desc: "Consolidated KPI rollup & CSV export", module: "shared" },
@@ -423,6 +430,7 @@ export default function Layout() {
       case "/wash-rejection": return "Wash Rejection";
       case "/hm-tod": return "Working Matrix";
       case "/proactive-plan": return "Planning & TNA";
+      case "/report-register": return "Report Register";
       case "/iot-tracking": return "IoT Tracking";
       case "/erp-tools": return "ERP Tools";
       case "/order-booking": return "Order Booking";
@@ -555,6 +563,21 @@ export default function Layout() {
               >
                 <ShoppingBag className="h-4 w-4 shrink-0" />
                 <span className="text-xs tracking-wide">ORDER BOOKING (13-STAGE)</span>
+              </Link>
+
+              <Link
+                to="/report-register"
+                onClick={closeSidebarOnMobile}
+                onMouseEnter={() => prefetchRoute("/report-register")}
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2 rounded-xl transition-all whitespace-nowrap border",
+                  location.pathname === "/report-register"
+                    ? "bg-blue-600 border-blue-400/60 text-white font-bold"
+                    : "border-transparent text-slate-300/85 hover:bg-slate-800/90 hover:text-white font-semibold"
+                )}
+              >
+                <FileText className="h-4 w-4 shrink-0" />
+                <span className="text-xs tracking-wide">REPORT REGISTER</span>
               </Link>
 
               <Link

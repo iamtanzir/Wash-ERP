@@ -40,6 +40,13 @@ import {
 } from "../src/server/dynamicRoutingEngine.js";
 import type { DiagramPresetId } from "../src/erp-root/routingTypes.js";
 import {
+  createTransferLogEntry,
+  receiveTransferLogEntry,
+  computeTransferLogSummary,
+  buildGlobalOrderTracker,
+  type TransferLogRecord,
+} from "../src/server/transferLogService.js";
+import {
   collectModuleFilteredAccessBackup,
   buildAccessXmlPackage,
   buildAccessSqlScript,
@@ -96,6 +103,11 @@ import {
   createOpenRemoteAsset,
   syncExternalOpenRemoteManager,
 } from "../src/server/openRemoteIot.js";
+import {
+  buildReportRegisterData,
+  createSewingLineLog,
+  deleteSewingLineLog,
+} from "../src/server/reportRegisterEngine.js";
 
 export interface Env {
   DB: D1Database;
@@ -1613,6 +1625,104 @@ app.patch("/api/rdb/orders/:orderId/jobs/:jobId/flags", requireAuth, async (c) =
   }
 });
 
+// Transfer_Log Service & Global Order Tracker (Cloudflare D1 Edge Parity)
+app.get("/api/transfer-logs", requireAuth, async (c) => {
+  const db = c.get("db");
+  const rawLogs = (await db.getDocs("transfer_logs").catch(() => [])) as TransferLogRecord[];
+  const { logs, summary } = computeTransferLogSummary(Array.isArray(rawLogs) ? rawLogs : []);
+  const orderIdQ = String(c.req.query("orderId") || "").trim().toLowerCase();
+  const orderNoQ = String(c.req.query("orderNo") || "").trim().toLowerCase();
+  const stageQ = String(c.req.query("stage") || "").trim().toLowerCase();
+  const statusQ = String(c.req.query("status") || "").trim().toLowerCase();
+
+  const filtered = logs.filter((l) => {
+    if (orderIdQ && l.orderId.toLowerCase() !== orderIdQ) return false;
+    if (orderNoQ && l.orderNo.toLowerCase() !== orderNoQ) return false;
+    if (stageQ && l.fromStage !== stageQ && l.toStage !== stageQ) return false;
+    if (statusQ && l.status.toLowerCase() !== statusQ) return false;
+    return true;
+  });
+
+  return c.json({ logs: filtered, summary });
+});
+
+app.post("/api/transfer-logs", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (String(user?.role || "viewer").toLowerCase() === "viewer") {
+    return c.json({ error: "Read-only viewers cannot issue transfer lots." }, 403);
+  }
+  try {
+    const db = c.get("db");
+    const body = await c.req.json().catch(() => ({}));
+    const existing = (await db.getDocs("transfer_logs").catch(() => [])) as TransferLogRecord[];
+    const entry = createTransferLogEntry(body, Array.isArray(existing) ? existing : [], user.username || "operator");
+    await db.setDoc("transfer_logs", entry.id, entry);
+    return c.json(
+      {
+        success: true,
+        log: entry,
+        message: `Issued ${entry.lotNo} (${entry.sentQty} ${entry.uom}: ${entry.fromStage.toUpperCase()} -> ${entry.toStage.toUpperCase()})`,
+      },
+      201
+    );
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to create Transfer_Log entry" }, 400);
+  }
+});
+
+app.patch("/api/transfer-logs/:id/receive", requireAuth, async (c) => {
+  const user = c.get("user");
+  if (String(user?.role || "viewer").toLowerCase() === "viewer") {
+    return c.json({ error: "Read-only viewers cannot receive transfer lots." }, 403);
+  }
+  try {
+    const db = c.get("db");
+    const id = String(c.req.param("id") || "").trim();
+    const existing = (await db.getDoc("transfer_logs", id).catch(() => null)) as TransferLogRecord | null;
+    if (!existing) {
+      return c.json({ error: "Transfer_Log entry not found" }, 404);
+    }
+    const body = await c.req.json().catch(() => ({}));
+    const updated = receiveTransferLogEntry(existing, body, user.username || "operator");
+    await db.setDoc("transfer_logs", updated.id, updated);
+    return c.json({
+      success: true,
+      log: updated,
+      message: `Received ${Number(body?.receiveQty || 0)} ${updated.uom} for ${updated.lotNo} (${updated.status})`,
+    });
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to receive Transfer_Log lot" }, 400);
+  }
+});
+
+app.delete("/api/transfer-logs/:id", requireAuth, async (c) => {
+  const role = String(c.get("user")?.role || "viewer").toLowerCase();
+  if (!["super_admin", "admin", "manager", "md", "module_admin"].includes(role)) {
+    return c.json({ error: "Admin or Manager role required to delete Transfer_Log records." }, 403);
+  }
+  const id = String(c.req.param("id") || "").trim();
+  if (!id) return c.json({ error: "Transfer log ID is required" }, 400);
+  await c.get("db").deleteDoc("transfer_logs", id);
+  return c.json({ success: true });
+});
+
+app.get("/api/global-order-tracker", requireAuth, async (c) => {
+  const db = c.get("db");
+  const [erpOrders, masterOrders, transferLogs, dailyLogs] = await Promise.all([
+    db.getDocs("erp_orders").catch(() => []),
+    db.getDocs("master_erp_orders").catch(() => []),
+    db.getDocs("transfer_logs").catch(() => []),
+    db.getDocs("daily_logs").catch(() => []),
+  ]);
+  const data = buildGlobalOrderTracker(
+    Array.isArray(erpOrders) ? erpOrders : [],
+    Array.isArray(masterOrders) ? masterOrders : [],
+    Array.isArray(transferLogs) ? (transferLogs as TransferLogRecord[]) : [],
+    Array.isArray(dailyLogs) ? dailyLogs : []
+  );
+  return c.json(data);
+});
+
 app.get("/api/wash-rejections", requireAuth, async (c) => {
   const denied = await enforceWorkerModuleAccess(c, "wash", "read");
   if (denied) return denied;
@@ -1730,6 +1840,47 @@ app.get("/api/planning/overview", requireAuth, async (c) => {
     });
   } catch (err: any) {
     return c.json({ error: err?.message || "Failed to load planning overview" }, 500);
+  }
+});
+
+// Enterprise RMG Report Register (Worker parity)
+app.get("/api/report-register", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ALL_MASTER_FLOW_UNITS, "read");
+  if (denied) return denied;
+  try {
+    const data = await buildReportRegisterData(c.get("db"), {
+      from: c.req.query("from"),
+      to: c.req.query("to"),
+      buyer: c.req.query("buyer"),
+      unit: c.req.query("unit"),
+    });
+    return c.json(data);
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to load report register" }, 500);
+  }
+});
+
+app.post("/api/report-register/sewing-log", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ["garments", "core", "shared"], "write");
+  if (denied) return denied;
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    const user: any = c.get("user");
+    const created = await createSewingLineLog(c.get("db"), body, String(user?.username || "operator"));
+    return c.json(created, 201);
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to save sewing line log" }, 400);
+  }
+});
+
+app.delete("/api/report-register/sewing-log/:id", requireAuth, async (c) => {
+  const denied = await enforceWorkerModuleAccess(c, ["garments", "core", "shared"], "delete");
+  if (denied) return denied;
+  try {
+    await deleteSewingLineLog(c.get("db"), c.req.param("id"));
+    return c.json({ success: true });
+  } catch (err: any) {
+    return c.json({ error: err?.message || "Failed to delete sewing line log" }, 400);
   }
 });
 

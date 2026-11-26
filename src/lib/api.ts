@@ -666,6 +666,32 @@ export const api = {
     });
   },
 
+  async connectOnfinity(payload: {
+    url: string;
+    username?: string;
+    password?: string;
+    apiToken?: string;
+    clientId?: string;
+    orgId?: string;
+    roleId?: string;
+  }): Promise<any> {
+    return fetchJSON("/api/open-erp/onfinity/connect", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+  },
+
+  async pushOnfinityBuyers(): Promise<any> {
+    return fetchJSON("/api/open-erp/onfinity/push", { method: "POST" });
+  },
+
+  async pullOnfinityResource(resource: string): Promise<any> {
+    return fetchJSON("/api/open-erp/onfinity/pull", {
+      method: "POST",
+      body: JSON.stringify({ resource })
+    });
+  },
+
   async probeOracleApex(payload: { url: string; ordsUrl?: string }): Promise<any> {
     return fetchJSON("/api/open-erp/apex/probe", {
       method: "POST",
@@ -687,8 +713,81 @@ export const api = {
     });
   },
 
+  async getSourceForgeErpCatalog(): Promise<any> {
+    return fetchJSON("/api/open-erp/sourceforge/catalog");
+  },
+
+  async inspectSourceForgeProject(project: string): Promise<any> {
+    return fetchJSON("/api/open-erp/sourceforge/inspect", {
+      method: "POST",
+      body: JSON.stringify({ project })
+    });
+  },
+
+  async searchOpenSourceApexErp(query: string): Promise<any> {
+    return fetchJSON(`/api/open-erp/apex-oss/search?q=${encodeURIComponent(query)}`);
+  },
+
+  // Transfer_Log Service & Global Order Tracker
+  async getTransferLogs(params?: {
+    orderId?: string;
+    orderNo?: string;
+    stage?: string;
+    status?: string;
+  }): Promise<any> {
+    const qs = new URLSearchParams();
+    if (params?.orderId) qs.set("orderId", params.orderId);
+    if (params?.orderNo) qs.set("orderNo", params.orderNo);
+    if (params?.stage) qs.set("stage", params.stage);
+    if (params?.status) qs.set("status", params.status);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return fetchJSON(`/api/transfer-logs${suffix}`);
+  },
+
+  async createTransferLog(payload: {
+    orderId: string;
+    orderNo: string;
+    buyer?: string;
+    style?: string;
+    colorCombo?: string;
+    lotNo?: string;
+    challanNo?: string;
+    fromStage: string;
+    toStage: string;
+    sentQty: number;
+    uom?: string;
+    isSubFactory?: boolean;
+    vendorName?: string;
+    remarks?: string;
+  }): Promise<any> {
+    return fetchJSON("/api/transfer-logs", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async receiveTransferLog(
+    id: string,
+    payload: { receiveQty: number; rejectQty?: number; remarks?: string }
+  ): Promise<any> {
+    return fetchJSON(`/api/transfer-logs/${encodeURIComponent(id)}/receive`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async deleteTransferLog(id: string): Promise<any> {
+    return fetchJSON(`/api/transfer-logs/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  },
+
+  async getGlobalOrderTracker(): Promise<any> {
+    return fetchJSON("/api/global-order-tracker");
+  },
+
   async executeOpenErpSandbox(payload: {
-    platform: "odoo" | "erpnext" | "dolibarr";
+    platform: "odoo" | "erpnext" | "dolibarr" | "onfinity";
     action: "create_buyer" | "create_work_order" | "create_chemical_po";
     buyerName: string;
     fileNo: string;
@@ -766,5 +865,33 @@ export const api = {
     syncedAt: string;
   }> {
     return fetchJSON("/api/planning/overview");
+  },
+
+  async getReportRegister(params?: {
+    from?: string;
+    to?: string;
+    buyer?: string;
+    unit?: string;
+  }): Promise<any> {
+    const qs = new URLSearchParams();
+    if (params?.from) qs.set("from", params.from);
+    if (params?.to) qs.set("to", params.to);
+    if (params?.buyer) qs.set("buyer", params.buyer);
+    if (params?.unit) qs.set("unit", params.unit);
+    const query = qs.toString();
+    return fetchJSON(`/api/report-register${query ? `?${query}` : ""}`);
+  },
+
+  async createSewingLineLog(payload: Record<string, any>): Promise<any> {
+    return fetchJSON("/api/report-register/sewing-log", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async deleteSewingLineLog(id: string): Promise<{ success: boolean }> {
+    return fetchJSON(`/api/report-register/sewing-log/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
   }
 };

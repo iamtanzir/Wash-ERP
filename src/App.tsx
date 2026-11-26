@@ -32,6 +32,7 @@ const IndustrialErpSuite = lazy(() => import('./pages/IndustrialErpSuite'));
 const DynamicRoutingStudio = lazy(() => import('./pages/DynamicRoutingStudio'));
 const ErpFlowArchitecture = lazy(() => import('./pages/ErpFlowArchitecture'));
 const OrderBookingFlow = lazy(() => import('./pages/OrderBookingFlow'));
+const ReportRegister = lazy(() => import('./pages/ReportRegister'));
 const ModuleUsers = lazy(() => import('./pages/ModuleUsers'));
 const Admin = lazy(() => import('./pages/Admin'));
 
@@ -164,6 +165,9 @@ export default function App() {
 
                 {/* All-Module Planning Department: Live Order Flow, 30/31-Day TNA Calendar & Shipment Follow-Up */}
                 <Route path="proactive-plan" element={<ProactivePlan />} />
+
+                {/* Enterprise RMG Report Register (Fabric, Dyeing, Cutting, Print, Wash, Sewing NPT/HP/EOD, Subcontract, Reverse, Logistics) */}
+                <Route path="report-register" element={<ReportRegister />} />
 
                 {/* Shared engineering calculators */}
                 <Route path="erp-tools" element={<ErpTools />} />
