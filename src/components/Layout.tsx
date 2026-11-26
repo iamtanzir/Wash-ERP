@@ -478,30 +478,30 @@ export default function Layout() {
       {/* Sidebar Navigation — Context-Aware Module-Isolated */}
       <aside
         className={cn(
-          "bg-slate-900 flex flex-col shadow-2xl shrink-0 h-screen overflow-hidden transition-all duration-300 ease-in-out z-50 fixed md:static top-0 left-0",
+          "bg-slate-900 flex flex-col shadow-2xl shrink-0 overflow-hidden transition-all duration-300 ease-in-out z-50 fixed inset-y-0 left-0 md:static md:h-full",
           isSidebarOpen ? "w-64 translate-x-0" : "w-0 -translate-x-full md:translate-x-0"
         )}
       >
-        <div className="p-5 flex items-center justify-between overflow-hidden border-b border-slate-800/60">
+        <div className="px-4 py-3.5 md:p-5 shrink-0 flex items-center justify-between overflow-hidden border-b border-slate-800/60">
           <Link
             to={defaultHomeRoute}
             onClick={closeSidebarOnMobile}
-            className="flex items-center gap-3 group"
+            className="flex items-center gap-3 group min-w-0"
             title="ERP SYSTEM — All-in-One Industrial Suite"
           >
-            <ErpLogo size="md" className="transition-transform duration-200 group-hover:scale-105" />
-            <div className="flex flex-col">
-              <h1 className="text-white font-extrabold text-[15px] tracking-[0.12em] leading-none group-hover:text-sky-100 transition-colors">
+            <ErpLogo size="md" className="shrink-0 transition-transform duration-200 group-hover:scale-105" />
+            <div className="flex flex-col min-w-0">
+              <h1 className="text-white font-extrabold text-[15px] tracking-[0.12em] leading-none group-hover:text-sky-100 transition-colors truncate">
                 ERP <span className="text-sky-400">SYSTEM</span>
               </h1>
-              <span className="text-slate-400 font-semibold text-[9.5px] tracking-[0.2em] uppercase leading-none mt-1.5">
+              <span className="text-slate-400 font-semibold text-[9.5px] tracking-[0.2em] uppercase leading-none mt-1.5 truncate">
                 INDUSTRIAL SUITE
               </span>
             </div>
           </Link>
           <button
             type="button"
-            className="md:hidden text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800"
+            className="md:hidden text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 shrink-0"
             onClick={() => setIsSidebarOpen(false)}
             aria-label="Close sidebar"
           >
@@ -510,7 +510,7 @@ export default function Layout() {
         </div>
 
         {/* Active Module Selector (Locked for single-module users; full selector for Super Admin) */}
-        <div className="px-4 pt-3 pb-3 border-b border-slate-800/60">
+        <div className="px-4 py-2.5 md:py-3 shrink-0 border-b border-slate-800/60">
           <label
             htmlFor="erp-module-selector"
             className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5"
@@ -544,7 +544,7 @@ export default function Layout() {
         </div>
 
         {/* Dynamic Module-Only Navigation */}
-        <nav className="flex-1 px-3.5 py-3 space-y-1 overflow-y-auto min-w-max">
+        <nav className="flex-1 min-h-0 px-3.5 py-2.5 space-y-1 overflow-y-auto overscroll-contain">
           {activeModule === "overview" && isSuperAdmin ? (
             <>
               <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
@@ -758,12 +758,12 @@ export default function Layout() {
           )}
         </nav>
 
-        {/* User Profile & Logout */}
-        <div className="p-4 border-t border-slate-800 bg-slate-900/50 min-w-max">
-          <div className="flex items-center gap-3 px-2 mb-4">
+        {/* User Profile & Logout — Pinned inside dynamic viewport height with mobile safe-area inset */}
+        <div className="shrink-0 px-3.5 pt-3 pb-[max(0.875rem,calc(env(safe-area-inset-bottom)+0.5rem))] border-t border-slate-800 bg-slate-900/95">
+          <div className="flex items-center gap-2.5 px-1.5 mb-2.5">
             <div
               className={cn(
-                "w-10 h-10 rounded-full flex items-center justify-center text-slate-300 shrink-0",
+                "w-9 h-9 rounded-full flex items-center justify-center text-slate-300 shrink-0",
                 isSuperAdmin
                   ? "bg-amber-500/20 text-amber-400 border border-amber-500/40"
                   : isModuleAdmin
@@ -771,14 +771,15 @@ export default function Layout() {
                     : "bg-slate-700"
               )}
             >
-              <UserIcon size={20} />
+              <UserIcon size={18} />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-white truncate uppercase">{user?.username}</p>
-              <div className="flex items-center gap-1">
+              <p className="text-xs font-bold text-white truncate uppercase leading-tight">{user?.username}</p>
+              <div className="flex items-center gap-1 mt-0.5 min-w-0">
                 <ShieldCheck
                   size={12}
                   className={cn(
+                    "shrink-0",
                     isSuperAdmin
                       ? "text-amber-400"
                       : isModuleAdmin
@@ -796,10 +797,10 @@ export default function Layout() {
                                   : "text-blue-400"
                   )}
                 />
-                <div className="flex flex-col">
+                <div className="flex flex-col min-w-0">
                   <p
                     className={cn(
-                      "text-[10px] uppercase font-bold tracking-wider truncate max-w-[165px]",
+                      "text-[10px] uppercase font-bold tracking-wider truncate",
                       isSuperAdmin
                         ? "text-amber-400 font-black"
                         : isModuleAdmin
@@ -820,8 +821,8 @@ export default function Layout() {
                     {getRoleDisplayName()}
                   </p>
                   {canViewFinancialMetrics && (
-                    <span className="text-[9px] font-bold uppercase tracking-wide text-emerald-400 flex items-center gap-1 mt-0.5 truncate max-w-[165px]">
-                      <span className="truncate">Financial Clearance</span>
+                    <span className="text-[9px] font-bold uppercase tracking-wide text-emerald-400 truncate leading-tight">
+                      Financial Clearance
                     </span>
                   )}
                 </div>
@@ -829,12 +830,13 @@ export default function Layout() {
             </div>
           </div>
           <button
+            type="button"
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold bg-rose-500/15 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-500/35 hover:border-rose-400 transition-all cursor-pointer group shadow-sm"
+            className="w-full flex items-center justify-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold bg-rose-600/20 hover:bg-rose-600 text-rose-100 hover:text-white border border-rose-500/45 hover:border-rose-400 transition-all cursor-pointer group shadow-sm"
           >
             <LogOut
-              size={18}
-              className="group-hover:translate-x-1 transition-transform text-rose-300 group-hover:text-white"
+              size={16}
+              className="group-hover:translate-x-0.5 transition-transform text-rose-300 group-hover:text-white shrink-0"
             />
             <span>Log out</span>
           </button>
@@ -909,15 +911,25 @@ export default function Layout() {
             )}
           </div>
 
-          <div className="flex items-center gap-2 md:gap-4 shrink-0">
+          <div className="flex items-center gap-2 md:gap-3 shrink-0">
             <button
               type="button"
               onClick={toggleDarkMode}
-              className="p-2 text-slate-400 hover:text-blue-500 hover:bg-slate-100 rounded-full transition-colors focus:outline-none cursor-pointer"
+              className="p-2 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded-full transition-colors focus:outline-none cursor-pointer"
               aria-label="Toggle Super AMOLED Night Mode"
               title={isDarkMode ? "Switch to Colorful Light Mode" : "Switch to Super AMOLED Pure Black Night Mode"}
             >
-              {isDarkMode ? <Sun size={20} className="text-amber-400" /> : <Moon size={20} />}
+              {isDarkMode ? <Sun size={19} className="text-amber-400" /> : <Moon size={19} />}
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 hover:border-rose-600 transition-colors cursor-pointer shrink-0"
+              aria-label="Log out"
+              title="Log out"
+            >
+              <LogOut size={15} className="shrink-0" />
+              <span>Log out</span>
             </button>
             <div className="flex flex-col items-end hidden sm:flex">
               <p className="text-xs text-slate-400">Real Time</p>

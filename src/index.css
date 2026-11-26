@@ -297,7 +297,8 @@ html.dark-mode aside.bg-slate-900 {
   border-right: 1px solid #1c1c22 !important;
 }
 
-html.dark-mode aside .bg-slate-900\/50 {
+html.dark-mode aside .bg-slate-900\/50,
+html.dark-mode aside .bg-slate-900\/95 {
   background-color: #050507 !important;
 }
 
