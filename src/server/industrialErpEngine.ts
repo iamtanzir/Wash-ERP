@@ -435,7 +435,7 @@ const DEFAULT_RECORDS: ErpUnitRecord[] = [
     subModule: "logistics-export",
     code: "EXP-CTG-2608",
     title: "Chattogram Port FCL 40'HQ — H&M Hamburg Distribution Center",
-    partyOrDept: "Export Commercial & Shipping",
+    partyOrDept: "Export Shipping Desk",
     quantity: 16200,
     unitOfMeasure: "Pcs",
     amountUsd: 137700,
@@ -444,6 +444,149 @@ const DEFAULT_RECORDS: ErpUnitRecord[] = [
     notes: "LC #HM-2026-8812 | BL #MSCU-BD-449102 | ETD 26 Nov | Stock synced to Central Inventory",
     updatedBy: "system",
     updatedAt: "2026-11-20T17:45:00.000Z",
+  },
+];
+
+const RMG_UPGRADE_RECORDS: ErpUnitRecord[] = [
+  {
+    id: "rec-core-att-1",
+    unit: "core",
+    subModule: "core-attendance",
+    code: "ATT-NOV-26",
+    title: "Daily Biometric Attendance & OT Sheet — Shift A/B/C (96.8% Present)",
+    partyOrDept: "Attendance & Payroll Desk",
+    quantity: 1432,
+    unitOfMeasure: "Employees",
+    amountUsd: 184500,
+    status: "OT Verified",
+    stageRef: "HR-PAY-NOV",
+    notes: "Present: 1,432 / 1,480 | Absent: 34 | Leave: 14 | Total OT: 2,864 Hrs (BD Labor Law <= 2h/day compliant)",
+    updatedBy: "system",
+    updatedAt: "2026-11-21T08:00:00.000Z",
+  },
+  {
+    id: "rec-core-gst-1",
+    unit: "core",
+    subModule: "core-general-store",
+    code: "GST-NDL-401",
+    title: "Groz-Beckert DBx1 / DCx27 Industrial Needles & Looper Spares",
+    partyOrDept: "General Store Rack G-02",
+    quantity: 5000,
+    unitOfMeasure: "Pcs",
+    amountUsd: 1450,
+    status: "In Stock",
+    notes: "Size 90/14 & 100/16 | Min Stock: 1,500 Pcs | Issued via Maintenance Requisition",
+    updatedBy: "system",
+    updatedAt: "2026-11-21T08:10:00.000Z",
+  },
+  {
+    id: "rec-core-gst-2",
+    unit: "core",
+    subModule: "core-general-store",
+    code: "GST-OIL-108",
+    title: "White Sewing Machine Oil & Boiler Descaling Drums",
+    partyOrDept: "Maintenance & Utility Store",
+    quantity: 240,
+    unitOfMeasure: "Ltr",
+    amountUsd: 980,
+    status: "Low Stock",
+    notes: "Below 300 Ltr safety buffer — trigger Reorder -> Procurement PO",
+    updatedBy: "system",
+    updatedAt: "2026-11-21T08:15:00.000Z",
+  },
+  {
+    id: "rec-core-crm-1",
+    unit: "core",
+    subModule: "core-crm",
+    code: "CRM-HM-26",
+    title: "H&M Global (Dhaka Liaison) — SS27 French Terry & Fleece Inquiry",
+    partyOrDept: "H&M Production Office Dhaka",
+    quantity: 120000,
+    unitOfMeasure: "Pcs",
+    amountUsd: 960000,
+    status: "Sample Dev",
+    notes: "Proto #2 submitted | Target FOB $8.00 | RSC & ZDHC Level-3 Compliance Verified",
+    updatedBy: "system",
+    updatedAt: "2026-11-21T08:20:00.000Z",
+  },
+  {
+    id: "rec-core-crm-2",
+    unit: "core",
+    subModule: "core-crm",
+    code: "CRM-ZARA-19",
+    title: "Inditex / Zara (Sourcing BD) — Heavy Enzyme Wash Denim Program",
+    partyOrDept: "Inditex South Asia Desk",
+    quantity: 65000,
+    unitOfMeasure: "Pcs",
+    amountUsd: 682500,
+    status: "Costing Sent",
+    notes: "FOB $10.50 quoted | Wash lab-dip & shrinkage report shared with buying house",
+    updatedBy: "system",
+    updatedAt: "2026-11-21T08:25:00.000Z",
+  },
+  {
+    id: "rec-grm-acc-1",
+    unit: "garments",
+    subModule: "garments-accessories",
+    code: "TRM-YKK-9042",
+    title: "YKK #5 Metal Zippers, Drawcords & Care Labels — SO-HM-9042",
+    partyOrDept: "YKK Bangladesh / Montrims Ltd.",
+    quantity: 45900,
+    unitOfMeasure: "Pcs",
+    amountUsd: 18360,
+    status: "In Stock",
+    stageRef: "SO-HM-9042",
+    notes: "2% wastage allowance included | Bin A-14 | Ready for Sewing Line 01-04 issue",
+    updatedBy: "system",
+    updatedAt: "2026-11-21T08:30:00.000Z",
+  },
+  {
+    id: "rec-grm-acc-2",
+    unit: "garments",
+    subModule: "garments-accessories",
+    code: "TRM-CTN-9042",
+    title: "5-Ply Export Cartons, Polybags & Barcode Stickers — SO-HM-9042",
+    partyOrDept: "Uniglory Packaging BD",
+    quantity: 1875,
+    unitOfMeasure: "Cartons",
+    amountUsd: 4125,
+    status: "In Stock",
+    stageRef: "SO-HM-9042",
+    notes: "24 Pcs/Ctn solid size assortment | Ready for Finishing & Packing issue",
+    updatedBy: "system",
+    updatedAt: "2026-11-21T08:35:00.000Z",
+  },
+  {
+    id: "rec-log-lc-1",
+    unit: "logistics",
+    subModule: "logistics-commercial-lc",
+    code: "LC-EXP-2601",
+    title: "Master Export LC #HM-2026-8812 — H&M AW26 Fleece Hoodie",
+    partyOrDept: "HSBC Bangladesh (Export Desk)",
+    quantity: 45000,
+    unitOfMeasure: "Pcs",
+    amountUsd: 382500,
+    status: "UD/UP Approved",
+    stageRef: "SO-HM-9042",
+    notes: "BTB LC Limit 70% ($267,750) | EXP #BD-CTG-88412 | UD #BGMEA-26-4410 | Sight 60 Days",
+    updatedBy: "system",
+    updatedAt: "2026-11-21T08:40:00.000Z",
+  },
+  {
+    id: "rec-log-lc-2",
+    unit: "logistics",
+    subModule: "logistics-commercial-lc",
+    code: "BTB-LC-2614",
+    title: "Back-to-Back (BTB) LC — 30/1 Combed Yarn & Trims Import",
+    partyOrDept: "Eastern Bank PLC / Square Textiles",
+    quantity: 14600,
+    unitOfMeasure: "Kg",
+    amountUsd: 68400,
+    status: "BTB LC Issued",
+    stageRef: "LC-EXP-2601",
+    notes: "PI #SQ-2026-119 | Maturity 120 Days UPAS | Linked to Master LC #HM-2026-8812",
+    updatedBy: "system",
+    updatedAt: "2026-11-21T08:45:00.000Z",
   },
 ];
 
@@ -516,19 +659,52 @@ const DEFAULT_AUDIT: ErpAuditEntry[] = [
 ];
 
 export async function ensureIndustrialErpSeeded(db: any): Promise<void> {
-  const existing = await db.getDocs(RECORDS_COL).catch(() => []);
+  const existing: ErpUnitRecord[] = await db.getDocs(RECORDS_COL).catch(() => []);
+  const aud: ErpAuditEntry[] = await db.getDocs(AUDIT_COL).catch(() => []);
+
   if (!existing || existing.length === 0) {
-    for (const rec of DEFAULT_RECORDS) {
+    for (const rec of [...DEFAULT_RECORDS, ...RMG_UPGRADE_RECORDS]) {
       await db.setDoc(RECORDS_COL, rec.id, rec);
     }
+    const upgradeMarker: ErpAuditEntry = {
+      id: "aud-rmg-upgrade-v1",
+      action: "RMG_SUITE_UPGRADE_SEEDED",
+      modulePath: "/core,/units/garments,/units/logistics",
+      referenceCode: "RMG-UPGRADE-V1",
+      actor: "system",
+      details: "Initialized Commercial & LC, Accessories & Trims, General Store, Buyer CRM, and Attendance & Payroll modules.",
+      timestamp: nowIso(),
+    };
+    await db.setDoc(AUDIT_COL, upgradeMarker.id, upgradeMarker);
+  } else {
+    // One-time non-destructive seed for pre-existing databases so the 5 new RMG modules are populated once
+    const alreadyUpgraded = aud.some((a) => a.id === "aud-rmg-upgrade-v1" || a.action === "RMG_SUITE_UPGRADE_SEEDED");
+    if (!alreadyUpgraded) {
+      const existingSubModules = new Set(existing.map((r) => r.subModule));
+      for (const rec of RMG_UPGRADE_RECORDS) {
+        if (!existingSubModules.has(rec.subModule)) {
+          await db.setDoc(RECORDS_COL, rec.id, rec);
+        }
+      }
+      const upgradeMarker: ErpAuditEntry = {
+        id: "aud-rmg-upgrade-v1",
+        action: "RMG_SUITE_UPGRADE_SEEDED",
+        modulePath: "/core,/units/garments,/units/logistics",
+        referenceCode: "RMG-UPGRADE-V1",
+        actor: "system",
+        details: "Upgraded ERP with Commercial & LC, Accessories & Trims, General Store, Buyer CRM, and Attendance & Payroll.",
+        timestamp: nowIso(),
+      };
+      await db.setDoc(AUDIT_COL, upgradeMarker.id, upgradeMarker);
+    }
   }
+
   const wfs = await db.getDocs(WORKFLOWS_COL).catch(() => []);
   if (!wfs || wfs.length === 0) {
     for (const wf of DEFAULT_WORKFLOWS) {
       await db.setDoc(WORKFLOWS_COL, wf.id, wf);
     }
   }
-  const aud = await db.getDocs(AUDIT_COL).catch(() => []);
   if (!aud || aud.length === 0) {
     for (const a of DEFAULT_AUDIT) {
       await db.setDoc(AUDIT_COL, a.id, a);
@@ -859,6 +1035,159 @@ export async function executeCrossUnitHandoff(
         status: "Pending",
       };
       break;
+    case "trims-issue-to-sewing":
+      actionName = "TRIMS_ISSUE_HANDOFF";
+      modulePath = "/units/garments/accessories -> /units/garments/sewing";
+      target = {
+        unit: "garments",
+        subModule: "garments-sewing",
+        code: `TRM-SEW-${ts}`,
+        title: `Trims Issued to Sewing (${source.code}): ${source.title}`,
+        partyOrDept: "Sewing / Production Line",
+        quantity: source.quantity,
+        unitOfMeasure: source.unitOfMeasure || "Pcs",
+        amountUsd: source.amountUsd,
+        status: "Running",
+        stageRef: source.code,
+        linkedFromId: source.id,
+        notes: `Issued ${source.quantity.toLocaleString()} ${source.unitOfMeasure} accessories/trims from Accessories Store (${source.code})`,
+      };
+      break;
+    case "trims-issue-to-finishing":
+      actionName = "PACKING_TRIMS_HANDOFF";
+      modulePath = "/units/garments/accessories -> /units/garments/finishing";
+      target = {
+        unit: "garments",
+        subModule: "garments-finishing",
+        code: `TRM-FIN-${ts}`,
+        title: `Packing Materials Issued (${source.code}): ${source.title}`,
+        partyOrDept: "Finishing & Packing Floor",
+        quantity: source.quantity,
+        unitOfMeasure: source.unitOfMeasure || "Cartons",
+        amountUsd: source.amountUsd,
+        status: "Ready for Packing",
+        stageRef: source.code,
+        linkedFromId: source.id,
+        notes: `Issued polybags/hangtags/export cartons from Accessories Store (${source.code})`,
+      };
+      break;
+    case "lc-to-shipment-dispatch":
+      actionName = "LC_SHIPMENT_RELEASE";
+      modulePath = "/units/logistics/commercial-lc -> /units/logistics/shipment";
+      target = {
+        unit: "logistics",
+        subModule: "logistics-export",
+        code: `SHP-LC-${ts}`,
+        title: `Shipment Authorized under ${source.code}: ${source.title}`,
+        partyOrDept: "Export Shipping Desk",
+        quantity: source.quantity,
+        unitOfMeasure: source.unitOfMeasure || "Pcs",
+        amountUsd: source.amountUsd,
+        status: "Ready for Vessel",
+        stageRef: source.code,
+        linkedFromId: source.id,
+        notes: `EXP & Commercial LC cleared from ${source.code}; authorized for Container Stuffing & BL/AWB`,
+      };
+      workflowSpec = {
+        title: `Approve Commercial LC Shipment Release (${target.code})`,
+        sourceUnit: "Commercial & LC",
+        targetUnit: "Shipment & Container Dispatch",
+        requestedBy: actor,
+        referenceCode: target.code,
+        amountOrQty: `${source.quantity.toLocaleString()} ${source.unitOfMeasure} / $${source.amountUsd.toLocaleString()}`,
+        status: "Pending",
+      };
+      break;
+    case "lc-realization-to-finance":
+      actionName = "LC_REALIZATION_SYNC";
+      modulePath = "/units/logistics/commercial-lc -> /core/finance";
+      target = {
+        unit: "core",
+        subModule: "core-finance",
+        code: `FIN-LC-${ts}`,
+        title: `Export LC Realization Proceeds (${source.code})`,
+        partyOrDept: "Accounts & Finance (Bank Proceeds)",
+        quantity: 1,
+        unitOfMeasure: "LC Realization",
+        amountUsd: source.amountUsd,
+        status: "Realized",
+        stageRef: source.code,
+        linkedFromId: source.id,
+        notes: `Export bill proceeds ($${source.amountUsd.toLocaleString()}) synced from Commercial & LC (${source.code})`,
+      };
+      break;
+    case "general-store-reorder-po":
+      actionName = "GENERAL_STORE_REORDER";
+      modulePath = "/core/general-store -> /core/purchase";
+      target = {
+        unit: "core",
+        subModule: "core-purchase",
+        code: `PO-GST-${ts}`,
+        title: `General Store Replenishment PO: ${source.title}`,
+        partyOrDept: "Procurement Desk (Spares & Utility)",
+        quantity: Math.max(source.quantity, 100),
+        unitOfMeasure: source.unitOfMeasure || "Units",
+        amountUsd: source.amountUsd,
+        status: "Pending Approval",
+        stageRef: source.code,
+        linkedFromId: source.id,
+        notes: `Auto-generated replenishment PO from General Store (${source.code})`,
+      };
+      workflowSpec = {
+        title: `Approve General Store Reorder PO (${target.code})`,
+        sourceUnit: "General Store",
+        targetUnit: "Purchase & Procurement",
+        requestedBy: actor,
+        referenceCode: target.code,
+        amountOrQty: `${target.quantity.toLocaleString()} ${target.unitOfMeasure} / $${target.amountUsd.toLocaleString()}`,
+        status: "Pending",
+      };
+      break;
+    case "crm-convert-to-sales":
+      actionName = "CRM_ORDER_CONVERSION";
+      modulePath = "/core/crm -> /core/sales";
+      target = {
+        unit: "core",
+        subModule: "core-sales",
+        code: `SO-CRM-${ts}`,
+        title: `Confirmed Sales Order (${source.code}): ${source.title}`,
+        partyOrDept: source.partyOrDept || "Merchandising & Sales",
+        quantity: source.quantity,
+        unitOfMeasure: source.unitOfMeasure || "Pcs",
+        amountUsd: source.amountUsd,
+        status: "Booked",
+        stageRef: source.code,
+        linkedFromId: source.id,
+        notes: `Converted from Buyer CRM pipeline (${source.code}) into confirmed Sales Order`,
+      };
+      break;
+    case "payroll-sync-to-finance":
+      actionName = "PAYROLL_FINANCE_SYNC";
+      modulePath = "/core/attendance-payroll -> /core/finance";
+      target = {
+        unit: "core",
+        subModule: "core-finance",
+        code: `FIN-PAY-${ts}`,
+        title: `Factory Payroll & OT Ledger Posting (${source.code})`,
+        partyOrDept: "Accounts & Finance (Payroll)",
+        quantity: source.quantity,
+        unitOfMeasure: source.unitOfMeasure || "Employees",
+        amountUsd: source.amountUsd,
+        status: "Active",
+        stageRef: source.code,
+        linkedFromId: source.id,
+        notes: `Monthly salary & OT batch (${source.quantity.toLocaleString()} staff / $${source.amountUsd.toLocaleString()}) synced from Attendance & Payroll`,
+      };
+      workflowSpec = {
+        title: `Approve Monthly Payroll & OT Disbursement (${target.code})`,
+        sourceUnit: "Attendance & Payroll",
+        targetUnit: "Accounts & Finance",
+        requestedBy: actor,
+        referenceCode: target.code,
+        amountOrQty: `${source.quantity.toLocaleString()} Staff / $${source.amountUsd.toLocaleString()}`,
+        status: "Pending",
+      };
+      break;
     case "cost-sync-to-costing":
       actionName = "COST_SYNC";
       modulePath = "/core/finance -> /units/garments/costing";
@@ -877,6 +1206,8 @@ export async function executeCrossUnitHandoff(
         notes: `Synced overhead/unit cost rate ($${source.amountUsd}) from Accounts & Finance`,
       };
       break;
+    default:
+      throw new Error(`Unsupported cross-unit handoff type: ${String(handoffType)}`);
   }
 
   const createdRecord: ErpUnitRecord = {

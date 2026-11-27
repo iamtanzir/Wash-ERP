@@ -8,7 +8,6 @@ import {
   BarChart3,
   Database,
   Plus,
-  Trash2,
   Search,
   ArrowUpDown,
   Zap,
@@ -21,11 +20,23 @@ import {
   Globe,
   CloudDownload,
   ArrowRight,
+  Copy,
+  Filter,
+  Pin,
+  Sparkles,
+  FileText,
 } from "lucide-react";
 import {
   ResponsiveContainer,
   BarChart,
   Bar,
+  LineChart,
+  Line,
+  AreaChart,
+  Area,
+  PieChart,
+  Pie,
+  Cell,
   XAxis,
   YAxis,
   Tooltip,
@@ -43,9 +54,11 @@ import {
   exportRowsToCsvBlob,
   exportRowsToJsonlBlob,
   exportRowsToParquetBlob,
+  exportRowsToTsvString,
   exportRowsToXlsxBlob,
   generateLargeRmgBenchmarkDataset,
   importDataFileToRowZero,
+  pivotResultToTable,
   type ComputedColumnDef,
   type DataRow,
   type PivotAggregation,
@@ -63,8 +76,60 @@ import {
   type RowZeroApiStatus,
 } from "../lib/rowZeroApiService";
 
+export interface ReportDatasetInput {
+  id: string;
+  name: string;
+  category?: string;
+  columns: string[];
+  rows: DataRow[];
+  suggestedPivot?: {
+    rowField: string;
+    columnField?: string;
+    valueField: string;
+    aggregation?: PivotAggregation;
+  };
+  suggestedComputedColumns?: Array<{ name: string; formula: string }>;
+}
+
+export interface RowZeroStudioProps {
+  embedded?: boolean;
+  activeReportDataset?: ReportDatasetInput | null;
+  reportDatasets?: ReportDatasetInput[];
+  onSelectReportId?: (reportId: string) => void;
+}
+
 type StudioTab = "grid" | "pivot" | "datasets" | "api" | "import";
 type DirectErpTargetTable = "erp_orders" | "sewing_line_logs" | "erp_suite_records" | "rowzero_imported_datasets";
+type PivotChartType = "bar" | "stacked" | "line" | "area" | "pie";
+
+interface WorkbookSheet {
+  id: string;
+  name: string;
+  source: "report" | "erp" | "import" | "benchmark" | "api";
+  erpKey?: string;
+  reportId?: string;
+  columns: string[];
+  rows: DataRow[];
+  computedColumns: ComputedColumnDef[];
+  loadedAt: string;
+  loadTimeMs: number;
+  pivotRowField: string;
+  pivotColField: string;
+  pivotValueField: string;
+  pivotAgg: PivotAggregation;
+  formulaInput: string;
+}
+
+const CHART_PALETTE = [
+  "#2563eb",
+  "#059669",
+  "#d97706",
+  "#7c3aed",
+  "#dc2626",
+  "#0891b2",
+  "#4f46e5",
+  "#ea580c",
+];
 
 const ROW_HEIGHT = 34;
 const VIEWPORT_HEIGHT = 480;
@@ -81,8 +146,17 @@ function triggerDownload(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-export default function RowZeroStudio() {
+export default function RowZeroStudio({
+  embedded = false,
+  activeReportDataset = null,
+  reportDatasets = [],
+  onSelectReportId,
+}: RowZeroStudioProps = {}) {
   const [activeTab, setActiveTab] = useState<StudioTab>("grid");
+
+  // Multi-Sheet Free Workbook Tabs
+  const [sheets, setSheets] = useState<WorkbookSheet[]>([]);
+  const [activeSheetId, setActiveSheetId] = useState<string>("");
 
   // ERP Dataset Catalog
   const [catalog, setCatalog] = useState<ErpDatasetCatalogEntry[]>([]);
@@ -106,8 +180,9 @@ export default function RowZeroStudio() {
 
   // Active Workbook Data Table
   const [activeKey, setActiveKey] = useState<string>("");
-  const [datasetName, setDatasetName] = useState<string>("Loading ERP Dataset...");
-  const [datasetSource, setDatasetSource] = useState<"erp" | "import" | "benchmark" | "api">("erp");
+  const [activeReportId, setActiveReportId] = useState<string>("");
+  const [datasetName, setDatasetName] = useState<string>("Loading Dataset...");
+  const [datasetSource, setDatasetSource] = useState<"report" | "erp" | "import" | "benchmark" | "api">("erp");
   const [baseColumns, setBaseColumns] = useState<string[]>([]);
   const [baseRows, setBaseRows] = useState<DataRow[]>([]);
   const [computedColumns, setComputedColumns] = useState<ComputedColumnDef[]>([]);
@@ -115,82 +190,193 @@ export default function RowZeroStudio() {
   const [loadTimeMs, setLoadTimeMs] = useState<number>(0);
   const [loadingData, setLoadingData] = useState<boolean>(false);
 
-  // Search, Sort & Virtual Scroll
+  // Search, Per-Column Filter, Sort, Freeze, Conditional Formatting, Cell Selection & Virtual Scroll
   const [searchTerm, setSearchTerm] = useState("");
+  const [filterCol, setFilterCol] = useState("");
+  const [filterVal, setFilterVal] = useState("");
   const [sortCol, setSortCol] = useState<string>("");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const [freezeFirstCol, setFreezeFirstCol] = useState<boolean>(true);
+  const [conditionalFormat, setConditionalFormat] = useState<boolean>(false);
+  const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
+  const [selectedCell, setSelectedCell] = useState<{ rowIdx: number; col: string; value: unknown } | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
   // Formula Bar
   const [formulaInput, setFormulaInput] = useState("=SUM(order_qty)");
   const [showFormulaCatalog, setShowFormulaCatalog] = useState(false);
+  const [formulaCategory, setFormulaCategory] = useState<string>("All");
 
   // Computed Column Builder
   const [showComputedModal, setShowComputedModal] = useState(false);
   const [newColName, setNewColName] = useState("");
   const [newColFormula, setNewColFormula] = useState("");
 
-  // Pivot Config
+  // Pivot Config & Multi-Chart Controls
   const [pivotRowField, setPivotRowField] = useState("");
   const [pivotColField, setPivotColField] = useState("");
   const [pivotValueField, setPivotValueField] = useState("");
   const [pivotAgg, setPivotAgg] = useState<PivotAggregation>("SUM");
   const [pivotMode, setPivotMode] = useState<PivotDisplayMode>("compact");
+  const [pivotChartType, setPivotChartType] = useState<PivotChartType>("bar");
+  const [showPctOfTotal, setShowPctOfTotal] = useState<boolean>(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const loadErpDataset = useCallback(async (key: string, silent = false) => {
-    setLoadingData(true);
-    const t0 = performance.now();
-    try {
-      const data = await loadRowZeroErpDataset(key);
-
-      const cols: string[] = Array.isArray(data.columns) ? data.columns : [];
-      const rows: DataRow[] = Array.isArray(data.rows) ? data.rows : [];
-      const suggestedCC: ComputedColumnDef[] = (data.meta?.suggestedComputedColumns || []).map(
-        (c: { name: string; formula: string }, idx: number) => ({
-          id: `cc_${idx}_${c.name}`,
-          name: c.name,
-          formula: c.formula,
-        })
-      );
-
-      setActiveKey(key);
-      setDatasetName(data.meta?.name || key);
-      setDatasetSource("erp");
-      setBaseColumns(cols);
-      setBaseRows(rows);
-      setComputedColumns(suggestedCC);
-      setLoadedAt(data.loadedAt || new Date().toISOString());
-      setLoadTimeMs(Math.max(1, Number((performance.now() - t0).toFixed(1))));
-      setSearchTerm("");
-      setSortCol("");
-      setScrollTop(0);
-      if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
-
-      // Auto-configure pivot fields from metadata or inferred schema
-      const sp = data.meta?.suggestedPivot;
-      const numericCol =
-        cols.find((c) => rows.some((r) => typeof r[c] === "number")) || cols[cols.length - 1] || "";
-      const textCol =
-        cols.find((c) => rows.some((r) => typeof r[c] === "string" && String(r[c]).trim() !== "")) || cols[0] || "";
-
-      setPivotRowField(sp?.rowField && cols.includes(sp.rowField) ? sp.rowField : textCol);
-      setPivotColField(sp?.columnField && cols.includes(sp.columnField) ? sp.columnField : "");
-      setPivotValueField(sp?.valueField && cols.includes(sp.valueField) ? sp.valueField : numericCol);
-      setPivotAgg(sp?.aggregation || "SUM");
-      if (numericCol) setFormulaInput(`=SUM(${numericCol})`);
-
-      if (!silent) {
-        toast.success(`Loaded "${data.meta?.name || key}" (${rows.length.toLocaleString()} rows)`);
-      }
-    } catch (err: any) {
-      toast.error(err?.message || "Could not load ERP dataset");
-    } finally {
-      setLoadingData(false);
-    }
+  const applySheetToState = useCallback((sheet: WorkbookSheet) => {
+    setActiveSheetId(sheet.id);
+    setActiveKey(sheet.erpKey || "");
+    setActiveReportId(sheet.reportId || "");
+    setDatasetName(sheet.name);
+    setDatasetSource(sheet.source);
+    setBaseColumns(sheet.columns);
+    setBaseRows(sheet.rows);
+    setComputedColumns(sheet.computedColumns);
+    setLoadedAt(sheet.loadedAt);
+    setLoadTimeMs(sheet.loadTimeMs);
+    setPivotRowField(sheet.pivotRowField);
+    setPivotColField(sheet.pivotColField);
+    setPivotValueField(sheet.pivotValueField);
+    setPivotAgg(sheet.pivotAgg);
+    setFormulaInput(sheet.formulaInput);
+    setSearchTerm("");
+    setFilterCol("");
+    setFilterVal("");
+    setSortCol("");
+    setSelectedCell(null);
+    setScrollTop(0);
+    if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
   }, []);
+
+  const upsertAndActivateSheet = useCallback(
+    (sheet: WorkbookSheet) => {
+      setSheets((prev) => {
+        const idx = prev.findIndex((s) => s.id === sheet.id);
+        if (idx >= 0) {
+          const next = [...prev];
+          // Preserve user-added computed columns when refreshing a live Report Register sheet
+          const existingCC = prev[idx].computedColumns;
+          next[idx] = {
+            ...sheet,
+            computedColumns: existingCC.length > 0 ? existingCC : sheet.computedColumns,
+          };
+          return next;
+        }
+        return [...prev.slice(-7), sheet];
+      });
+      applySheetToState(sheet);
+    },
+    [applySheetToState]
+  );
+
+  const loadReportDataset = useCallback(
+    (ds: ReportDatasetInput, silent = false) => {
+      const t0 = performance.now();
+      const cols = ds.columns;
+      const rows = ds.rows;
+      const numericCol =
+        cols.find((c) => rows.slice(0, 40).some((r) => typeof r[c] === "number")) || cols[cols.length - 1] || "";
+      const textCol =
+        cols.find((c) => rows.slice(0, 40).some((r) => typeof r[c] === "string" && String(r[c]).trim() !== "")) ||
+        cols[0] ||
+        "";
+      const sp = ds.suggestedPivot;
+      const suggestedCC: ComputedColumnDef[] = (ds.suggestedComputedColumns || []).map((c, idx) => ({
+        id: `cc_rep_${ds.id}_${idx}`,
+        name: c.name,
+        formula: c.formula,
+      }));
+      const pRow = sp?.rowField && cols.includes(sp.rowField) ? sp.rowField : textCol;
+      const pCol = sp?.columnField && cols.includes(sp.columnField) ? sp.columnField : "";
+      const pVal = sp?.valueField && cols.includes(sp.valueField) ? sp.valueField : numericCol;
+      const pAgg = sp?.aggregation || "SUM";
+
+      const sheet: WorkbookSheet = {
+        id: `report_${ds.id}`,
+        name: ds.name,
+        source: "report",
+        reportId: ds.id,
+        columns: cols,
+        rows,
+        computedColumns: suggestedCC,
+        loadedAt: new Date().toISOString(),
+        loadTimeMs: Math.max(1, Number((performance.now() - t0).toFixed(1))),
+        pivotRowField: pRow,
+        pivotColField: pCol,
+        pivotValueField: pVal,
+        pivotAgg: pAgg,
+        formulaInput: pVal ? `=SUM(${pVal})` : cols[0] ? `=COUNTA(${cols[0]})` : "",
+      };
+
+      upsertAndActivateSheet(sheet);
+      if (!silent) {
+        toast.success(`Loaded Report "${ds.name}" (${rows.length.toLocaleString()} rows)`);
+      }
+    },
+    [upsertAndActivateSheet]
+  );
+
+  // Auto-sync live Report Register active dataset whenever Report Register switches report or filters
+  useEffect(() => {
+    if (embedded && activeReportDataset) {
+      loadReportDataset(activeReportDataset, true);
+    }
+  }, [embedded, activeReportDataset, loadReportDataset]);
+
+  const loadErpDataset = useCallback(
+    async (key: string, silent = false) => {
+      setLoadingData(true);
+      const t0 = performance.now();
+      try {
+        const data = await loadRowZeroErpDataset(key);
+
+        const cols: string[] = Array.isArray(data.columns) ? data.columns : [];
+        const rows: DataRow[] = Array.isArray(data.rows) ? data.rows : [];
+        const suggestedCC: ComputedColumnDef[] = (data.meta?.suggestedComputedColumns || []).map(
+          (c: { name: string; formula: string }, idx: number) => ({
+            id: `cc_${idx}_${c.name}`,
+            name: c.name,
+            formula: c.formula,
+          })
+        );
+
+        const sp = data.meta?.suggestedPivot;
+        const numericCol =
+          cols.find((c) => rows.some((r) => typeof r[c] === "number")) || cols[cols.length - 1] || "";
+        const textCol =
+          cols.find((c) => rows.some((r) => typeof r[c] === "string" && String(r[c]).trim() !== "")) || cols[0] || "";
+
+        const sheet: WorkbookSheet = {
+          id: `erp_${key}`,
+          name: data.meta?.name || key,
+          source: "erp",
+          erpKey: key,
+          columns: cols,
+          rows,
+          computedColumns: suggestedCC,
+          loadedAt: data.loadedAt || new Date().toISOString(),
+          loadTimeMs: Math.max(1, Number((performance.now() - t0).toFixed(1))),
+          pivotRowField: sp?.rowField && cols.includes(sp.rowField) ? sp.rowField : textCol,
+          pivotColField: sp?.columnField && cols.includes(sp.columnField) ? sp.columnField : "",
+          pivotValueField: sp?.valueField && cols.includes(sp.valueField) ? sp.valueField : numericCol,
+          pivotAgg: sp?.aggregation || "SUM",
+          formulaInput: numericCol ? `=SUM(${numericCol})` : cols[0] ? `=COUNTA(${cols[0]})` : "",
+        };
+
+        upsertAndActivateSheet(sheet);
+
+        if (!silent) {
+          toast.success(`Loaded "${data.meta?.name || key}" (${rows.length.toLocaleString()} rows)`);
+        }
+      } catch (err: any) {
+        toast.error(err?.message || "Could not load ERP dataset");
+      } finally {
+        setLoadingData(false);
+      }
+    },
+    [upsertAndActivateSheet]
+  );
 
   const fetchCatalog = useCallback(async () => {
     setLoadingCatalog(true);
@@ -203,7 +389,7 @@ export default function RowZeroStudio() {
       setCatalog(list);
       if (statusRes) setApiStatus(statusRes);
       if (Array.isArray(presetRes)) setPresets(presetRes);
-      if (list.length > 0 && !activeKey) {
+      if (!embedded && list.length > 0 && !activeKey && !activeReportId) {
         const nonEmpty = list.find((d) => d.rowCount > 0) || list[0];
         await loadErpDataset(nonEmpty.key, true);
       }
@@ -212,11 +398,31 @@ export default function RowZeroStudio() {
     } finally {
       setLoadingCatalog(false);
     }
-  }, [activeKey, loadErpDataset]);
+  }, [embedded, activeKey, activeReportId, loadErpDataset]);
 
   useEffect(() => {
     fetchCatalog();
   }, [fetchCatalog]);
+
+  // Keep current sheet's computed columns synced in workbook tabs
+  useEffect(() => {
+    if (!activeSheetId) return;
+    setSheets((prev) =>
+      prev.map((s) =>
+        s.id === activeSheetId
+          ? {
+              ...s,
+              computedColumns,
+              pivotRowField,
+              pivotColField,
+              pivotValueField,
+              pivotAgg,
+              formulaInput,
+            }
+          : s
+      )
+    );
+  }, [activeSheetId, computedColumns, pivotRowField, pivotColField, pivotValueField, pivotAgg, formulaInput]);
 
   // Apply RowZero Data Table Computed Columns
   const { columns: allColumns, rows: enrichedRows } = useMemo(
@@ -224,9 +430,26 @@ export default function RowZeroStudio() {
     [baseColumns, baseRows, computedColumns]
   );
 
+  // Distinct values for selected per-column filter (capped at 100 for fast UI)
+  const filterColDistinctValues = useMemo(() => {
+    if (!filterCol || !allColumns.includes(filterCol)) return [];
+    const set = new Set<string>();
+    for (let i = 0; i < enrichedRows.length && set.size < 100; i++) {
+      const v = enrichedRows[i]?.[filterCol];
+      if (v !== null && v !== undefined && String(v).trim() !== "") {
+        set.add(String(v));
+      }
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [filterCol, allColumns, enrichedRows]);
+
   // Filter & Sort
   const filteredRows = useMemo(() => {
     let list = enrichedRows;
+    if (filterCol && filterVal && allColumns.includes(filterCol)) {
+      const fvLower = filterVal.toLowerCase();
+      list = list.filter((row) => String(row[filterCol] ?? "").toLowerCase() === fvLower);
+    }
     const q = searchTerm.trim().toLowerCase();
     if (q) {
       list = list.filter((row) => {
@@ -251,7 +474,30 @@ export default function RowZeroStudio() {
       });
     }
     return list;
-  }, [enrichedRows, allColumns, searchTerm, sortCol, sortDir]);
+  }, [enrichedRows, allColumns, filterCol, filterVal, searchTerm, sortCol, sortDir]);
+
+  // Conditional Formatting Column Bounds (min/max/75th percentile for numeric cols)
+  const colBounds = useMemo(() => {
+    if (!conditionalFormat || filteredRows.length === 0) return {};
+    const bounds: Record<string, { min: number; max: number; p75: number }> = {};
+    const sampleSize = Math.min(filteredRows.length, 400);
+    for (const col of allColumns) {
+      const nums: number[] = [];
+      for (let i = 0; i < sampleSize; i++) {
+        const n = coerceNumeric(filteredRows[i]?.[col]);
+        if (n !== null) nums.push(n);
+      }
+      if (nums.length >= 2) {
+        nums.sort((a, b) => a - b);
+        bounds[col] = {
+          min: nums[0],
+          max: nums[nums.length - 1],
+          p75: nums[Math.floor(nums.length * 0.75)],
+        };
+      }
+    }
+    return bounds;
+  }, [conditionalFormat, filteredRows, allColumns]);
 
   // Live Formula Bar Evaluation
   const formulaEvaluation = useMemo(() => {
@@ -264,19 +510,24 @@ export default function RowZeroStudio() {
     return { value: str, isError: str.startsWith("#") };
   }, [formulaInput, filteredRows, allColumns]);
 
-  // Column Summary Stats for Numeric Columns
+  // Column Summary Stats (uses selected cell's column if clicked, else first numeric column)
   const numericSummary = useMemo(() => {
-    const numCols = allColumns.filter((col) =>
-      filteredRows.slice(0, 60).some((r) => typeof r[col] === "number")
-    );
-    const primary = numCols[0];
-    if (!primary) return null;
+    const targetCol =
+      selectedCell?.col && allColumns.includes(selectedCell.col)
+        ? selectedCell.col
+        : allColumns.find((col) => filteredRows.slice(0, 60).some((r) => typeof r[col] === "number"));
+    if (!targetCol) return null;
     let sum = 0;
     let count = 0;
     let min = Infinity;
     let max = -Infinity;
+    const distinct = new Set<string>();
     for (let i = 0; i < filteredRows.length; i++) {
-      const n = coerceNumeric(filteredRows[i]?.[primary]);
+      const raw = filteredRows[i]?.[targetCol];
+      if (raw !== null && raw !== undefined && String(raw).trim() !== "") {
+        distinct.add(String(raw));
+      }
+      const n = coerceNumeric(raw);
       if (n !== null) {
         sum += n;
         count++;
@@ -284,15 +535,17 @@ export default function RowZeroStudio() {
         if (n > max) max = n;
       }
     }
-    if (count === 0) return null;
     return {
-      col: primary,
+      col: targetCol,
+      isNumeric: count > 0,
+      count,
+      unique: distinct.size,
       sum: Number(sum.toFixed(2)),
-      avg: Number((sum / count).toFixed(2)),
-      min,
-      max,
+      avg: count > 0 ? Number((sum / count).toFixed(2)) : 0,
+      min: count > 0 ? min : 0,
+      max: count > 0 ? max : 0,
     };
-  }, [allColumns, filteredRows]);
+  }, [allColumns, filteredRows, selectedCell]);
 
   // Reactive Pivot Table
   const pivotResult = useMemo(() => {
@@ -315,33 +568,31 @@ export default function RowZeroStudio() {
   const topSpacerHeight = startIndex * ROW_HEIGHT;
   const bottomSpacerHeight = Math.max(0, totalHeight - endIndex * ROW_HEIGHT);
 
-  const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const processImportedFile = async (file: File) => {
     setLoadingData(true);
     try {
       const imported = await importDataFileToRowZero(file);
-      setActiveKey("");
-      setDatasetName(`${imported.name} [${imported.format}]`);
-      setDatasetSource("import");
-      setBaseColumns(imported.columns);
-      setBaseRows(imported.rows);
-      setComputedColumns([]);
-      setLoadedAt(new Date().toISOString());
-      setLoadTimeMs(imported.loadTimeMs);
-      setSearchTerm("");
-      setSortCol("");
-      setScrollTop(0);
-
       const numCol =
         imported.columns.find((c) => imported.rows.slice(0, 30).some((r) => typeof r[c] === "number")) ||
         imported.columns[imported.columns.length - 1] ||
         "";
       const txtCol = imported.columns[0] || "";
-      setPivotRowField(txtCol);
-      setPivotColField("");
-      setPivotValueField(numCol);
-      if (numCol) setFormulaInput(`=SUM(${numCol})`);
+
+      upsertAndActivateSheet({
+        id: `import_${Date.now()}_${file.name.slice(0, 16)}`,
+        name: `${imported.name} [${imported.format}]`,
+        source: "import",
+        columns: imported.columns,
+        rows: imported.rows,
+        computedColumns: [],
+        loadedAt: new Date().toISOString(),
+        loadTimeMs: imported.loadTimeMs,
+        pivotRowField: txtCol,
+        pivotColField: "",
+        pivotValueField: numCol,
+        pivotAgg: "SUM",
+        formulaInput: numCol ? `=SUM(${numCol})` : txtCol ? `=COUNTA(${txtCol})` : "",
+      });
 
       setActiveTab("grid");
       toast.success(
@@ -351,7 +602,22 @@ export default function RowZeroStudio() {
       toast.error(`Import failed: ${err?.message || "Unsupported or malformed file"}`);
     } finally {
       setLoadingData(false);
-      e.target.value = "";
+    }
+  };
+
+  const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await processImportedFile(file);
+    e.target.value = "";
+  };
+
+  const handleGridDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDraggingFile(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      await processImportedFile(file);
     }
   };
 
@@ -359,25 +625,24 @@ export default function RowZeroStudio() {
     setLoadingData(true);
     setTimeout(() => {
       const bench = generateLargeRmgBenchmarkDataset(count);
-      setActiveKey("");
-      setDatasetName(`RMG Factory Big-Data Stress Test (${count.toLocaleString()} Rows)`);
-      setDatasetSource("benchmark");
-      setBaseColumns(bench.columns);
-      setBaseRows(bench.rows);
-      setComputedColumns([
-        { id: "cc_bal", name: "balance_qty", formula: "=[order_qty] - [produced_qty]" },
-        { id: "cc_val", name: "fob_value_usd", formula: "=ROUND([produced_qty] * [fob_usd], 2)" },
-      ]);
-      setLoadedAt(new Date().toISOString());
-      setLoadTimeMs(bench.loadTimeMs);
-      setPivotRowField("buyer");
-      setPivotColField("unit");
-      setPivotValueField("produced_qty");
-      setPivotAgg("SUM");
-      setFormulaInput("=SUM(produced_qty)");
-      setSearchTerm("");
-      setSortCol("");
-      setScrollTop(0);
+      upsertAndActivateSheet({
+        id: `benchmark_${count}`,
+        name: `RMG Big-Data (${count.toLocaleString()} Rows)`,
+        source: "benchmark",
+        columns: bench.columns,
+        rows: bench.rows,
+        computedColumns: [
+          { id: "cc_bal", name: "balance_qty", formula: "=[order_qty] - [produced_qty]" },
+          { id: "cc_val", name: "fob_value_usd", formula: "=ROUND([produced_qty] * [fob_usd], 2)" },
+        ],
+        loadedAt: new Date().toISOString(),
+        loadTimeMs: bench.loadTimeMs,
+        pivotRowField: "buyer",
+        pivotColField: "unit",
+        pivotValueField: "produced_qty",
+        pivotAgg: "SUM",
+        formulaInput: "=SUM(produced_qty)",
+      });
       setActiveTab("grid");
       setLoadingData(false);
       toast.success(`Generated ${count.toLocaleString()} virtualized rows in ${bench.loadTimeMs}ms`);
@@ -410,7 +675,7 @@ export default function RowZeroStudio() {
       return;
     }
     const stamp = new Date().toISOString().slice(0, 10);
-    const safeName = (activeKey || datasetName).replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 40);
+    const safeName = (activeKey || activeReportId || datasetName).replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 40);
     try {
       if (fmt === "parquet") {
         triggerDownload(exportRowsToParquetBlob(allColumns, filteredRows, safeName), `${safeName}_${stamp}.parquet`);
@@ -427,6 +692,34 @@ export default function RowZeroStudio() {
     }
   };
 
+  const handleCopyTsv = async () => {
+    if (allColumns.length === 0 || filteredRows.length === 0) {
+      toast.error("No rows to copy");
+      return;
+    }
+    try {
+      const cap = filteredRows.slice(0, 5000);
+      const tsv = exportRowsToTsvString(allColumns, cap);
+      await navigator.clipboard.writeText(tsv);
+      toast.success(`Copied ${cap.length.toLocaleString()} rows as TSV — paste directly into RowZero / Excel`);
+    } catch {
+      toast.error("Clipboard copy blocked by browser permissions");
+    }
+  };
+
+  const handleExportPivot = (fmt: "csv" | "xlsx") => {
+    if (!pivotResult) return;
+    const { columns, rows } = pivotResultToTable(pivotResult, showPctOfTotal);
+    const stamp = new Date().toISOString().slice(0, 10);
+    const safeName = `Pivot_${pivotRowField}_${pivotValueField}`.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 36);
+    if (fmt === "csv") {
+      triggerDownload(exportRowsToCsvBlob(columns, rows), `${safeName}_${stamp}.csv`);
+    } else {
+      triggerDownload(exportRowsToXlsxBlob(columns, rows, safeName), `${safeName}_${stamp}.xlsx`);
+    }
+    toast.success(`Exported Pivot Table (${rows.length} groups) as .${fmt}`);
+  };
+
   const handleSort = (col: string) => {
     if (sortCol === col) {
       setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -434,6 +727,17 @@ export default function RowZeroStudio() {
       setSortCol(col);
       setSortDir("asc");
     }
+  };
+
+  const handleCloseSheet = (sheetId: string) => {
+    setSheets((prev) => {
+      if (prev.length <= 1) return prev;
+      const remaining = prev.filter((s) => s.id !== sheetId);
+      if (activeSheetId === sheetId && remaining.length > 0) {
+        applySheetToState(remaining[remaining.length - 1]);
+      }
+      return remaining;
+    });
   };
 
   const handleApiDatasetImport = async (
@@ -452,17 +756,6 @@ export default function RowZeroStudio() {
         tableId: tblId.trim(),
         remoteUrl: remoteDatasetUrl.trim(),
       });
-      setActiveKey("");
-      setDatasetName(imported.name);
-      setDatasetSource("api");
-      setBaseColumns(imported.columns);
-      setBaseRows(imported.rows);
-      setComputedColumns([]);
-      setLoadedAt(new Date().toISOString());
-      setLoadTimeMs(Math.max(1, Number((performance.now() - t0).toFixed(1))));
-      setSearchTerm("");
-      setSortCol("");
-      setScrollTop(0);
 
       const numCol =
         imported.columns.find((c) => imported.rows.slice(0, 30).some((r) => typeof r[c] === "number")) ||
@@ -470,11 +763,22 @@ export default function RowZeroStudio() {
         "";
       const txtCol = imported.columns[0] || "";
       const sp = imported.suggestedPivot;
-      setPivotRowField(sp?.rowField && imported.columns.includes(sp.rowField) ? sp.rowField : txtCol);
-      setPivotColField(sp?.columnField && imported.columns.includes(sp.columnField) ? sp.columnField : "");
-      setPivotValueField(sp?.valueField && imported.columns.includes(sp.valueField) ? sp.valueField : numCol);
-      setPivotAgg(sp?.aggregation || "SUM");
-      if (numCol) setFormulaInput(`=SUM(${numCol})`);
+
+      upsertAndActivateSheet({
+        id: `api_${Date.now()}_${imported.name.slice(0, 14)}`,
+        name: imported.name,
+        source: "api",
+        columns: imported.columns,
+        rows: imported.rows,
+        computedColumns: [],
+        loadedAt: new Date().toISOString(),
+        loadTimeMs: Math.max(1, Number((performance.now() - t0).toFixed(1))),
+        pivotRowField: sp?.rowField && imported.columns.includes(sp.rowField) ? sp.rowField : txtCol,
+        pivotColField: sp?.columnField && imported.columns.includes(sp.columnField) ? sp.columnField : "",
+        pivotValueField: sp?.valueField && imported.columns.includes(sp.valueField) ? sp.valueField : numCol,
+        pivotAgg: sp?.aggregation || "SUM",
+        formulaInput: numCol ? `=SUM(${numCol})` : txtCol ? `=COUNTA(${txtCol})` : "",
+      });
 
       setCommitTargetTable(imported.recommendedErpTable || "rowzero_imported_datasets");
       setCommitDatasetName(imported.name);
@@ -525,7 +829,7 @@ export default function RowZeroStudio() {
   };
 
   return (
-    <div className="space-y-4 max-w-[1600px] mx-auto pb-10">
+    <div className={cn("space-y-3.5", embedded ? "w-full" : "max-w-[1600px] mx-auto pb-10")}>
       {/* Hidden Multi-Format File Picker */}
       <input
         ref={fileInputRef}
@@ -535,44 +839,48 @@ export default function RowZeroStudio() {
         className="hidden"
       />
 
-      {/* Top Header & Action Ribbon */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 text-white flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+      {/* Top Header & Action Ribbon (Compact when embedded inside Report Register) */}
+      <div
+        className={cn(
+          "bg-slate-900 border border-slate-800 rounded-xl text-white flex flex-col xl:flex-row xl:items-center justify-between gap-3",
+          embedded ? "px-4 py-3.5" : "p-5"
+        )}
+      >
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="px-2 py-0.5 rounded bg-blue-600 text-white text-[10px] font-bold uppercase tracking-wider">
-              RowZero Engine
+              RowZero Free ($0) Engine
             </span>
             <span className="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-semibold">
-              Virtualized Big-Data Grid • Parquet / JSONL / XLSX • Live Pivots
+              Multi-Sheet Workbook • 50+ Excel &amp; RMG Functions • Parquet / JSONL / XLSX • Live Pivots &amp; Charts
             </span>
           </div>
-          <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
-            <Table2 size={20} className="text-sky-400" />
-            RowZero ERP Spreadsheet &amp; Big-Data Analytics Studio
-          </h1>
-          <p className="text-xs text-slate-400 max-w-3xl">
-            Analyze live ERP datasets or import multi-million-row compatible XLSX, CSV, TSV, Parquet &amp; JSONL files with Excel/RMG formulas, computed columns, and live reactive Pivot Tables.
-          </p>
+          <h2 className={cn("font-bold tracking-tight flex items-center gap-2", embedded ? "text-base" : "text-xl")}>
+            <Table2 size={embedded ? 17 : 20} className="text-sky-400" />
+            {embedded
+              ? "RowZero Report Analytics & Reactive Pivot Studio"
+              : "RowZero ERP Spreadsheet & Big-Data Analytics Studio"}
+          </h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-colors cursor-pointer"
           >
-            <Upload size={14} />
-            Import XLSX / CSV / Parquet / JSONL
+            <Upload size={13} />
+            Import File
           </button>
 
           <button
             type="button"
             onClick={openCommitErpDialog}
             disabled={baseRows.length === 0}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
           >
-            <Database size={14} />
-            Import Directly to ERP
+            <Database size={13} />
+            Commit to ERP
           </button>
 
           {datasetSource === "erp" && activeKey && (
@@ -580,10 +888,10 @@ export default function RowZeroStudio() {
               type="button"
               onClick={() => loadErpDataset(activeKey)}
               disabled={loadingData}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
             >
-              <RefreshCw size={14} className={loadingData ? "animate-spin" : ""} />
-              Live Refresh
+              <RefreshCw size={13} className={loadingData ? "animate-spin" : ""} />
+              Refresh
             </button>
           )}
 
@@ -591,49 +899,125 @@ export default function RowZeroStudio() {
             type="button"
             onClick={() => handleLoadBenchmark(50000)}
             disabled={loadingData}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition-colors cursor-pointer disabled:opacity-50"
           >
-            <Zap size={14} />
-            50,000-Row Speed Test
+            <Zap size={13} />
+            50k Row Test
           </button>
         </div>
       </div>
 
-      {/* Active Dataset Strip + Export Bar */}
-      <div className="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-          <Database size={16} className="text-blue-600 shrink-0" />
-          <select
-            value={activeKey}
-            onChange={(e) => {
-              if (e.target.value) loadErpDataset(e.target.value);
-            }}
-            className="bg-slate-50 border border-slate-300 text-slate-900 text-xs font-bold rounded-lg px-3 py-1.5 max-w-xs focus:outline-none focus:border-blue-600 cursor-pointer"
-            aria-label="Select live ERP dataset"
-          >
-            {!activeKey && <option value="">{datasetName}</option>}
-            {catalog.map((d) => (
-              <option key={d.key} value={d.key}>
-                {d.name} ({d.rowCount.toLocaleString()} rows)
-              </option>
-            ))}
-          </select>
+      {/* Multi-Sheet Free Workbook Tab Bar */}
+      {sheets.length > 0 && (
+        <div className="bg-slate-100 border border-slate-200 rounded-xl px-2 py-1.5 flex items-center gap-1.5 overflow-x-auto">
+          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 px-2 shrink-0">
+            Workbook Sheets:
+          </span>
+          {sheets.map((s) => {
+            const isCurrent = s.id === activeSheetId;
+            return (
+              <div
+                key={s.id}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border shrink-0 transition-colors",
+                  isCurrent
+                    ? "bg-white border-blue-400 text-blue-800 shadow-2xs"
+                    : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-white"
+                )}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    applySheetToState(s);
+                    if (s.reportId && onSelectReportId) onSelectReportId(s.reportId);
+                  }}
+                  className="inline-flex items-center gap-1.5 cursor-pointer max-w-[180px]"
+                >
+                  <FileText size={12} className={isCurrent ? "text-blue-600 shrink-0" : "text-slate-400 shrink-0"} />
+                  <span className="truncate">{s.name}</span>
+                  <span className="text-[10px] font-mono text-slate-400">({s.rows.length})</span>
+                </button>
+                {sheets.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => handleCloseSheet(s.id)}
+                    className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                    title="Close sheet tab"
+                  >
+                    <X size={11} />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Active Dataset Strip + Live Report Register Switcher + Export Bar */}
+      <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          {reportDatasets.length > 0 && (
+            <div className="flex items-center gap-1.5">
+              <FileSpreadsheet size={15} className="text-sky-600 shrink-0" />
+              <select
+                value={activeReportId}
+                onChange={(e) => {
+                  const hit = reportDatasets.find((r) => r.id === e.target.value);
+                  if (hit) {
+                    loadReportDataset(hit);
+                    if (onSelectReportId) onSelectReportId(hit.id);
+                  }
+                }}
+                className="bg-sky-50 border border-sky-300 text-slate-900 text-xs font-bold rounded-lg px-2.5 py-1.5 max-w-[230px] focus:outline-none focus:border-blue-600 cursor-pointer"
+                aria-label="Select live Report Register sheet"
+              >
+                {!activeReportId && <option value="">Switch Report Register Sheet...</option>}
+                {reportDatasets.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} ({r.rows.length.toLocaleString()} rows)
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="flex items-center gap-1.5">
+            <Database size={15} className="text-blue-600 shrink-0" />
+            <select
+              value={activeKey}
+              onChange={(e) => {
+                if (e.target.value) loadErpDataset(e.target.value);
+              }}
+              className="bg-slate-50 border border-slate-300 text-slate-900 text-xs font-bold rounded-lg px-2.5 py-1.5 max-w-[220px] focus:outline-none focus:border-blue-600 cursor-pointer"
+              aria-label="Select live ERP database table"
+            >
+              {!activeKey && <option value="">{datasetSource === "erp" ? datasetName : "Or Open ERP Table..."}</option>}
+              {catalog.map((d) => (
+                <option key={d.key} value={d.key}>
+                  {d.name} ({d.rowCount.toLocaleString()} rows)
+                </option>
+              ))}
+            </select>
+          </div>
 
           <span className="text-xs font-mono font-bold text-slate-700 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-md">
             {filteredRows.length.toLocaleString()} / {baseRows.length.toLocaleString()} rows × {allColumns.length} cols
           </span>
           <span className="text-[11px] font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-md">
-            Loaded in {loadTimeMs}ms
+            {loadTimeMs}ms
           </span>
-          {loadedAt && (
-            <span className="text-[11px] text-slate-500 hidden sm:inline">
-              Synced: {new Date(loadedAt).toLocaleTimeString()}
-            </span>
-          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-          <span className="text-[11px] font-bold text-slate-500 uppercase mr-1">Export for RowZero:</span>
+          <button
+            type="button"
+            onClick={handleCopyTsv}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition-colors cursor-pointer"
+            title="Copy filtered rows as TSV for instant paste into RowZero or Excel"
+          >
+            <Copy size={12} />
+            Copy TSV
+          </button>
           {(["parquet", "jsonl", "csv", "xlsx"] as const).map((fmt) => (
             <button
               key={fmt}
@@ -647,7 +1031,7 @@ export default function RowZeroStudio() {
         </div>
       </div>
 
-      {/* Live Formula Bar (RowZero Excel + RMG Functions) */}
+      {/* Live Formula Bar (RowZero Free Excel + RMG Functions) */}
       <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2">
         <div className="flex flex-col md:flex-row md:items-center gap-2">
           <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-900 text-white rounded-lg text-xs font-mono font-bold shrink-0">
@@ -658,12 +1042,12 @@ export default function RowZeroStudio() {
             type="text"
             value={formulaInput}
             onChange={(e) => setFormulaInput(e.target.value)}
-            placeholder='=SUM(order_qty)  or  =EFF(1250, 8.5, 32, 480)  or  =SUMIF(buyer, "H&M", order_qty)'
+            placeholder='=SUM(actualProd)  or  =XLOOKUP("H&M", buyer, balanceQty)  or  =SUMIFS(receivedQty, status, "Running")'
             className="flex-1 px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-mono text-slate-900 focus:bg-white focus:border-blue-600 focus:outline-none"
           />
           <div
             className={cn(
-              "px-3 py-1.5 rounded-lg border text-xs font-mono font-bold min-w-[140px] text-right shrink-0",
+              "px-3 py-1.5 rounded-lg border text-xs font-mono font-bold min-w-[150px] text-right shrink-0",
               formulaEvaluation.isError
                 ? "bg-rose-50 border-rose-200 text-rose-700"
                 : "bg-emerald-50 border-emerald-200 text-emerald-800"
@@ -677,7 +1061,7 @@ export default function RowZeroStudio() {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold shrink-0 cursor-pointer"
           >
             <BookOpen size={13} />
-            {showFormulaCatalog ? "Hide Formulas" : "Formula Library"}
+            {showFormulaCatalog ? "Hide Library" : `Formulas (${ROWZERO_FORMULA_CATALOG.length})`}
           </button>
         </div>
 
@@ -686,12 +1070,18 @@ export default function RowZeroStudio() {
           <span className="text-slate-500 font-semibold">Quick Try:</span>
           {[
             `=COUNTA(${allColumns[0] || "id"})`,
-            ...(numericSummary ? [`=SUM(${numericSummary.col})`, `=AVERAGE(${numericSummary.col})`, `=MEDIAN(${numericSummary.col})`] : []),
+            `=UNIQUE(${allColumns[0] || "id"})`,
+            ...(numericSummary?.isNumeric
+              ? [
+                  `=SUM(${numericSummary.col})`,
+                  `=AVERAGE(${numericSummary.col})`,
+                  `=PERCENTILE(${numericSummary.col}, 0.9)`,
+                ]
+              : []),
             "=EFF(1250, 8.5, 32, 480)",
             "=DHU(18, 600)",
-            "=CMT(14.5, 0.048, 68)",
-            "=CHEM(120, 8, 2.5)",
-            "=KNITCONS(74, 56, 180, 8)",
+            "=FOB(2.4, 0.55, 1.35, 0.45, 18)",
+            "=TODAY()",
           ].map((ex) => (
             <button
               key={ex}
@@ -705,22 +1095,43 @@ export default function RowZeroStudio() {
         </div>
 
         {showFormulaCatalog && (
-          <div className="pt-2 border-t border-slate-200 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 max-h-60 overflow-y-auto">
-            {ROWZERO_FORMULA_CATALOG.map((item) => (
-              <button
-                key={item.name}
-                type="button"
-                onClick={() => setFormulaInput(item.example)}
-                className="text-left p-2 rounded-lg border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 transition-colors cursor-pointer"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono font-bold text-xs text-slate-900">{item.name}</span>
-                  <span className="text-[10px] font-semibold text-slate-500">{item.category}</span>
-                </div>
-                <div className="text-[10.5px] font-mono text-blue-700 truncate mt-0.5">{item.syntax}</div>
-                <div className="text-[10.5px] text-slate-600 mt-0.5 line-clamp-1">{item.description}</div>
-              </button>
-            ))}
+          <div className="pt-2 border-t border-slate-200 space-y-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {["All", "Math & Stats", "Logic & Lookup", "Text & Date", "Garment & RMG"].map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setFormulaCategory(cat)}
+                  className={cn(
+                    "px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer",
+                    formulaCategory === cat
+                      ? "bg-slate-900 text-white"
+                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                  )}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 max-h-60 overflow-y-auto">
+              {ROWZERO_FORMULA_CATALOG.filter(
+                (item) => formulaCategory === "All" || item.category === formulaCategory
+              ).map((item) => (
+                <button
+                  key={item.name}
+                  type="button"
+                  onClick={() => setFormulaInput(item.example)}
+                  className="text-left p-2 rounded-lg border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono font-bold text-xs text-slate-900">{item.name}</span>
+                    <span className="text-[10px] font-semibold text-slate-500">{item.category}</span>
+                  </div>
+                  <div className="text-[10.5px] font-mono text-blue-700 truncate mt-0.5">{item.syntax}</div>
+                  <div className="text-[10.5px] text-slate-600 mt-0.5 line-clamp-1">{item.description}</div>
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -728,11 +1139,11 @@ export default function RowZeroStudio() {
       {/* Workspace Mode Tabs */}
       <div className="bg-slate-100 p-1 rounded-xl grid grid-cols-2 md:grid-cols-5 gap-1">
         {[
-          { id: "grid" as const, label: "Data Table Grid", sub: "Virtualized + Computed Cols", icon: Table2 },
-          { id: "pivot" as const, label: "Pivot Tables & Charts", sub: "Compact / Tabular / Data Table", icon: BarChart3 },
-          { id: "datasets" as const, label: `ERP Dataset Library (${catalog.length})`, sub: "Live RBAC-Scoped Tables", icon: Database },
-          { id: "api" as const, label: "RowZero API & ERP Import", sub: "Workbook API, Presets & Sync", icon: Globe },
-          { id: "import" as const, label: "File Import & Export", sub: "Parquet, JSONL, XLSX, CSV", icon: FileSpreadsheet },
+          { id: "grid" as const, label: "Data Table Grid", sub: "Virtualized + Filters + Freeze", icon: Table2 },
+          { id: "pivot" as const, label: "Pivot Tables & Charts", sub: "5 Chart Types + % + Export", icon: BarChart3 },
+          { id: "datasets" as const, label: `ERP Tables (${catalog.length})`, sub: "Live RBAC-Scoped Tables", icon: Database },
+          { id: "api" as const, label: "RowZero API & Sync", sub: "Workbook API, Presets & Feed", icon: Globe },
+          { id: "import" as const, label: "File Import & Free Guide", sub: "Parquet, JSONL, XLSX, CSV", icon: FileSpreadsheet },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -742,7 +1153,7 @@ export default function RowZeroStudio() {
               type="button"
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                "px-3 py-2.5 rounded-lg text-left flex items-center gap-2.5 transition-colors cursor-pointer",
+                "px-3 py-2 rounded-lg text-left flex items-center gap-2.5 transition-colors cursor-pointer",
                 active ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
               )}
             >
@@ -758,11 +1169,30 @@ export default function RowZeroStudio() {
 
       {/* TAB 1: VIRTUALIZED DATA TABLE GRID */}
       {activeTab === "grid" && (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDraggingFile(true);
+          }}
+          onDragLeave={() => setIsDraggingFile(false)}
+          onDrop={handleGridDrop}
+          className={cn(
+            "bg-white border rounded-xl overflow-hidden shadow-xs relative transition-colors",
+            isDraggingFile ? "border-blue-500 ring-2 ring-blue-200" : "border-slate-200"
+          )}
+        >
+          {isDraggingFile && (
+            <div className="absolute inset-0 z-30 bg-blue-600/90 text-white flex flex-col items-center justify-center gap-2 pointer-events-none">
+              <Upload size={34} />
+              <div className="text-base font-extrabold">Drop XLSX, CSV, TSV, Parquet, or JSONL file</div>
+              <div className="text-xs text-blue-100">Opens instantly as a new sheet in your RowZero workbook</div>
+            </div>
+          )}
+
           {/* Grid Toolbar */}
-          <div className="p-3 border-b border-slate-200 bg-slate-50 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2 flex-1">
-              <div className="relative flex-1 max-w-sm">
+          <div className="p-3 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+              <div className="relative flex-1 min-w-[180px] max-w-xs">
                 <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
@@ -772,30 +1202,99 @@ export default function RowZeroStudio() {
                     setScrollTop(0);
                     if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
                   }}
-                  placeholder="Filter across all columns instantly..."
+                  placeholder="Instant filter all columns..."
                   className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:border-blue-600"
                 />
+              </div>
+
+              {/* Per-Column Quick Filter */}
+              <div className="flex items-center gap-1 bg-white border border-slate-300 rounded-lg px-2 py-1">
+                <Filter size={12} className="text-slate-500 shrink-0" />
+                <select
+                  value={filterCol}
+                  onChange={(e) => {
+                    setFilterCol(e.target.value);
+                    setFilterVal("");
+                  }}
+                  className="text-xs font-semibold text-slate-700 bg-transparent focus:outline-none cursor-pointer max-w-[120px]"
+                  aria-label="Filter by column"
+                >
+                  <option value="">Col Filter...</option>
+                  {allColumns.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+                {filterCol && (
+                  <select
+                    value={filterVal}
+                    onChange={(e) => setFilterVal(e.target.value)}
+                    className="text-xs font-mono text-blue-700 bg-blue-50 rounded px-1.5 py-0.5 focus:outline-none cursor-pointer max-w-[140px]"
+                    aria-label="Filter column value"
+                  >
+                    <option value="">All ({filterColDistinctValues.length})</option>
+                    {filterColDistinctValues.map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {(filterCol || filterVal) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFilterCol("");
+                      setFilterVal("");
+                    }}
+                    className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                    title="Clear column filter"
+                  >
+                    <X size={12} />
+                  </button>
+                )}
               </div>
 
               <button
                 type="button"
                 onClick={() => setShowComputedModal(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
               >
                 <Plus size={13} />
-                Add Computed Column
+                Computed Col
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setFreezeFirstCol((v) => !v)}
+                className={cn(
+                  "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors",
+                  freezeFirstCol
+                    ? "bg-blue-50 border-blue-300 text-blue-800"
+                    : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100"
+                )}
+                title="Freeze first column while scrolling horizontally"
+              >
+                <Pin size={12} />
+                Freeze 1st Col
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setConditionalFormat((v) => !v)}
+                className={cn(
+                  "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors",
+                  conditionalFormat
+                    ? "bg-emerald-50 border-emerald-300 text-emerald-800"
+                    : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100"
+                )}
+                title="Highlight negative/alert values & top-quartile numbers"
+              >
+                <Sparkles size={12} />
+                Heat Highlight
               </button>
             </div>
-
-            {numericSummary && (
-              <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-slate-700 bg-white border border-slate-200 px-3 py-1.5 rounded-lg">
-                <span className="font-bold text-blue-700">{numericSummary.col}:</span>
-                <span>SUM {numericSummary.sum.toLocaleString()}</span>
-                <span>AVG {numericSummary.avg.toLocaleString()}</span>
-                <span>MIN {numericSummary.min.toLocaleString()}</span>
-                <span>MAX {numericSummary.max.toLocaleString()}</span>
-              </div>
-            )}
           </div>
 
           {/* Active Computed Columns Bar */}
@@ -837,27 +1336,29 @@ export default function RowZeroStudio() {
             ) : allColumns.length === 0 || filteredRows.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center p-8 space-y-2">
                 <Table2 size={28} className="text-slate-300" />
-                <p className="text-sm font-bold text-slate-700">No rows match the current dataset or filter</p>
+                <p className="text-sm font-bold text-slate-700">No rows match the current report or filter</p>
                 <p className="text-xs text-slate-500">
-                  Switch ERP datasets above, import a Parquet/CSV/XLSX/JSONL file, or run the 50,000-Row Speed Test.
+                  Switch Report Register sheets above, drag &amp; drop a Parquet/CSV/XLSX/JSONL file here, or run the 50k Row Test.
                 </p>
               </div>
             ) : (
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 z-10 bg-slate-100 border-b border-slate-300">
+                <thead className="sticky top-0 z-20 bg-slate-100 border-b border-slate-300">
                   <tr>
-                    <th className="px-2.5 py-2 text-[10px] font-mono font-bold text-slate-500 border-r border-slate-200 w-14 text-right bg-slate-100">
+                    <th className="px-2.5 py-2 text-[10px] font-mono font-bold text-slate-500 border-r border-slate-200 w-12 text-right bg-slate-100 sticky left-0 z-30">
                       #
                     </th>
-                    {allColumns.map((col) => {
+                    {allColumns.map((col, colIdx) => {
                       const isComputed = computedColumns.some((c) => c.name === col);
+                      const isFrozen = freezeFirstCol && colIdx === 0;
                       return (
                         <th
                           key={col}
                           onClick={() => handleSort(col)}
                           className={cn(
                             "px-3 py-2 text-[11px] font-bold border-r border-slate-200 whitespace-nowrap cursor-pointer select-none hover:bg-slate-200/70",
-                            isComputed ? "bg-blue-50 text-blue-900" : "bg-slate-100 text-slate-800"
+                            isComputed ? "bg-blue-50 text-blue-900" : "bg-slate-100 text-slate-800",
+                            isFrozen && "sticky left-12 z-20 border-r-slate-300"
                           )}
                         >
                           <div className="inline-flex items-center gap-1.5">
@@ -889,20 +1390,35 @@ export default function RowZeroStudio() {
                           globalIdx % 2 === 1 ? "bg-slate-50/40" : "bg-white"
                         )}
                       >
-                        <td className="px-2.5 py-1 text-[10.5px] font-mono text-slate-400 border-r border-slate-200 text-right bg-slate-50/60">
+                        <td className="px-2.5 py-1 text-[10.5px] font-mono text-slate-400 border-r border-slate-200 text-right bg-slate-50 sticky left-0 z-10">
                           {globalIdx + 1}
                         </td>
-                        {allColumns.map((col) => {
+                        {allColumns.map((col, colIdx) => {
                           const v = row[col];
                           const isNum = typeof v === "number";
                           const isComputed = computedColumns.some((c) => c.name === col);
+                          const isFrozen = freezeFirstCol && colIdx === 0;
+                          const isSelected = selectedCell?.rowIdx === globalIdx && selectedCell?.col === col;
+                          const bound = conditionalFormat && isNum ? colBounds[col] : undefined;
+                          const heatClass =
+                            conditionalFormat && isNum
+                              ? v < 0
+                                ? "bg-rose-50 text-rose-800 font-bold"
+                                : bound && bound.max > bound.min && v >= bound.p75
+                                  ? "bg-emerald-50 text-emerald-800 font-bold"
+                                  : ""
+                              : "";
                           return (
                             <td
                               key={col}
+                              onClick={() => setSelectedCell({ rowIdx: globalIdx, col, value: v })}
                               className={cn(
-                                "px-3 py-1 border-r border-slate-100 whitespace-nowrap max-w-[240px] truncate",
+                                "px-3 py-1 border-r border-slate-100 whitespace-nowrap max-w-[240px] truncate cursor-cell",
                                 isNum ? "font-mono text-right text-slate-900" : "text-slate-700",
-                                isComputed && "bg-blue-50/30 font-semibold text-blue-900"
+                                isComputed && "bg-blue-50/30 font-semibold text-blue-900",
+                                isFrozen && "sticky left-12 z-10 bg-white border-r-slate-200 font-semibold",
+                                heatClass,
+                                isSelected && "ring-2 ring-inset ring-blue-600 bg-blue-50/80"
                               )}
                               title={v === null || v === undefined ? "" : String(v)}
                             >
@@ -922,10 +1438,35 @@ export default function RowZeroStudio() {
               </table>
             )}
           </div>
+
+          {/* Live Spreadsheet Status Bar (Click any cell to inspect column SUM / AVG / COUNT / UNIQUE) */}
+          <div className="px-3.5 py-2 bg-slate-900 text-slate-200 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-sky-400 font-bold">
+                {selectedCell
+                  ? `Cell [R${selectedCell.rowIdx + 1} · ${selectedCell.col}]: ${String(selectedCell.value ?? "—").slice(0, 32)}`
+                  : "Tip: Click any cell to inspect column stats • Drag & drop XLSX/CSV/Parquet here"}
+              </span>
+            </div>
+            {numericSummary && (
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-amber-300 font-bold">{numericSummary.col}:</span>
+                <span>UNIQUE {numericSummary.unique.toLocaleString()}</span>
+                {numericSummary.isNumeric && (
+                  <>
+                    <span>SUM {numericSummary.sum.toLocaleString()}</span>
+                    <span>AVG {numericSummary.avg.toLocaleString()}</span>
+                    <span>MIN {numericSummary.min.toLocaleString()}</span>
+                    <span>MAX {numericSummary.max.toLocaleString()}</span>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
-      {/* TAB 2: REACTIVE PIVOT TABLES & CHARTS (RowZero Compact / Tabular / Data Table Modes) */}
+      {/* TAB 2: REACTIVE PIVOT TABLES & MULTI-TYPE CHARTS (RowZero Free Tier) */}
       {activeTab === "pivot" && (
         <div className="space-y-4">
           <div className="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -979,7 +1520,7 @@ export default function RowZeroStudio() {
               </select>
             </div>
             <div>
-              <label className="block text-[10.5px] font-bold uppercase text-slate-500 mb-1">RowZero Pivot Mode</label>
+              <label className="block text-[10.5px] font-bold uppercase text-slate-500 mb-1">Pivot Layout Mode</label>
               <div className="grid grid-cols-3 gap-1 bg-slate-100 p-0.5 rounded-lg">
                 {(["compact", "tabular", "datatable"] as const).map((m) => (
                   <button
@@ -1002,14 +1543,42 @@ export default function RowZeroStudio() {
             <div className="grid grid-cols-1 xl:grid-cols-5 gap-4">
               {/* Pivot Table */}
               <div className="xl:col-span-3 bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <div className="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+                <div className="px-4 py-2.5 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs font-bold text-slate-800">
                     {pivotAgg}({pivotValueField}) by {pivotRowField}
                     {pivotColField ? ` × ${pivotColField}` : ""} ({pivotResult.rows.length} groups)
                   </div>
-                  <span className="text-[11px] font-mono font-bold text-blue-700">
-                    Grand Total: {pivotResult.grandTotal.toLocaleString()}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowPctOfTotal((v) => !v)}
+                      className={cn(
+                        "px-2 py-1 rounded text-[11px] font-bold border cursor-pointer",
+                        showPctOfTotal
+                          ? "bg-blue-600 border-blue-600 text-white"
+                          : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100"
+                      )}
+                    >
+                      % of Total
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleExportPivot("csv")}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-[11px] font-bold cursor-pointer"
+                    >
+                      <Download size={11} /> CSV
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleExportPivot("xlsx")}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      <Download size={11} /> XLSX
+                    </button>
+                    <span className="text-[11px] font-mono font-bold text-blue-700">
+                      Total: {pivotResult.grandTotal.toLocaleString()}
+                    </span>
+                  </div>
                 </div>
                 <div className="overflow-auto max-h-[420px]">
                   <table className="w-full text-left border-collapse text-xs">
@@ -1027,29 +1596,42 @@ export default function RowZeroStudio() {
                         {pivotColField && (
                           <th className="px-3 py-2 font-bold text-slate-900 text-right bg-slate-200/70">Grand Total</th>
                         )}
+                        {showPctOfTotal && (
+                          <th className="px-3 py-2 font-bold text-blue-800 text-right bg-blue-50/70">% Share</th>
+                        )}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {pivotResult.rows.map((pr) => (
-                        <tr key={pr.rowKey} className="hover:bg-slate-50">
-                          <td className="px-3 py-2 font-semibold text-slate-900">{pr.rowKey}</td>
-                          {pivotMode !== "compact" && (
-                            <td className="px-3 py-2 text-right font-mono text-slate-500">
-                              {pr.recordCount.toLocaleString()}
-                            </td>
-                          )}
-                          {pivotResult.columnKeys.map((ck) => (
-                            <td key={ck} className="px-3 py-2 text-right font-mono text-slate-800">
-                              {(pr.cells[ck] || 0).toLocaleString()}
-                            </td>
-                          ))}
-                          {pivotColField && (
-                            <td className="px-3 py-2 text-right font-mono font-bold text-slate-900 bg-slate-50">
-                              {pr.total.toLocaleString()}
-                            </td>
-                          )}
-                        </tr>
-                      ))}
+                      {pivotResult.rows.map((pr) => {
+                        const pct = pivotResult.grandTotal
+                          ? ((pr.total / pivotResult.grandTotal) * 100).toFixed(1)
+                          : "0.0";
+                        return (
+                          <tr key={pr.rowKey} className="hover:bg-slate-50">
+                            <td className="px-3 py-2 font-semibold text-slate-900">{pr.rowKey}</td>
+                            {pivotMode !== "compact" && (
+                              <td className="px-3 py-2 text-right font-mono text-slate-500">
+                                {pr.recordCount.toLocaleString()}
+                              </td>
+                            )}
+                            {pivotResult.columnKeys.map((ck) => (
+                              <td key={ck} className="px-3 py-2 text-right font-mono text-slate-800">
+                                {(pr.cells[ck] || 0).toLocaleString()}
+                              </td>
+                            ))}
+                            {pivotColField && (
+                              <td className="px-3 py-2 text-right font-mono font-bold text-slate-900 bg-slate-50">
+                                {pr.total.toLocaleString()}
+                              </td>
+                            )}
+                            {showPctOfTotal && (
+                              <td className="px-3 py-2 text-right font-mono font-bold text-blue-800 bg-blue-50/30">
+                                {pct}%
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })}
                     </tbody>
                     {pivotMode !== "datatable" && (
                       <tfoot className="bg-slate-900 text-white font-mono font-bold">
@@ -1066,6 +1648,7 @@ export default function RowZeroStudio() {
                           {pivotColField && (
                             <td className="px-3 py-2 text-right">{pivotResult.grandTotal.toLocaleString()}</td>
                           )}
+                          {showPctOfTotal && <td className="px-3 py-2 text-right">100.0%</td>}
                         </tr>
                       </tfoot>
                     )}
@@ -1073,28 +1656,105 @@ export default function RowZeroStudio() {
                 </div>
               </div>
 
-              {/* Synchronized Chart */}
+              {/* Synchronized Multi-Type Chart (Bar, Stacked Bar, Line, Area, Pie) */}
               <div className="xl:col-span-2 bg-white border border-slate-200 rounded-xl p-4 flex flex-col">
-                <h3 className="text-xs font-bold text-slate-800 mb-3">
-                  Live Synchronized Chart (Top {pivotResult.chartData.length} Groups)
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <h3 className="text-xs font-bold text-slate-800">
+                    Synchronized Chart (Top {pivotResult.chartData.length})
+                  </h3>
+                  <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg">
+                    {(
+                      [
+                        { id: "bar", label: "Bar" },
+                        { id: "stacked", label: "Stacked" },
+                        { id: "line", label: "Line" },
+                        { id: "area", label: "Area" },
+                        { id: "pie", label: "Pie" },
+                      ] as Array<{ id: PivotChartType; label: string }>
+                    ).map((ct) => (
+                      <button
+                        key={ct.id}
+                        type="button"
+                        onClick={() => setPivotChartType(ct.id)}
+                        className={cn(
+                          "px-2 py-1 rounded text-[10.5px] font-bold cursor-pointer transition-colors",
+                          pivotChartType === ct.id ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+                        )}
+                      >
+                        {ct.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="flex-1 min-h-[340px]">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={pivotResult.chartData} margin={{ top: 8, right: 12, left: 0, bottom: 32 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                      <XAxis dataKey="name" tick={{ fontSize: 10 }} angle={-20} textAnchor="end" interval={0} />
-                      <YAxis tick={{ fontSize: 10 }} />
-                      <Tooltip />
-                      <Legend wrapperStyle={{ fontSize: "11px" }} />
-                      <Bar dataKey="Total" fill="#2563eb" radius={[4, 4, 0, 0]} />
-                    </BarChart>
+                    {pivotChartType === "line" ? (
+                      <LineChart data={pivotResult.chartData} margin={{ top: 8, right: 12, left: 0, bottom: 32 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                        <XAxis dataKey="name" tick={{ fontSize: 10 }} angle={-20} textAnchor="end" interval={0} />
+                        <YAxis tick={{ fontSize: 10 }} />
+                        <Tooltip />
+                        <Legend wrapperStyle={{ fontSize: "11px" }} />
+                        <Line type="monotone" dataKey="Total" stroke="#2563eb" strokeWidth={2.5} dot={{ r: 3 }} />
+                      </LineChart>
+                    ) : pivotChartType === "area" ? (
+                      <AreaChart data={pivotResult.chartData} margin={{ top: 8, right: 12, left: 0, bottom: 32 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                        <XAxis dataKey="name" tick={{ fontSize: 10 }} angle={-20} textAnchor="end" interval={0} />
+                        <YAxis tick={{ fontSize: 10 }} />
+                        <Tooltip />
+                        <Legend wrapperStyle={{ fontSize: "11px" }} />
+                        <Area type="monotone" dataKey="Total" stroke="#2563eb" fill="#bfdbfe" strokeWidth={2} />
+                      </AreaChart>
+                    ) : pivotChartType === "pie" ? (
+                      <PieChart>
+                        <Pie
+                          data={pivotResult.chartData.slice(0, 8)}
+                          dataKey="Total"
+                          nameKey="name"
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={52}
+                          outerRadius={112}
+                          paddingAngle={2}
+                          label={({ name, percent }) => `${String(name).slice(0, 12)} ${((percent || 0) * 100).toFixed(0)}%`}
+                          labelLine={false}
+                        >
+                          {pivotResult.chartData.slice(0, 8).map((_, idx) => (
+                            <Cell key={idx} fill={CHART_PALETTE[idx % CHART_PALETTE.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip />
+                        <Legend wrapperStyle={{ fontSize: "11px" }} />
+                      </PieChart>
+                    ) : pivotChartType === "stacked" && pivotColField && pivotResult.columnKeys.length > 0 ? (
+                      <BarChart data={pivotResult.chartData} margin={{ top: 8, right: 12, left: 0, bottom: 32 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                        <XAxis dataKey="name" tick={{ fontSize: 10 }} angle={-20} textAnchor="end" interval={0} />
+                        <YAxis tick={{ fontSize: 10 }} />
+                        <Tooltip />
+                        <Legend wrapperStyle={{ fontSize: "11px" }} />
+                        {pivotResult.columnKeys.slice(0, 6).map((ck, idx) => (
+                          <Bar key={ck} dataKey={ck} stackId="a" fill={CHART_PALETTE[idx % CHART_PALETTE.length]} />
+                        ))}
+                      </BarChart>
+                    ) : (
+                      <BarChart data={pivotResult.chartData} margin={{ top: 8, right: 12, left: 0, bottom: 32 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                        <XAxis dataKey="name" tick={{ fontSize: 10 }} angle={-20} textAnchor="end" interval={0} />
+                        <YAxis tick={{ fontSize: 10 }} />
+                        <Tooltip />
+                        <Legend wrapperStyle={{ fontSize: "11px" }} />
+                        <Bar dataKey="Total" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                      </BarChart>
+                    )}
                   </ResponsiveContainer>
                 </div>
               </div>
             </div>
           ) : (
             <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-xs text-slate-500">
-              Load a dataset with rows to generate reactive Pivot Tables and synchronized charts.
+              Load a report or dataset with rows to generate reactive Pivot Tables and synchronized charts.
             </div>
           )}
         </div>

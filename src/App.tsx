@@ -33,7 +33,6 @@ const DynamicRoutingStudio = lazy(() => import('./pages/DynamicRoutingStudio'));
 const ErpFlowArchitecture = lazy(() => import('./pages/ErpFlowArchitecture'));
 const OrderBookingFlow = lazy(() => import('./pages/OrderBookingFlow'));
 const ReportRegister = lazy(() => import('./pages/ReportRegister'));
-const RowZeroStudio = lazy(() => import('./pages/RowZeroStudio'));
 const ModuleUsers = lazy(() => import('./pages/ModuleUsers'));
 const Admin = lazy(() => import('./pages/Admin'));
 
@@ -170,8 +169,8 @@ export default function App() {
                 {/* Enterprise RMG Report Register (Fabric, Dyeing, Cutting, Print, Wash, Sewing NPT/HP/EOD, Subcontract, Reverse, Logistics) */}
                 <Route path="report-register" element={<ReportRegister />} />
 
-                {/* RowZero Big-Data Spreadsheet, Dataset Library, Formula & Reactive Pivot Studio */}
-                <Route path="rowzero-studio" element={<RowZeroStudio />} />
+                {/* Redirect legacy RowZero Studio bookmarks directly into Report Register RowZero View */}
+                <Route path="rowzero-studio" element={<Navigate to="/report-register?view=rowzero" replace />} />
 
                 {/* Shared engineering calculators */}
                 <Route path="erp-tools" element={<ErpTools />} />

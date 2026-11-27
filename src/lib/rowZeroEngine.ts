@@ -65,7 +65,7 @@ export interface PivotResult {
 
 export interface FormulaCatalogItem {
   name: string;
-  category: "Math & Stats" | "Logic & Lookup" | "Text" | "Garment & RMG";
+  category: "Math & Stats" | "Logic & Lookup" | "Text & Date" | "Garment & RMG";
   syntax: string;
   example: string;
   description: string;
@@ -75,29 +75,52 @@ export const ROWZERO_FORMULA_CATALOG: FormulaCatalogItem[] = [
   { name: "SUM", category: "Math & Stats", syntax: "=SUM(col_or_nums)", example: "=SUM(order_qty)", description: "Sum a column or list of numbers" },
   { name: "AVERAGE", category: "Math & Stats", syntax: "=AVERAGE(col_or_nums)", example: "=AVERAGE(order_qty)", description: "Arithmetic mean across rows or values" },
   { name: "MEDIAN", category: "Math & Stats", syntax: "=MEDIAN(col_or_nums)", example: "=MEDIAN(order_qty)", description: "Middle value across a column or list" },
+  { name: "PERCENTILE", category: "Math & Stats", syntax: "=PERCENTILE(col, k)", example: "=PERCENTILE(order_qty, 0.9)", description: "k-th percentile across numeric column (0–1)" },
   { name: "STDEV", category: "Math & Stats", syntax: "=STDEV(col_or_nums)", example: "=STDEV(order_qty)", description: "Sample standard deviation" },
   { name: "MIN", category: "Math & Stats", syntax: "=MIN(col_or_nums)", example: "=MIN(order_qty)", description: "Smallest numeric value" },
   { name: "MAX", category: "Math & Stats", syntax: "=MAX(col_or_nums)", example: "=MAX(order_qty)", description: "Largest numeric value" },
   { name: "COUNT", category: "Math & Stats", syntax: "=COUNT(col)", example: "=COUNT(order_qty)", description: "Count numeric entries" },
   { name: "COUNTA", category: "Math & Stats", syntax: "=COUNTA(col)", example: "=COUNTA(buyer)", description: "Count non-empty values" },
+  { name: "UNIQUE", category: "Math & Stats", syntax: "=UNIQUE(col)", example: "=UNIQUE(buyer)", description: "Count distinct values in a column" },
+  { name: "RANK", category: "Math & Stats", syntax: "=RANK(val, col)", example: "=RANK([actualProd], actualProd)", description: "Rank a value descending within a column" },
   { name: "ROUND", category: "Math & Stats", syntax: "=ROUND(val, digits)", example: "=ROUND(1207/2500*100, 2)", description: "Round to decimal precision" },
+  { name: "CEILING", category: "Math & Stats", syntax: "=CEILING(val, sig)", example: "=CEILING(1243, 24)", description: "Round up to nearest carton/pack multiple" },
+  { name: "FLOOR", category: "Math & Stats", syntax: "=FLOOR(val, sig)", example: "=FLOOR(1243, 24)", description: "Round down to nearest multiple" },
   { name: "PCT", category: "Math & Stats", syntax: "=PCT(part, total)", example: "=PCT(18500, 25000)", description: "Percentage ratio (part / total * 100)" },
   { name: "ABS", category: "Math & Stats", syntax: "=ABS(val)", example: "=ABS(-420)", description: "Absolute numeric value" },
   { name: "SQRT", category: "Math & Stats", syntax: "=SQRT(val)", example: "=SQRT(144)", description: "Square root" },
   { name: "POWER", category: "Math & Stats", syntax: "=POWER(base, exp)", example: "=POWER(2, 8)", description: "Exponentiation" },
+  { name: "XLOOKUP", category: "Logic & Lookup", syntax: '=XLOOKUP(key, searchCol, returnCol, fallback)', example: '=XLOOKUP("H&M", buyer, order_qty, 0)', description: "Modern Excel/RowZero exact lookup across columns" },
+  { name: "VLOOKUP", category: "Logic & Lookup", syntax: '=VLOOKUP(key, searchCol, returnCol)', example: '=VLOOKUP("H&M", buyer, status)', description: "Lookup matching row value from another column" },
   { name: "IF", category: "Logic & Lookup", syntax: "=IF(cond, trueVal, falseVal)", example: '=IF([wip] > 500, "Bottleneck", "On Track")', description: "Conditional branch for row or sheet formulas" },
+  { name: "IFS", category: "Logic & Lookup", syntax: "=IFS(c1, v1, c2, v2, ...)", example: '=IFS([actualEffPct]>=75,"A", [actualEffPct]>=60,"B", 1,"C")', description: "Multi-branch conditional evaluation" },
+  { name: "SWITCH", category: "Logic & Lookup", syntax: '=SWITCH(expr, k1, v1, ..., fallback)', example: '=SWITCH([status], "Closed", 100, "Running", 50, 0)', description: "Match expression against multiple cases" },
+  { name: "AND", category: "Logic & Lookup", syntax: "=AND(cond1, cond2, ...)", example: "=AND(10 > 5, 20 >= 20)", description: "TRUE if all conditions are true" },
+  { name: "OR", category: "Logic & Lookup", syntax: "=OR(cond1, cond2, ...)", example: "=OR(10 > 50, 20 >= 20)", description: "TRUE if any condition is true" },
+  { name: "NOT", category: "Logic & Lookup", syntax: "=NOT(cond)", example: "=NOT(0)", description: "Invert boolean condition" },
   { name: "SUMIF", category: "Logic & Lookup", syntax: '=SUMIF(col, "match", sumCol)', example: '=SUMIF(buyer, "H&M", order_qty)', description: "Conditional column sum across dataset" },
+  { name: "SUMIFS", category: "Logic & Lookup", syntax: '=SUMIFS(sumCol, col1, c1, col2, c2)', example: '=SUMIFS(order_qty, buyer, "H&M", status, "Running")', description: "Multi-criteria conditional sum" },
   { name: "COUNTIF", category: "Logic & Lookup", syntax: '=COUNTIF(col, "match")', example: '=COUNTIF(status, "Running")', description: "Count rows matching condition" },
+  { name: "COUNTIFS", category: "Logic & Lookup", syntax: '=COUNTIFS(col1, c1, col2, c2)', example: '=COUNTIFS(buyer, "H&M", status, "Running")', description: "Multi-criteria conditional row count" },
   { name: "AVERAGEIF", category: "Logic & Lookup", syntax: '=AVERAGEIF(col, "match", avgCol)', example: '=AVERAGEIF(status, "Running", order_qty)', description: "Conditional average across dataset" },
+  { name: "AVERAGEIFS", category: "Logic & Lookup", syntax: '=AVERAGEIFS(avgCol, col1, c1, col2, c2)', example: '=AVERAGEIFS(order_qty, buyer, "H&M")', description: "Multi-criteria conditional average" },
   { name: "IFERROR", category: "Logic & Lookup", syntax: "=IFERROR(expr, fallback)", example: "=IFERROR([total_delivered]/[order_qty], 0)", description: "Return fallback if formula errors" },
-  { name: "CONCAT", category: "Text", syntax: "=CONCAT(a, b, ...)", example: '=CONCAT([buyer], " - ", [style_no])', description: "Join text or column values" },
-  { name: "UPPER", category: "Text", syntax: "=UPPER(text)", example: "=UPPER([buyer])", description: "Convert string to uppercase" },
-  { name: "LOWER", category: "Text", syntax: "=LOWER(text)", example: "=LOWER([status])", description: "Convert string to lowercase" },
-  { name: "LEFT", category: "Text", syntax: "=LEFT(text, n)", example: "=LEFT([file_no], 6)", description: "First n characters" },
-  { name: "LEN", category: "Text", syntax: "=LEN(text)", example: "=LEN([style_no])", description: "Character length" },
+  { name: "CONCAT", category: "Text & Date", syntax: "=CONCAT(a, b, ...)", example: '=CONCAT([buyer], " - ", [style_no])', description: "Join text or column values" },
+  { name: "TEXTJOIN", category: "Text & Date", syntax: '=TEXTJOIN(delim, ignoreEmpty, a, b)', example: '=TEXTJOIN(" / ", 1, [buyer], [style_no])', description: "Join values with custom delimiter" },
+  { name: "PROPER", category: "Text & Date", syntax: "=PROPER(text)", example: '=PROPER("garments unit")', description: "Capitalize each word (Title Case)" },
+  { name: "UPPER", category: "Text & Date", syntax: "=UPPER(text)", example: "=UPPER([buyer])", description: "Convert string to uppercase" },
+  { name: "LOWER", category: "Text & Date", syntax: "=LOWER(text)", example: "=LOWER([status])", description: "Convert string to lowercase" },
+  { name: "MID", category: "Text & Date", syntax: "=MID(text, start, count)", example: '=MID("SO-HM-9042", 4, 2)', description: "Extract substring (1-based start)" },
+  { name: "SUBSTITUTE", category: "Text & Date", syntax: '=SUBSTITUTE(text, old, new)', example: '=SUBSTITUTE("Line-01", "-", " ")', description: "Replace text occurrences" },
+  { name: "LEFT", category: "Text & Date", syntax: "=LEFT(text, n)", example: "=LEFT([file_no], 6)", description: "First n characters" },
+  { name: "LEN", category: "Text & Date", syntax: "=LEN(text)", example: "=LEN([style_no])", description: "Character length" },
+  { name: "TODAY", category: "Text & Date", syntax: "=TODAY()", example: "=TODAY()", description: "Current ISO date (YYYY-MM-DD)" },
+  { name: "DATEDIF", category: "Text & Date", syntax: '=DATEDIF(startDate, endDate, "D")', example: '=DATEDIF("2026-11-01", "2026-11-26", "D")', description: "Days/Months/Years between two dates" },
   { name: "EFF", category: "Garment & RMG", syntax: "=EFF(pcs, smv, operators, mins)", example: "=EFF(1250, 8.5, 32, 480)", description: "Sewing Line Efficiency %" },
   { name: "DHU", category: "Garment & RMG", syntax: "=DHU(defects, inspected)", example: "=DHU(18, 600)", description: "Defects per Hundred Units (QC)" },
   { name: "CMT", category: "Garment & RMG", syntax: "=CMT(smv, cpm, effPct)", example: "=CMT(14.5, 0.048, 68)", description: "Cut-Make-Trim Cost per garment (USD)" },
+  { name: "MARGIN", category: "Garment & RMG", syntax: "=MARGIN(fobUsd, costUsd)", example: "=MARGIN(8.50, 7.12)", description: "Order Gross Profit Margin %" },
+  { name: "FOB", category: "Garment & RMG", syntax: "=FOB(fabric, trim, cm, wash, marginPct)", example: "=FOB(3.85, 0.68, 1.74, 0.85, 16)", description: "Calculate quoted FOB price with margin %" },
   { name: "CHEM", category: "Garment & RMG", syntax: "=CHEM(dryKg, liquorRatio, gPerL)", example: "=CHEM(120, 8, 2.5)", description: "Wash Chemical Requirement (Kg)" },
   { name: "OWG", category: "Garment & RMG", syntax: "=OWG(dryKg, pctOwg)", example: "=OWG(120, 1.8)", description: "Chemical Weight by % OWG (Kg)" },
   { name: "KNITCONS", category: "Garment & RMG", syntax: "=KNITCONS(lenCm, chestCm, gsm, wastePct)", example: "=KNITCONS(74, 56, 180, 8)", description: "Knit Fabric Consumption (Kg/Dz)" },
@@ -571,6 +594,191 @@ export function evaluateRowZeroFormula(
           const basic = coerceNumeric(evaluateRowZeroFormula(args[0] || "7800", context)) ?? 7800;
           return Number((basic + basic * 0.5 + 750 + 450 + 1250).toFixed(2));
         }
+        case "MARGIN": {
+          const fob = coerceNumeric(evaluateRowZeroFormula(args[0] || "0", context)) ?? 0;
+          const cost = coerceNumeric(evaluateRowZeroFormula(args[1] || "0", context)) ?? 0;
+          return fob === 0 ? 0 : Number((((fob - cost) / fob) * 100).toFixed(2));
+        }
+        case "FOB": {
+          const fab = coerceNumeric(evaluateRowZeroFormula(args[0] || "0", context)) ?? 0;
+          const trim = coerceNumeric(evaluateRowZeroFormula(args[1] || "0", context)) ?? 0;
+          const cm = coerceNumeric(evaluateRowZeroFormula(args[2] || "0", context)) ?? 0;
+          const wash = coerceNumeric(evaluateRowZeroFormula(args[3] || "0", context)) ?? 0;
+          const margin = coerceNumeric(evaluateRowZeroFormula(args[4] || "15", context)) ?? 15;
+          const base = fab + trim + cm + wash;
+          return margin >= 100 ? "#NUM!" : Number((base / (1 - margin / 100)).toFixed(2));
+        }
+        case "PERCENTILE": {
+          const cleanCol = (args[0] || "").replace(/^\[|\]$/g, "").trim();
+          const k = coerceNumeric(evaluateRowZeroFormula(args[1] || "0.5", context)) ?? 0.5;
+          const nums = extractColumnNumbers(cleanCol, context.rows).sort((a, b) => a - b);
+          if (!nums.length || k < 0 || k > 1) return 0;
+          const idx = (nums.length - 1) * k;
+          const lo = Math.floor(idx);
+          const hi = Math.ceil(idx);
+          const v = lo === hi ? nums[lo] : nums[lo] + (nums[hi] - nums[lo]) * (idx - lo);
+          return Number(v.toFixed(4));
+        }
+        case "UNIQUE": {
+          const cleanCol = (args[0] || "").replace(/^\[|\]$/g, "").trim();
+          const set = new Set<string>();
+          for (const r of context.rows) {
+            const val = r[cleanCol];
+            if (val !== null && val !== undefined && String(val).trim() !== "") {
+              set.add(String(val));
+            }
+          }
+          return set.size;
+        }
+        case "RANK": {
+          const target = coerceNumeric(evaluateRowZeroFormula(args[0] || "0", context)) ?? 0;
+          const cleanCol = (args[1] || "").replace(/^\[|\]$/g, "").trim();
+          const nums = extractColumnNumbers(cleanCol, context.rows).sort((a, b) => b - a);
+          const pos = nums.findIndex((n) => n <= target);
+          return pos === -1 ? nums.length + 1 : pos + 1;
+        }
+        case "CEILING": {
+          const v = coerceNumeric(evaluateRowZeroFormula(args[0] || "0", context)) ?? 0;
+          const sig = coerceNumeric(evaluateRowZeroFormula(args[1] || "1", context)) ?? 1;
+          return sig === 0 ? 0 : Math.ceil(v / sig) * sig;
+        }
+        case "FLOOR": {
+          const v = coerceNumeric(evaluateRowZeroFormula(args[0] || "0", context)) ?? 0;
+          const sig = coerceNumeric(evaluateRowZeroFormula(args[1] || "1", context)) ?? 1;
+          return sig === 0 ? 0 : Math.floor(v / sig) * sig;
+        }
+        case "XLOOKUP":
+        case "VLOOKUP": {
+          const lookupVal = String(evaluateRowZeroFormula(args[0] || "", context) ?? "").toLowerCase();
+          const searchCol = (args[1] || "").replace(/^\[|\]$/g, "").trim();
+          const returnCol = (args[2] || "").replace(/^\[|\]$/g, "").trim();
+          const fallback = args[3] !== undefined ? evaluateRowZeroFormula(args[3], context) : "#N/A";
+          const hit = context.rows.find((r) => String(r[searchCol] ?? "").toLowerCase() === lookupVal);
+          return hit ? (hit[returnCol] ?? "") : fallback;
+        }
+        case "AND":
+          return args.every((a) => evaluateCondition(a, context));
+        case "OR":
+          return args.some((a) => evaluateCondition(a, context));
+        case "NOT":
+          return !evaluateCondition(args[0] || "false", context);
+        case "ISBLANK": {
+          const v = evaluateRowZeroFormula(args[0] || "", context);
+          return v === null || v === undefined || String(v).trim() === "";
+        }
+        case "ISNUMBER": {
+          const v = evaluateRowZeroFormula(args[0] || "", context);
+          return coerceNumeric(v) !== null;
+        }
+        case "IFS": {
+          for (let i = 0; i + 1 < args.length; i += 2) {
+            if (evaluateCondition(args[i], context)) {
+              return evaluateRowZeroFormula(args[i + 1], context);
+            }
+          }
+          return "#N/A";
+        }
+        case "SWITCH": {
+          const target = String(evaluateRowZeroFormula(args[0] || "", context) ?? "").toLowerCase();
+          for (let i = 1; i + 1 < args.length; i += 2) {
+            const k = String(evaluateRowZeroFormula(args[i], context) ?? "").toLowerCase();
+            if (target === k) return evaluateRowZeroFormula(args[i + 1], context);
+          }
+          if (args.length % 2 === 0) return evaluateRowZeroFormula(args[args.length - 1], context);
+          return "#N/A";
+        }
+        case "SUMIFS":
+        case "AVERAGEIFS": {
+          const targetCol = (args[0] || "").replace(/^\[|\]$/g, "").trim();
+          const pairs: Array<{ col: string; crit: string }> = [];
+          for (let i = 1; i + 1 < args.length; i += 2) {
+            pairs.push({
+              col: args[i].replace(/^\[|\]$/g, "").trim(),
+              crit: String(evaluateRowZeroFormula(args[i + 1], context) ?? ""),
+            });
+          }
+          let sum = 0;
+          let cnt = 0;
+          for (const r of context.rows) {
+            if (pairs.every((p) => matchesCriterion(r[p.col] ?? null, p.crit))) {
+              const n = coerceNumeric(r[targetCol]);
+              if (n !== null) {
+                sum += n;
+                cnt++;
+              }
+            }
+          }
+          return fn === "AVERAGEIFS" ? (cnt > 0 ? Number((sum / cnt).toFixed(2)) : 0) : Number(sum.toFixed(2));
+        }
+        case "COUNTIFS": {
+          const pairs: Array<{ col: string; crit: string }> = [];
+          for (let i = 0; i + 1 < args.length; i += 2) {
+            pairs.push({
+              col: args[i].replace(/^\[|\]$/g, "").trim(),
+              crit: String(evaluateRowZeroFormula(args[i + 1], context) ?? ""),
+            });
+          }
+          let cnt = 0;
+          for (const r of context.rows) {
+            if (pairs.every((p) => matchesCriterion(r[p.col] ?? null, p.crit))) cnt++;
+          }
+          return cnt;
+        }
+        case "MID": {
+          const str = String(evaluateRowZeroFormula(args[0] || "", context) ?? "");
+          const start = Math.max(1, Math.floor(coerceNumeric(evaluateRowZeroFormula(args[1] || "1", context)) ?? 1));
+          const len = Math.max(0, Math.floor(coerceNumeric(evaluateRowZeroFormula(args[2] || "1", context)) ?? 1));
+          return str.slice(start - 1, start - 1 + len);
+        }
+        case "SUBSTITUTE": {
+          const str = String(evaluateRowZeroFormula(args[0] || "", context) ?? "");
+          const oldS = String(evaluateRowZeroFormula(args[1] || "", context) ?? "");
+          const newS = String(evaluateRowZeroFormula(args[2] || "", context) ?? "");
+          return oldS ? str.split(oldS).join(newS) : str;
+        }
+        case "PROPER": {
+          const str = String(evaluateRowZeroFormula(args[0] || "", context) ?? "");
+          return str.replace(/\w\S*/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+        }
+        case "TEXTJOIN": {
+          const delim = String(evaluateRowZeroFormula(args[0] || '","', context) ?? "");
+          const ignoreEmpty = Boolean(evaluateCondition(args[1] || "1", context));
+          const vals = args.slice(2).map((a) => String(evaluateRowZeroFormula(a, context) ?? ""));
+          return (ignoreEmpty ? vals.filter((v) => v.trim() !== "") : vals).join(delim);
+        }
+        case "FIND":
+        case "SEARCH": {
+          const needle = String(evaluateRowZeroFormula(args[0] || "", context) ?? "");
+          const hay = String(evaluateRowZeroFormula(args[1] || "", context) ?? "");
+          const idx = fn === "SEARCH" ? hay.toLowerCase().indexOf(needle.toLowerCase()) : hay.indexOf(needle);
+          return idx === -1 ? "#VALUE!" : idx + 1;
+        }
+        case "TODAY":
+          return new Date().toISOString().slice(0, 10);
+        case "NOW":
+          return new Date().toISOString().replace("T", " ").slice(0, 19);
+        case "YEAR": {
+          const d = new Date(String(evaluateRowZeroFormula(args[0] || "", context) ?? ""));
+          return Number.isNaN(d.getTime()) ? "#VALUE!" : d.getUTCFullYear();
+        }
+        case "MONTH": {
+          const d = new Date(String(evaluateRowZeroFormula(args[0] || "", context) ?? ""));
+          return Number.isNaN(d.getTime()) ? "#VALUE!" : d.getUTCMonth() + 1;
+        }
+        case "DAY": {
+          const d = new Date(String(evaluateRowZeroFormula(args[0] || "", context) ?? ""));
+          return Number.isNaN(d.getTime()) ? "#VALUE!" : d.getUTCDate();
+        }
+        case "DATEDIF": {
+          const d1 = new Date(String(evaluateRowZeroFormula(args[0] || "", context) ?? ""));
+          const d2 = new Date(String(evaluateRowZeroFormula(args[1] || "", context) ?? ""));
+          const unit = String(evaluateRowZeroFormula(args[2] || '"D"', context) ?? "D").toUpperCase();
+          if (Number.isNaN(d1.getTime()) || Number.isNaN(d2.getTime())) return "#VALUE!";
+          const diffDays = Math.round((d2.getTime() - d1.getTime()) / 86400000);
+          if (unit === "Y") return Math.floor(diffDays / 365);
+          if (unit === "M") return Math.floor(diffDays / 30);
+          return diffDays;
+        }
         default:
           return `#NAME? (${fn})`;
       }
@@ -949,6 +1157,42 @@ export function computeRowZeroPivot(rows: DataRow[], config: PivotConfig): Pivot
     grandTotal,
     chartData,
   };
+}
+
+export function exportRowsToTsvString(columns: string[], rows: DataRow[]): string {
+  const esc = (v: CellScalar) => String(v ?? "").replace(/\t|\r?\n/g, " ");
+  const header = columns.join("\t");
+  const body = rows.map((r) => columns.map((c) => esc(r[c] ?? "")).join("\t"));
+  return [header, ...body].join("\n");
+}
+
+export function pivotResultToTable(
+  pivot: PivotResult,
+  showPercentOfTotal = false
+): { columns: string[]; rows: DataRow[] } {
+  const hasSplit = pivot.columnKeys.length > 1 || (pivot.columnKeys.length === 1 && pivot.columnKeys[0] !== "Value");
+  const columns = [
+    pivot.rowField,
+    "Row_Count",
+    ...pivot.columnKeys,
+    ...(hasSplit ? ["Grand_Total"] : []),
+    ...(showPercentOfTotal ? ["Pct_Of_Total"] : []),
+  ];
+  const rows: DataRow[] = pivot.rows.map((pr) => {
+    const out: DataRow = {
+      [pivot.rowField]: pr.rowKey,
+      Row_Count: pr.recordCount,
+    };
+    for (const ck of pivot.columnKeys) {
+      out[ck] = pr.cells[ck] || 0;
+    }
+    if (hasSplit) out.Grand_Total = pr.total;
+    if (showPercentOfTotal) {
+      out.Pct_Of_Total = pivot.grandTotal ? Number(((pr.total / pivot.grandTotal) * 100).toFixed(2)) : 0;
+    }
+    return out;
+  });
+  return { columns, rows };
 }
 
 // ============================================================================

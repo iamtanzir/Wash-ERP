@@ -40,6 +40,128 @@ function getAuthHeaders(): Record<string, string> {
   };
 }
 
+interface QuickEntryPreset {
+  label: string;
+  codePrefix: string;
+  titlePlaceholder: string;
+  party: string;
+  uom: string;
+  status: string;
+  notes: string;
+}
+
+const RMG_QUICK_PRESETS: Partial<Record<ErpSubModuleKey, QuickEntryPreset[]>> = {
+  "logistics-commercial-lc": [
+    {
+      label: "+ Master Export LC",
+      codePrefix: "LC-EXP-",
+      titlePlaceholder: "Master Export LC # — Buyer Style Program",
+      party: "Export Bank Desk (HSBC / EBL / Prime)",
+      uom: "Pcs",
+      status: "Master LC Open",
+      notes: "BTB Limit 70% | EXP # | UD #BGMEA- | Sight 60 Days",
+    },
+    {
+      label: "+ Back-to-Back (BTB) LC",
+      codePrefix: "BTB-LC-",
+      titlePlaceholder: "Back-to-Back LC — Yarn / Fabric / Trims Import",
+      party: "Local/Foreign Supplier & Issuing Bank",
+      uom: "Kg",
+      status: "BTB LC Issued",
+      notes: "PI # | Maturity 120 Days UPAS | Linked to Master LC",
+    },
+    {
+      label: "+ UD / EXP Clearance",
+      codePrefix: "EXP-BD-",
+      titlePlaceholder: "BGMEA UD & Bangladesh Bank EXP Form",
+      party: "Commercial & Customs Compliance",
+      uom: "LC Docs",
+      status: "EXP Issued",
+      notes: "UD Ref # | EXP Reg # | Ready for Port Customs",
+    },
+  ],
+  "garments-accessories": [
+    {
+      label: "+ Sewing Trims (Zipper/Button/Label)",
+      codePrefix: "TRM-SEW-",
+      titlePlaceholder: "Zippers, Buttons, Thread & Main/Care Labels",
+      party: "Trims Supplier (YKK / Montrims / Coat)",
+      uom: "Pcs",
+      status: "In Stock",
+      notes: "2% wastage included | Rack/Bin # | PO-wise allocation",
+    },
+    {
+      label: "+ Packing Trims (Poly/Carton)",
+      codePrefix: "TRM-PK-",
+      titlePlaceholder: "5-Ply Export Cartons, Polybags & Hangtags",
+      party: "Packaging Supplier",
+      uom: "Cartons",
+      status: "In Stock",
+      notes: "Assortment ratio | Ready for Finishing & Packing issue",
+    },
+  ],
+  "core-general-store": [
+    {
+      label: "+ Machine Spares & Needles",
+      codePrefix: "GST-SPR-",
+      titlePlaceholder: "Industrial Needles, Loopers, Belts & Spares",
+      party: "General Store & Maintenance",
+      uom: "Pcs",
+      status: "In Stock",
+      notes: "Min stock alert level | Maintenance requisition ref",
+    },
+    {
+      label: "+ Utility / Oil / Consumables",
+      codePrefix: "GST-UTL-",
+      titlePlaceholder: "Machine Oil, Boiler Chemicals & Factory Supplies",
+      party: "Utility & Engineering Desk",
+      uom: "Ltr",
+      status: "Requisitioned",
+      notes: "Floor consumption log | Reorder buffer check",
+    },
+  ],
+  "core-crm": [
+    {
+      label: "+ Buyer Inquiry / Costing",
+      codePrefix: "CRM-INQ-",
+      titlePlaceholder: "Buyer Season Style Program Inquiry",
+      party: "Buyer / Buying House Liaison Office",
+      uom: "Pcs",
+      status: "Inquiry",
+      notes: "Target FOB $ | Fabric GSM | Delivery Window | Compliance",
+    },
+    {
+      label: "+ Sample Development Follow-Up",
+      codePrefix: "CRM-SMP-",
+      titlePlaceholder: "Proto / Fit / PP Sample Submission",
+      party: "Buyer QA & Merchandising",
+      uom: "Pcs",
+      status: "Sample Dev",
+      notes: "Sample stage | Tech-pack rev | Buyer feedback status",
+    },
+  ],
+  "core-attendance": [
+    {
+      label: "+ Daily Shift Attendance & OT",
+      codePrefix: "ATT-DAY-",
+      titlePlaceholder: "Daily Biometric Attendance & OT Sheet (Shift A/B/C)",
+      party: "All Production Floors",
+      uom: "Employees",
+      status: "Attendance Synced",
+      notes: "Present / Absent / Leave | Total OT Hrs (BD Labor Law <= 2h/day)",
+    },
+    {
+      label: "+ Monthly Salary & OT Batch",
+      codePrefix: "PAY-MON-",
+      titlePlaceholder: "Monthly BGMEA Grade Payroll & Overtime Sheet",
+      party: "Attendance & Payroll Desk",
+      uom: "Employees",
+      status: "Payroll Draft",
+      notes: "Basic + House Rent + Medical + Food + Attendance Bonus + OT",
+    },
+  ],
+};
+
 export default function UnitModuleWorkbench({
   unit,
   activeSubModule,
@@ -73,18 +195,25 @@ export default function UnitModuleWorkbench({
   const [stageRef, setStageRef] = useState("");
   const [notes, setNotes] = useState("");
 
-  const openAddModal = () => {
-    setCode("");
-    setTitle("");
-    setPartyOrDept(currentSub.defaultParty);
-    setQuantity("1000");
-    setUnitOfMeasure(currentSub.defaultUom);
+  const openAddModal = (preset?: QuickEntryPreset) => {
+    const suffix = String(Date.now()).slice(-4);
+    setCode(preset ? `${preset.codePrefix}${suffix}` : "");
+    setTitle(preset ? preset.titlePlaceholder : "");
+    setPartyOrDept(preset ? preset.party : currentSub.defaultParty);
+    setQuantity(preset?.uom === "Employees" ? "1400" : preset?.uom === "LC Docs" ? "1" : "1000");
+    setUnitOfMeasure(preset ? preset.uom : currentSub.defaultUom);
     setAmountUsd("0");
-    setStatus(currentSub.statuses[0] || "Active");
+    setStatus(preset ? preset.status : currentSub.statuses[0] || "Active");
     setStageRef("");
-    setNotes("");
+    setNotes(preset ? preset.notes : "");
     setShowAddForm(true);
   };
+
+  const activePresets = RMG_QUICK_PRESETS[currentSub.key] || [];
+  const allSubRecords = useMemo(
+    () => state.records.filter((r) => r.subModule === currentSub.key),
+    [state.records, currentSub.key]
+  );
 
   const filteredRecords = useMemo(() => {
     return state.records.filter((r) => {
@@ -316,7 +445,7 @@ export default function UnitModuleWorkbench({
             {!isSharedWorkflow && !isSharedAudit && !isSharedReports && canEdit && (
               <button
                 type="button"
-                onClick={openAddModal}
+                onClick={() => openAddModal()}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
               >
                 <Plus size={14} />
@@ -371,6 +500,71 @@ export default function UnitModuleWorkbench({
             );
           })}
         </div>
+
+        {/* Bangladesh RMG Domain Quick-Template & Live Metrics Bar */}
+        {activePresets.length > 0 && (
+          <div className="pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-4 text-xs">
+              <div className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
+                <span className="text-slate-500">Active Entries: </span>
+                <strong className="font-mono tabular-nums text-slate-900">{allSubRecords.length}</strong>
+              </div>
+              <div className="bg-blue-50/70 border border-blue-200 rounded-lg px-3 py-1.5">
+                <span className="text-blue-700">Tracked Value: </span>
+                <strong className="font-mono tabular-nums text-blue-950">
+                  ${allSubRecords.reduce((s, r) => s + (Number(r.amountUsd) || 0), 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                </strong>
+              </div>
+              {currentSub.key === "logistics-commercial-lc" && (
+                <div className="bg-emerald-50/70 border border-emerald-200 rounded-lg px-3 py-1.5">
+                  <span className="text-emerald-700">UD/EXP Cleared: </span>
+                  <strong className="font-mono tabular-nums text-emerald-950">
+                    {allSubRecords.filter((r) => ["UD/UP Approved", "EXP Issued", "Docs Negotiated", "Realized"].includes(r.status)).length}
+                  </strong>
+                </div>
+              )}
+              {(currentSub.key === "garments-accessories" || currentSub.key === "core-general-store") && (
+                <div className="bg-amber-50/70 border border-amber-200 rounded-lg px-3 py-1.5">
+                  <span className="text-amber-700">Low Stock Alerts: </span>
+                  <strong className="font-mono tabular-nums text-amber-950">
+                    {allSubRecords.filter((r) => r.status === "Low Stock" || r.status === "Reorder PO").length}
+                  </strong>
+                </div>
+              )}
+              {currentSub.key === "core-crm" && (
+                <div className="bg-pink-50/70 border border-pink-200 rounded-lg px-3 py-1.5">
+                  <span className="text-pink-700">Sample / Confirmed: </span>
+                  <strong className="font-mono tabular-nums text-pink-950">
+                    {allSubRecords.filter((r) => r.status === "Sample Dev" || r.status === "Order Confirmed").length}
+                  </strong>
+                </div>
+              )}
+              {currentSub.key === "core-attendance" && (
+                <div className="bg-sky-50/70 border border-sky-200 rounded-lg px-3 py-1.5">
+                  <span className="text-sky-700">OT / Payroll Verified: </span>
+                  <strong className="font-mono tabular-nums text-sky-950">
+                    {allSubRecords.filter((r) => ["OT Verified", "Approved", "Disbursed"].includes(r.status)).length}
+                  </strong>
+                </div>
+              )}
+            </div>
+
+            {canEdit && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {activePresets.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => openAddModal(preset)}
+                    className="px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-600 text-blue-800 hover:text-white text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Add Record Drawer / Form */}
@@ -771,7 +965,7 @@ export default function UnitModuleWorkbench({
                 {canEdit && (
                   <button
                     type="button"
-                    onClick={openAddModal}
+                    onClick={() => openAddModal()}
                     className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
                   >
                     <Plus size={14} />

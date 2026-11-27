@@ -123,6 +123,9 @@ const MODULE_ALIAS_MAP: Record<string, PrimaryErpModule | "restricted"> = {
   cutting: "garments",
   sewing: "garments",
   finishing: "garments",
+  accessories: "garments",
+  trims: "garments",
+  "garments-accessories": "garments",
 
   // Print & Emb aliases
   "print_emb": "print-emb",
@@ -131,6 +134,10 @@ const MODULE_ALIAS_MAP: Record<string, PrimaryErpModule | "restricted"> = {
 
   // Logistics aliases
   "logistics-export": "logistics",
+  "logistics-commercial-lc": "logistics",
+  commercial: "logistics",
+  "commercial-lc": "logistics",
+  lc: "logistics",
   export: "logistics",
   dispatch: "logistics",
   packing: "logistics",
@@ -139,11 +146,17 @@ const MODULE_ALIAS_MAP: Record<string, PrimaryErpModule | "restricted"> = {
   accounts: "core",
   finance: "core",
   hr: "core",
+  attendance: "core",
+  payroll: "core",
+  "core-attendance": "core",
   stock: "core",
   inventory: "core",
+  "general-store": "core",
+  "core-general-store": "core",
   purchase: "core",
   procurement: "core",
   crm: "core",
+  "core-crm": "core",
   sales: "core",
   project: "core",
   projects: "core",

@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { lazy, Suspense, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
@@ -11,6 +12,7 @@ import {
   RotateCcw,
   Scissors,
   Search,
+  Table2,
   Trash2,
   Truck,
   X,
@@ -24,8 +26,12 @@ import type {
   ReportRegisterPayload,
   SewingAggregateRow,
 } from "../server/reportRegisterEngine";
+import type { ReportDatasetInput } from "./RowZeroStudio";
+
+const RowZeroStudio = lazy(() => import("./RowZeroStudio"));
 
 type SewingViewMode = "unit" | "floor" | "line" | "buyer" | "raw";
+type RegisterWorkspaceMode = "register" | "rowzero";
 
 const REPORT_GROUPS: Array<{
   group: string;
@@ -98,12 +104,24 @@ function statusBadge(status: string): string {
 
 export default function ReportRegister() {
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { isSuperAdmin, isAdmin, canEditModule } = useAuth();
   const canWriteSewing = isSuperAdmin || canEditModule("garments") || canEditModule("core");
   const canDeleteSewing = isSuperAdmin || isAdmin;
 
   const today = new Date().toISOString().slice(0, 10);
   const monthAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+
+  const viewMode: RegisterWorkspaceMode = searchParams.get("view") === "rowzero" ? "rowzero" : "register";
+  const setViewMode = (mode: RegisterWorkspaceMode) => {
+    const next = new URLSearchParams(searchParams);
+    if (mode === "rowzero") {
+      next.set("view", "rowzero");
+    } else {
+      next.delete("view");
+    }
+    setSearchParams(next, { replace: true });
+  };
 
   const [activeReport, setActiveReport] = useState<ReportKey>("sewing");
   const [sewingView, setSewingView] = useState<SewingViewMode>("unit");
@@ -192,6 +210,193 @@ export default function ReportRegister() {
       { req: 0, iss: 0, transit: 0, recv: 0, rej: 0, bal: 0 }
     );
   }, [activeLedgerRows]);
+
+  // Expose all 12 live filtered Report Register tables as native RowZero Studio datasets
+  const reportDatasets: ReportDatasetInput[] = useMemo(() => {
+    if (!data) return [];
+    const list: ReportDatasetInput[] = [];
+
+    for (const grp of REPORT_GROUPS) {
+      for (const item of grp.items) {
+        if (item.key === "sewing") {
+          if (sewingView === "raw") {
+            const rawLogs = data.sewing?.rawLogs || [];
+            list.push({
+              id: "sewing",
+              name: "2.5 Sewing — Daily Line Logs",
+              category: grp.group,
+              columns: [
+                "date",
+                "unitName",
+                "floorName",
+                "lineNo",
+                "buyer",
+                "styleNo",
+                "target",
+                "actualOk",
+                "actualReject",
+                "defectQty",
+                "smv",
+                "workHours",
+                "operators",
+                "helpers",
+                "totalNptMin",
+                "otOperatorHrs",
+                "otHelperHrs",
+              ],
+              rows: rawLogs.map((l) => ({
+                date: l.date,
+                unitName: l.unitName,
+                floorName: l.floorName,
+                lineNo: l.lineNo,
+                buyer: l.buyer,
+                styleNo: l.styleNo || "",
+                target: l.target,
+                actualOk: l.actualOk,
+                actualReject: l.actualReject,
+                defectQty: l.defectQty,
+                smv: l.smv,
+                workHours: l.workHours,
+                operators: l.operators,
+                helpers: l.helpers,
+                totalNptMin:
+                  l.cuttingDelayMin +
+                  l.inputNotAvailMin +
+                  l.machineBreakdownMin +
+                  l.newStyleLayoutMin +
+                  l.fabricFaultMin +
+                  l.printDelayMin +
+                  l.electricityOffMin +
+                  l.refeedingMin +
+                  l.otherNptMin,
+                otOperatorHrs: l.otOperatorHrs,
+                otHelperHrs: l.otHelperHrs,
+              })),
+              suggestedPivot: {
+                rowField: "buyer",
+                columnField: "unitName",
+                valueField: "actualOk",
+                aggregation: "SUM",
+              },
+              suggestedComputedColumns: [
+                { name: "achv_pct", formula: "=ROUND(IF([target] > 0, ([actualOk] / [target]) * 100, 0), 1)" },
+              ],
+            });
+          } else {
+            list.push({
+              id: "sewing",
+              name: `2.5 Sewing (${sewingView.toUpperCase()}-Wise)`,
+              category: grp.group,
+              columns: [
+                "groupKey",
+                "target",
+                "actualProd",
+                "devProd",
+                "achvPct",
+                "targetEffPct",
+                "actualEffPct",
+                "smvWeighted",
+                "avgWorkHour",
+                "usedOperator",
+                "usedHelper",
+                "nptMin",
+                "machineBreakdownMin",
+                "inputNotAvailMin",
+                "actualOk",
+                "actualReject",
+                "defectQty",
+                "rejectPct",
+                "backlogPcs",
+                "otOperatorHrs",
+                "otHelperHrs",
+              ],
+              rows: sewingRows.map((r) => ({
+                groupKey: r.groupKey,
+                target: r.target,
+                actualProd: r.actualProd,
+                devProd: r.devProd,
+                achvPct: Number(r.achvPct.toFixed(2)),
+                targetEffPct: Number(r.targetEffPct.toFixed(2)),
+                actualEffPct: Number(r.actualEffPct.toFixed(2)),
+                smvWeighted: Number(r.smvWeighted.toFixed(2)),
+                avgWorkHour: Number(r.avgWorkHour.toFixed(2)),
+                usedOperator: r.usedOperator,
+                usedHelper: r.usedHelper,
+                nptMin: r.nptMin,
+                machineBreakdownMin: r.machineBreakdownMin,
+                inputNotAvailMin: r.inputNotAvailMin,
+                actualOk: r.actualOk,
+                actualReject: r.actualReject,
+                defectQty: r.defectQty,
+                rejectPct: Number(r.rejectPct.toFixed(2)),
+                backlogPcs: r.backlogPcs,
+                otOperatorHrs: r.otOperatorHrs,
+                otHelperHrs: r.otHelperHrs,
+              })),
+              suggestedPivot: {
+                rowField: "groupKey",
+                valueField: "actualProd",
+                aggregation: "SUM",
+              },
+            });
+          }
+        } else {
+          const rows = data.ledgers?.[item.key] || [];
+          list.push({
+            id: item.key,
+            name: item.label,
+            category: grp.group,
+            columns: [
+              "date",
+              "orderRef",
+              "buyer",
+              "styleNo",
+              "unitOrVendor",
+              "uom",
+              "requiredQty",
+              "issuedQty",
+              "inTransitQty",
+              "receivedQty",
+              "rejectReworkQty",
+              "balanceQty",
+              "agingDays",
+              "status",
+              "remarks",
+            ],
+            rows: rows.map((r) => ({
+              date: r.date,
+              orderRef: r.orderRef,
+              buyer: r.buyer,
+              styleNo: r.styleNo,
+              unitOrVendor: r.unitOrVendor,
+              uom: r.uom,
+              requiredQty: r.requiredQty,
+              issuedQty: r.issuedQty,
+              inTransitQty: r.inTransitQty,
+              receivedQty: r.receivedQty,
+              rejectReworkQty: r.rejectReworkQty,
+              balanceQty: r.balanceQty,
+              agingDays: r.agingDays,
+              status: r.status,
+              remarks: r.remarks || "",
+            })),
+            suggestedPivot: {
+              rowField: "buyer",
+              columnField: "status",
+              valueField: "receivedQty",
+              aggregation: "SUM",
+            },
+          });
+        }
+      }
+    }
+    return list;
+  }, [data, sewingView, sewingRows]);
+
+  const activeReportDataset = useMemo(
+    () => reportDatasets.find((d) => d.id === activeReport) || reportDatasets[0] || null,
+    [reportDatasets, activeReport]
+  );
 
   const handleCreateSewingLog = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -320,68 +525,121 @@ export default function ReportRegister() {
 
   return (
     <div className="space-y-4">
-      {/* TOP BAR: DATE RANGE + FILTERS */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <FileSpreadsheet className="w-5 h-5 text-blue-700" />
-            <h1 className="text-lg font-extrabold text-slate-900">Report Register</h1>
-            <span className="text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-300">
-              {activeReportLabel}
-            </span>
+      {/* TOP BAR: DATE RANGE + FILTERS + WORKSPACE MODE SWITCHER */}
+      <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <FileSpreadsheet className="w-5 h-5 text-blue-700" />
+              <h1 className="text-lg font-extrabold text-slate-900">Report Register</h1>
+              <span className="text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-300">
+                {activeReportLabel}
+              </span>
+            </div>
+            <p className="text-xs text-slate-600 mt-0.5">
+              12 Factory Reports + Integrated RowZero Free Studio (Spreadsheet, 50+ Formulas, Multi-Sheet Workbook &amp; Live Pivots)
+            </p>
           </div>
-          <p className="text-xs text-slate-600 mt-0.5">
-            Fabric, Dyeing, Cutting, Print/Emb, Wash, Sewing (NPT/HP/EOD), Subcontract, Reverse Return & Export Logistics
-          </p>
+
+          {/* Standard Register vs RowZero Studio Switcher */}
+          <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <button
+              type="button"
+              onClick={() => setViewMode("register")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                viewMode === "register"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-blue-600" />
+              Standard Register
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("rowzero")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                viewMode === "rowzero"
+                  ? "bg-slate-900 text-white shadow-xs"
+                  : "text-slate-700 hover:text-slate-900"
+              }`}
+            >
+              <Table2 className="w-3.5 h-3.5 text-sky-400" />
+              RowZero Studio
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="font-bold text-slate-600">From:</span>
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 font-mono text-xs"
-            />
-          </div>
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="font-bold text-slate-600">To:</span>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 font-mono text-xs"
-            />
-          </div>
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 text-xs">
+              <span className="font-bold text-slate-600">From:</span>
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 font-mono text-xs"
+              />
+            </div>
+            <div className="flex items-center gap-1.5 text-xs">
+              <span className="font-bold text-slate-600">To:</span>
+              <input
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 font-mono text-xs"
+              />
+            </div>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={buyerFilter}
+                onChange={(e) => setBuyerFilter(e.target.value)}
+                placeholder="Buyer / Order Ref..."
+                className="pl-8 pr-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 w-40"
+              />
+            </div>
             <input
               type="text"
-              value={buyerFilter}
-              onChange={(e) => setBuyerFilter(e.target.value)}
-              placeholder="Buyer / Order Ref..."
-              className="pl-8 pr-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 w-40"
+              value={unitFilter}
+              onChange={(e) => setUnitFilter(e.target.value)}
+              placeholder="Unit / Vendor..."
+              className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 w-32"
             />
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`} /> Search
+            </button>
           </div>
-          <input
-            type="text"
-            value={unitFilter}
-            onChange={(e) => setUnitFilter(e.target.value)}
-            placeholder="Unit / Vendor..."
-            className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 w-32"
-          />
-          <button
-            type="button"
-            onClick={() => refetch()}
-            className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`} /> Search
-          </button>
+          {viewMode === "rowzero" && (
+            <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-md">
+              Live Filters Synced with RowZero Studio
+            </span>
+          )}
         </div>
       </div>
 
-      {/* MAIN TWO-PANE REGISTER LAYOUT */}
+      {viewMode === "rowzero" ? (
+        <Suspense
+          fallback={
+            <div className="bg-white border border-slate-200 rounded-xl p-12 flex items-center justify-center gap-2 text-sm text-slate-600">
+              <Loader2 className="w-5 h-5 animate-spin text-blue-600" /> Loading RowZero Analytics Studio...
+            </div>
+          }
+        >
+          <RowZeroStudio
+            embedded
+            activeReportDataset={activeReportDataset}
+            reportDatasets={reportDatasets}
+            onSelectReportId={(id) => setActiveReport(id as ReportKey)}
+          />
+        </Suspense>
+      ) : (
+      /* MAIN TWO-PANE REGISTER LAYOUT */
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         {/* LEFT REGISTER MENU (Screen 2 Style + Wash, Dyeing, Subcontract, Reverse Flow) */}
         <aside className="xl:col-span-3 bg-white border border-slate-200 rounded-xl overflow-hidden">
@@ -470,7 +728,14 @@ export default function ReportRegister() {
                     </button>
                   ))}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("rowzero")}
+                    className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Table2 className="w-3.5 h-3.5" /> Analyze in RowZero
+                  </button>
                   {canWriteSewing && (
                     <button
                       type="button"
@@ -853,17 +1118,26 @@ export default function ReportRegister() {
               </div>
 
               <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <div className="px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between">
+                <div className="px-4 py-2.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-extrabold uppercase tracking-wider">
                     {activeReportLabel}
                   </span>
-                  <button
-                    type="button"
-                    onClick={exportLedgerCsv}
-                    className="px-2.5 py-1 rounded-md bg-white text-slate-900 hover:bg-slate-100 text-xs font-bold flex items-center gap-1 cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5" /> Download CSV
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setViewMode("rowzero")}
+                      className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Table2 className="w-3.5 h-3.5" /> Analyze in RowZero
+                    </button>
+                    <button
+                      type="button"
+                      onClick={exportLedgerCsv}
+                      className="px-2.5 py-1 rounded-md bg-white text-slate-900 hover:bg-slate-100 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Download CSV
+                    </button>
+                  </div>
                 </div>
 
                 <div className="overflow-x-auto">
@@ -949,6 +1223,7 @@ export default function ReportRegister() {
           )}
         </main>
       </div>
+      )}
 
       {/* ADD DAILY SEWING LINE OUTPUT MODAL */}
       {showAddModal && (

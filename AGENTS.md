@@ -6,3 +6,4 @@ You will always:
 - Avoid using complex gradients; prefer clean, flat, or subtly shaded modern designs.
 - Ensure all ERP data logic follows the "First Recv and Last Delivery" log preservation rule.
 - Maintain the "Next Plan" clear logic where data is archived in the Buyer Data Bank instead of deleted.
+- Keep `docs/ERP_MODULE_REGISTRY.md` updated as the single source of truth: whenever any module's design, route, or features change, overwrite that module's section in `docs/ERP_MODULE_REGISTRY.md` with only its latest state and update the `Last Updated` date.

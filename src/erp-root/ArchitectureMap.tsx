@@ -5,9 +5,11 @@ import {
   Boxes,
   Building2,
   ClipboardList,
+  Clock,
   DollarSign,
   FolderTree,
   GitBranch,
+  Handshake,
   Layers,
   PackageCheck,
   Palette,
@@ -20,6 +22,7 @@ import {
   Users,
   WashingMachine,
   Workflow,
+  Wrench,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
@@ -79,6 +82,14 @@ const CORE_MODULE_THEMES: Record<
     countCls: "text-violet-700",
     pathCls: "text-violet-700/75",
   },
+  "core-attendance": {
+    icon: Clock,
+    cardCls: "bg-sky-50/70 border-sky-200 hover:bg-sky-50 hover:border-sky-400",
+    iconBoxCls: "bg-sky-600 text-white",
+    titleCls: "text-sky-950 group-hover:text-sky-700",
+    countCls: "text-sky-700",
+    pathCls: "text-sky-700/75",
+  },
   "core-finance": {
     icon: DollarSign,
     cardCls: "bg-emerald-50/70 border-emerald-200 hover:bg-emerald-50 hover:border-emerald-400",
@@ -95,6 +106,14 @@ const CORE_MODULE_THEMES: Record<
     countCls: "text-cyan-700",
     pathCls: "text-cyan-700/75",
   },
+  "core-general-store": {
+    icon: Wrench,
+    cardCls: "bg-orange-50/70 border-orange-200 hover:bg-orange-50 hover:border-orange-400",
+    iconBoxCls: "bg-orange-600 text-white",
+    titleCls: "text-orange-950 group-hover:text-orange-700",
+    countCls: "text-orange-700",
+    pathCls: "text-orange-700/75",
+  },
   "core-purchase": {
     icon: ShoppingCart,
     cardCls: "bg-amber-50/70 border-amber-200 hover:bg-amber-50 hover:border-amber-400",
@@ -102,6 +121,14 @@ const CORE_MODULE_THEMES: Record<
     titleCls: "text-amber-950 group-hover:text-amber-700",
     countCls: "text-amber-700",
     pathCls: "text-amber-700/75",
+  },
+  "core-crm": {
+    icon: Handshake,
+    cardCls: "bg-pink-50/70 border-pink-200 hover:bg-pink-50 hover:border-pink-400",
+    iconBoxCls: "bg-pink-600 text-white",
+    titleCls: "text-pink-950 group-hover:text-pink-700",
+    countCls: "text-pink-700",
+    pathCls: "text-pink-700/75",
   },
   "core-sales": {
     icon: TrendingUp,
@@ -198,6 +225,7 @@ const FLOW_STAGES: Array<{
         "bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-600 hover:text-white hover:border-emerald-600",
     },
     nodes: [
+      { label: "Accessories & Trims Store", subKey: "garments-accessories" },
       { label: "Cutting Section", subKey: "garments-cutting" },
       { label: "Sewing / Production Line", subKey: "garments-sewing" },
       { label: "Costing Engine", subKey: "garments-costing" },
@@ -288,7 +316,10 @@ const FLOW_STAGES: Array<{
       buttonCls:
         "bg-rose-50 border-rose-200 text-rose-800 hover:bg-rose-600 hover:text-white hover:border-rose-600",
     },
-    nodes: [{ label: "Export & Container Dispatch", subKey: "logistics-export" }],
+    nodes: [
+      { label: "Commercial & LC Management", subKey: "logistics-commercial-lc" },
+      { label: "Shipment & Container Dispatch", subKey: "logistics-export" },
+    ],
   },
 ];
 

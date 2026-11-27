@@ -37,8 +37,12 @@ import {
   ChevronRight,
   ShoppingBag,
   Calendar,
-  Table2,
   Cloud,
+  Clock,
+  Handshake,
+  Landmark,
+  Package,
+  Wrench,
 } from "lucide-react";
 import { cn } from "../lib/utils";
 import { useAuth } from "../contexts/AuthContext";
@@ -126,14 +130,16 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
   core: [
     { name: "ORDER BOOKING", href: "/order-booking", icon: ShoppingBag, desc: "Order Booking & Master ERP", module: "core" },
     { name: "MASTER PLAN & TNA", href: "/proactive-plan?unit=all", icon: Calendar, desc: "Cross-Unit Order Flow, 30/31d TNA & Shipment Follow-Up", module: "core" },
-    { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "Fabric, Production, Wash, Sewing NPT/HP/EOD & Logistics", module: "core" },
-    { name: "ROWZERO STUDIO", href: "/rowzero-studio", icon: Table2, desc: "Big-Data Spreadsheet, Parquet/JSONL Import & Live Pivots", module: "core" },
+    { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "12 Factory Reports + RowZero Studio & Live Pivots", module: "core" },
     { name: "CORE UNIT HUB", href: "/erp-suite/core", icon: Building2, desc: "Core & Shared Modules", module: "core" },
     { name: "MASTER DATA", href: "/erp-suite/core?sub=core-master-data", icon: Database, desc: "Company, Branch, Item & Supplier registry", module: "core" },
-    { name: "HR & PAYROLL", href: "/erp-suite/core?sub=core-hr", icon: Users, desc: "Headcount, attendance & payroll", module: "core" },
-    { name: "ACCOUNTS & FINANCE", href: "/erp-suite/core?sub=core-finance", icon: FileText, desc: "General ledger & Cost Sync", module: "core" },
+    { name: "HR MANAGEMENT", href: "/erp-suite/core?sub=core-hr", icon: Users, desc: "Employee master, BGMEA grades & compliance", module: "core" },
+    { name: "ATTENDANCE & PAYROLL", href: "/erp-suite/core?sub=core-attendance", icon: Clock, desc: "Shift attendance (A/B/C), OT hours & salary sheets", module: "core" },
+    { name: "ACCOUNTS & FINANCE", href: "/erp-suite/core?sub=core-finance", icon: FileText, desc: "General ledger, LC proceeds & Cost Sync", module: "core" },
     { name: "CENTRAL INVENTORY", href: "/erp-suite/core?sub=core-inventory", icon: Layers, desc: "Central store synced with units", module: "core" },
+    { name: "GENERAL STORE", href: "/erp-suite/core?sub=core-general-store", icon: Wrench, desc: "Machine spares, needles, oil & maintenance store", module: "core" },
     { name: "PURCHASE & PO", href: "/erp-suite/core?sub=core-purchase", icon: ClipboardCheck, desc: "Procurement & supplier POs", module: "core" },
+    { name: "BUYER CRM", href: "/erp-suite/core?sub=core-crm", icon: Handshake, desc: "Buyer accounts, inquiries, samples & claims", module: "core" },
     { name: "SALES & ORDERS", href: "/erp-suite/core?sub=core-sales", icon: Briefcase, desc: "Buyer contracts & allocations", module: "core" },
     { name: "ERP TOOLS", href: "/erp-tools", icon: Calculator, desc: "SAM/SMV, AQL, DHU & Cost calculators", module: "core" },
   ],
@@ -153,6 +159,7 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
     { name: "SEWING PLAN & TNA", href: "/proactive-plan?unit=garments", icon: Calendar, desc: "Cutting Tables, Sewing Floor/Line Allocation & TNA", module: "garments" },
     { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "Sewing Efficiency (NPT/HP/EOD), Cutting, Input & Poly", module: "garments" },
     { name: "GARMENTS UNIT HUB", href: "/erp-suite/garments", icon: Scissors, desc: "Garments production workbench", module: "garments" },
+    { name: "ACCESSORIES & TRIMS", href: "/erp-suite/garments?sub=garments-accessories", icon: Package, desc: "Zippers, buttons, labels, polybags & cartons store", module: "garments" },
     { name: "CUTTING SECTION", href: "/erp-suite/garments?sub=garments-cutting", icon: Scissors, desc: "Marker efficiency & bundle tickets", module: "garments" },
     { name: "SEWING LINE", href: "/erp-suite/garments?sub=garments-sewing", icon: Activity, desc: "Hourly sewing output & line balancing", module: "garments" },
     { name: "INLINE & ENDLINE QC", href: "/erp-suite/garments?sub=garments-qc", icon: ClipboardCheck, desc: "DHU % tracking & AQL pass handoffs", module: "garments" },
@@ -187,13 +194,14 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
   logistics: [
     { name: "EXPORT PLAN & TNA", href: "/proactive-plan?unit=logistics", icon: Calendar, desc: "Carton Packing, Final AQL & Container TNA", module: "logistics" },
     { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "Carton, Packing & Shipment Register", module: "logistics" },
-    { name: "LOGISTICS & EXPORT HUB", href: "/erp-suite/logistics", icon: Truck, desc: "Finished Goods Intake, Packing Lists, LC & Containers", module: "logistics" },
+    { name: "LOGISTICS & EXPORT HUB", href: "/erp-suite/logistics", icon: Truck, desc: "Commercial LC, Packing Lists & Container Export", module: "logistics" },
+    { name: "COMMERCIAL & LC", href: "/erp-suite/logistics?sub=logistics-commercial-lc", icon: Landmark, desc: "Master LC, Back-to-Back (BTB) LC, UD/UP & EXP Form", module: "logistics" },
+    { name: "SHIPMENT & EXPORT", href: "/erp-suite/logistics?sub=logistics-export", icon: Truck, desc: "Packing Lists, Ex-Factory, BL/AWB & FCL Containers", module: "logistics" },
     { name: "ERP TOOLS", href: "/erp-tools", icon: Calculator, desc: "CBM, carton & export calculators", module: "logistics" },
   ],
   shared: [
     { name: "MASTER PLAN & TNA", href: "/proactive-plan?unit=all", icon: Calendar, desc: "Cross-Unit Order Flow, 30/31d TNA & Shipment Follow-Up", module: "shared" },
-    { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "All-Factory 12-Report Register & Sewing Efficiency", module: "shared" },
-    { name: "ROWZERO STUDIO", href: "/rowzero-studio", icon: Table2, desc: "Big-Data Spreadsheet, Parquet/JSONL & Reactive Pivots", module: "shared" },
+    { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "All-Factory 12-Report Register + RowZero Studio & Pivots", module: "shared" },
     { name: "WORKFLOW ENGINE", href: "/erp-suite/shared?sub=shared-workflow", icon: GitBranch, desc: "Cross-unit approval queue", module: "shared" },
     { name: "AUDIT & NOTIFICATION", href: "/erp-suite/shared?sub=shared-audit", icon: ClipboardCheck, desc: "Stock, Cost & Handoff audit trail", module: "shared" },
     { name: "REPORT ENGINE", href: "/erp-suite/shared?sub=shared-reports", icon: FileText, desc: "Consolidated KPI rollup & CSV export", module: "shared" },
@@ -353,7 +361,7 @@ export default function Layout() {
         { name: "ERP SYSTEM - FLOW", href: "/erp-suite", icon: FolderTree, desc: "ERP Flow Overview", module: "overview" },
         { name: "ERP FLOW CHART", href: "/flow-architecture", icon: GitBranch, desc: "Flow & Sequence Diagrams", module: "overview" },
         { name: "ROUTING STUDIO", href: "/dynamic-routing", icon: Workflow, desc: "Dynamic Routing Studio", module: "overview" },
-        { name: "ROWZERO STUDIO", href: "/rowzero-studio", icon: Table2, desc: "Big-Data Grid, Formulas & Pivots", module: "overview" },
+        { name: "REPORT REGISTER & ROWZERO", href: "/report-register?view=rowzero", icon: FileText, desc: "Report Register + RowZero Analytics & Pivots", module: "overview" },
         { name: "SIA FREE DB (50GB)", href: "/admin?tab=sia", icon: Cloud, desc: "Free 50GB Encrypted Multi-Company DB Vault", module: "overview" },
         { name: "ADMIN & DB", href: "/admin", icon: ShieldCheck, desc: "Users, Roles & Database", module: "overview" },
         { name: "ERP HUB", href: "/open-erp", icon: Globe, desc: "External ERP Bridge", module: "overview" },
@@ -452,8 +460,7 @@ export default function Layout() {
       case "/wash-rejection": return "Wash Rejection";
       case "/hm-tod": return "Working Matrix";
       case "/proactive-plan": return "Planning & TNA";
-      case "/report-register": return "Report Register";
-      case "/rowzero-studio": return "RowZero Studio";
+      case "/report-register": return location.search.includes("view=rowzero") ? "Report Register · RowZero" : "Report Register";
       case "/iot-tracking": return "IoT Tracking";
       case "/erp-tools": return "ERP Tools";
       case "/order-booking": return "Order Booking";
@@ -601,21 +608,6 @@ export default function Layout() {
               >
                 <FileText className="h-4 w-4 shrink-0" />
                 <span className="text-xs tracking-wide">REPORT REGISTER</span>
-              </Link>
-
-              <Link
-                to="/rowzero-studio"
-                onClick={closeSidebarOnMobile}
-                onMouseEnter={() => prefetchRoute("/rowzero-studio")}
-                className={cn(
-                  "flex items-center gap-3 px-3 py-2 rounded-xl transition-all whitespace-nowrap border",
-                  location.pathname === "/rowzero-studio"
-                    ? "bg-blue-600 border-blue-400/60 text-white font-bold"
-                    : "border-transparent text-slate-300/85 hover:bg-slate-800/90 hover:text-white font-semibold"
-                )}
-              >
-                <Table2 className="h-4 w-4 shrink-0 text-sky-400" />
-                <span className="text-xs tracking-wide">ROWZERO STUDIO</span>
               </Link>
 
               <Link
