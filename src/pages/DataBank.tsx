@@ -247,7 +247,7 @@ export default function DataBank() {
             <button 
               onClick={handleExportExcel}
               disabled={isLoading || archiveData?.length === 0}
-              className="flex items-center justify-center gap-2 bg-[#107c41] hover:bg-[#0b592e] disabled:opacity-50 text-white px-4 py-2 rounded font-medium transition-colors text-sm shrink-0"
+              className="flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white px-4 py-2 rounded font-medium transition-colors text-sm shrink-0"
               title="Export current filtered archive records to Excel"
             >
               <FileSpreadsheet className="w-4 h-4" />

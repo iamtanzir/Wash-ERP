@@ -219,7 +219,7 @@ export function SamSmvCalculator() {
       {/* ==================================================================== */}
       {mode === "single" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 bg-[#0B1221] text-white border border-slate-800 rounded-2xl p-6 space-y-5">
+          <div className="lg:col-span-7 bg-slate-950 text-white border border-slate-800 rounded-2xl p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-base font-bold text-white">Single Operation SAM / SMV Calculator</h3>
@@ -368,13 +368,13 @@ export function SamSmvCalculator() {
 
             {/* Single-Op KPI Output Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-3 border-t border-slate-800">
-              <div className="bg-[#131C31] border border-slate-700/80 rounded-xl p-3">
+              <div className="bg-slate-900 border border-slate-700/80 rounded-xl p-3">
                 <div className="text-[11px] text-slate-400">Basic Time</div>
                 <div className="text-lg font-bold font-mono tabular-nums text-white mt-0.5">
                   {singleCalc.basicMin.toFixed(3)} m
                 </div>
               </div>
-              <div className="bg-[#057A55] border border-emerald-400/50 rounded-xl p-3">
+              <div className="bg-emerald-700 border border-emerald-500/60 rounded-xl p-3">
                 <div className="text-[11px] text-emerald-100">Final SAM / SMV</div>
                 <div className="text-lg font-bold font-mono tabular-nums text-white mt-0.5">
                   {singleCalc.samMin.toFixed(3)} m
@@ -383,7 +383,7 @@ export function SamSmvCalculator() {
                   ({singleCalc.samSec.toFixed(1)} sec)
                 </div>
               </div>
-              <div className="bg-[#131C31] border border-slate-700/80 rounded-xl p-3">
+              <div className="bg-slate-900 border border-slate-700/80 rounded-xl p-3">
                 <div className="text-[11px] text-slate-400">Pcs / Hr @100%</div>
                 <div className="text-lg font-bold font-mono tabular-nums text-white mt-0.5">
                   {singleCalc.pph100}
@@ -392,7 +392,7 @@ export function SamSmvCalculator() {
                   {singleCalc.pphEff}/hr @{singleEffPct}%
                 </div>
               </div>
-              <div className="bg-[#131C31] border border-slate-700/80 rounded-xl p-3">
+              <div className="bg-slate-900 border border-slate-700/80 rounded-xl p-3">
                 <div className="text-[11px] text-slate-400">Pcs / Shift</div>
                 <div className="text-lg font-bold font-mono tabular-nums text-emerald-400 mt-0.5">
                   {singleCalc.ppsEff}
@@ -401,7 +401,7 @@ export function SamSmvCalculator() {
                   {shiftMin}m @{singleEffPct}%
                 </div>
               </div>
-              <div className="bg-[#131C31] border border-slate-700/80 rounded-xl p-3">
+              <div className="bg-slate-900 border border-slate-700/80 rounded-xl p-3">
                 <div className="text-[11px] text-slate-400">Labor Cost / Pc</div>
                 <div className="text-lg font-bold font-mono tabular-nums text-white mt-0.5">
                   {currency}

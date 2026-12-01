@@ -203,16 +203,16 @@ export default function AionSuperAdminControl() {
     <div className="space-y-6">
       {/* Top Banner & Emergency Switch */}
       <div className={cn(
-        "rounded-3xl p-6 text-white transition-all shadow-2xl relative overflow-hidden border",
+        "rounded-3xl p-6 text-white transition-all relative overflow-hidden border",
         isSystemLocked 
-          ? "bg-gradient-to-r from-rose-950 via-red-900 to-rose-950 border-rose-600 shadow-rose-950/50" 
-          : "bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 border-slate-800"
+          ? "bg-rose-950 border-rose-700" 
+          : "bg-slate-900 border-slate-800"
       )}>
         <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 pb-6 border-b border-white/10">
           <div className="flex items-center gap-4">
             <div className={cn(
-              "w-14 h-14 rounded-2xl flex items-center justify-center text-white shadow-xl shrink-0",
-              isSystemLocked ? "bg-rose-600" : "bg-gradient-to-br from-indigo-500 to-purple-600"
+              "w-14 h-14 rounded-2xl flex items-center justify-center text-white shrink-0",
+              isSystemLocked ? "bg-rose-600" : "bg-blue-600"
             )}>
               <Globe size={28} />
             </div>

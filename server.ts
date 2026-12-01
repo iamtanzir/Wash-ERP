@@ -56,6 +56,24 @@ import {
     syncExternalOpenRemoteManager
 } from "./src/server/openRemoteIot.js";
 import {
+    getMesState,
+    createCutBundle,
+    createKanbanRequisition,
+    updateKanbanStatus,
+    toggleIotDeviceState,
+    recordInlineHourly,
+    logNptEvent,
+    closeNptEvent,
+    saveOperatorSkill,
+    saveLineBalancingLayout,
+    recordEndlineQc,
+    logQcDefectPoint,
+    updateQcDefectStatus,
+    triggerAndonAlert,
+    updateAndonAlertStatus,
+    recordFinishingOutput,
+} from "./src/server/shopFloorMesEngine.js";
+import {
     testErpNextConnection,
     pushBuyersToErpNext,
     pullErpNextDoctype,
@@ -3983,6 +4001,168 @@ app.post("/api/iot/openremote/bridge/sync", authenticate, requireModuleAccess(["
         res.json(result);
     } catch (error: any) {
         res.status(500).json({ error: error.message || "OpenRemote sync failed" });
+    }
+});
+
+// ============================================================================
+// SMART SHOP-FLOOR MES ROUTES (/api/mes/*) — GARMENTS UNIT PRODUCTION EXECUTION
+// ============================================================================
+app.get("/api/mes/state", authenticate, requireModuleAccess(["garments", "shared"], "read"), async (_req, res) => {
+    try {
+        const state = await getMesState(db);
+        res.json(state);
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to load Shop-Floor MES state" });
+    }
+});
+
+app.post("/api/mes/cut/bundles", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const record = await createCutBundle(db, req.body || {}, req.user?.username || "Operator");
+        res.status(201).json(record);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to create cut bundle" });
+    }
+});
+
+app.post("/api/mes/kanban/requisitions", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const record = await createKanbanRequisition(db, req.body || {}, req.user?.username || "Operator");
+        res.status(201).json(record);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to create KANBAN requisition" });
+    }
+});
+
+app.patch("/api/mes/kanban/requisitions/:id", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const nextStatus = String(req.body?.status || "").trim();
+        const updated = await updateKanbanStatus(db, String(req.params.id), nextStatus, req.user?.username || "Supervisor");
+        if (!updated) return res.status(404).json({ error: "Requisition not found" });
+        res.json(updated);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to update KANBAN requisition" });
+    }
+});
+
+app.patch("/api/mes/iot/devices/:id", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const nextState = String(req.body?.state || "").trim();
+        const updated = await toggleIotDeviceState(db, String(req.params.id), nextState);
+        if (!updated) return res.status(404).json({ error: "IoT device not found" });
+        res.json(updated);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to update IoT device state" });
+    }
+});
+
+app.post("/api/mes/inline/hourly", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const record = await recordInlineHourly(db, req.body || {}, req.user?.username || "Operator");
+        res.status(201).json(record);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to log hourly production" });
+    }
+});
+
+app.post("/api/mes/npt", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const record = await logNptEvent(db, req.body || {});
+        res.status(201).json(record);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to log NPT event" });
+    }
+});
+
+app.patch("/api/mes/npt/:id", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const lostMins = req.body?.lost_mins !== undefined ? Number(req.body.lost_mins) : undefined;
+        const updated = await closeNptEvent(db, String(req.params.id), lostMins);
+        if (!updated) return res.status(404).json({ error: "NPT event not found" });
+        res.json(updated);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to close NPT event" });
+    }
+});
+
+app.post("/api/mes/skills", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const record = await saveOperatorSkill(db, req.body || {});
+        res.status(201).json(record);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to save operator skill" });
+    }
+});
+
+app.post("/api/mes/balancing", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const record = await saveLineBalancingLayout(db, req.body || {}, req.user?.username || "IE");
+        res.status(201).json(record);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to save line balancing layout" });
+    }
+});
+
+app.post("/api/mes/qc/endline", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const record = await recordEndlineQc(db, req.body || {}, req.user?.username || "QA");
+        res.status(201).json(record);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to log end-line QC" });
+    }
+});
+
+app.post("/api/mes/qc/defects", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const record = await logQcDefectPoint(db, req.body || {});
+        res.status(201).json(record);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to log QC defect point" });
+    }
+});
+
+app.patch("/api/mes/qc/defects/:id", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const updated = await updateQcDefectStatus(db, String(req.params.id), String(req.body?.rework_status || ""));
+        if (!updated) return res.status(404).json({ error: "QC defect point not found" });
+        res.json(updated);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to update rework status" });
+    }
+});
+
+app.post("/api/mes/andon", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const record = await triggerAndonAlert(db, req.body || {}, req.user?.username || "Floor");
+        res.status(201).json(record);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to trigger Andon alert" });
+    }
+});
+
+app.patch("/api/mes/andon/:id", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const action = req.body?.action === "resolve" ? "resolve" : "acknowledge";
+        const updated = await updateAndonAlertStatus(
+            db,
+            String(req.params.id),
+            action,
+            req.user?.username || "Mechanic",
+            req.body?.root_cause
+        );
+        if (!updated) return res.status(404).json({ error: "Andon alert not found" });
+        res.json(updated);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to update Andon alert" });
+    }
+});
+
+app.post("/api/mes/finishing", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const record = await recordFinishingOutput(db, req.body || {}, req.user?.username || "Finishing");
+        res.status(201).json(record);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to record finishing output" });
     }
 });
 

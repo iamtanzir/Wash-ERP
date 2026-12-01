@@ -399,8 +399,7 @@ export default function WashMcLoadPlan() {
   return (
     <div className="space-y-6 pb-12 font-sans">
       {/* Top Banner & Header */}
-      <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 p-6 rounded-2xl shadow-xl border border-slate-800 text-white relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div className="bg-slate-900 p-6 rounded-2xl border border-slate-800 text-white relative overflow-hidden">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative z-10">
           <div className="space-y-1">
             <div className="flex items-center gap-2">

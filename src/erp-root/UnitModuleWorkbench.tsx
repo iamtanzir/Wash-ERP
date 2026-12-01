@@ -19,6 +19,7 @@ import type {
   HandoffType,
 } from "./types";
 import { getSubModulesForUnit, getUnitByKey } from "./moduleRegistry";
+import HrdAttendanceOtEngine from "./HrdAttendanceOtEngine";
 
 interface UnitModuleWorkbenchProps {
   unit: Exclude<BusinessUnitKey, "all">;
@@ -277,6 +278,38 @@ export default function UnitModuleWorkbench({
       toast.error(err.message || "Failed to save record");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handlePostHrdAttendanceBatch = async (payload: {
+    code: string;
+    title: string;
+    partyOrDept: string;
+    quantity: number;
+    unitOfMeasure: string;
+    amountUsd: number;
+    status: string;
+    stageRef: string;
+    notes: string;
+  }) => {
+    try {
+      const res = await fetch("/api/erp-suite/records", {
+        method: "POST",
+        credentials: "include",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          unit,
+          subModule: "core-attendance",
+          ...payload,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to post HRD attendance batch");
+      toast.success(`Posted ${data.code} to Attendance & Payroll Ledger (ready for Finance sync)`);
+      await onRefresh();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to post HRD attendance batch");
+      throw err;
     }
   };
 
@@ -909,6 +942,14 @@ export default function UnitModuleWorkbench({
             </table>
           </div>
         </div>
+      )}
+
+      {/* DEDICATED HRD ATTENDANCE, LATE-TO-OT DEDUCTION & SEC 108 PAYROLL ENGINE */}
+      {currentSub.key === "core-attendance" && (
+        <HrdAttendanceOtEngine
+          canEdit={canEdit}
+          onPostBatchToErp={handlePostHrdAttendanceBatch}
+        />
       )}
 
       {/* STANDARD OPERATIONAL LEDGER TABLE (CORE & BUSINESS UNITS) */}

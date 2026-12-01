@@ -358,6 +358,7 @@ export const SUB_MODULES: SubModuleDefinition[] = [
     defaultUom: "Pcs",
     defaultParty: "Cutting Section",
     statuses: ["Fabric Issued", "Cut Complete", "Bundled"],
+    externalRoute: { label: "Open MES Cut & Bundles", to: "/mes/cut" },
   },
   {
     key: "garments-sewing",
@@ -375,6 +376,7 @@ export const SUB_MODULES: SubModuleDefinition[] = [
         targetLabel: "Print & Emb Unit",
       },
     ],
+    externalRoute: { label: "Open Shop-Floor MES", to: "/mes/inline" },
   },
   {
     key: "garments-qc",
@@ -392,6 +394,7 @@ export const SUB_MODULES: SubModuleDefinition[] = [
         targetLabel: "Finishing & Packing",
       },
     ],
+    externalRoute: { label: "Open MES End-Line QC Heatmap", to: "/mes/endline" },
   },
   {
     key: "garments-finishing",
@@ -409,6 +412,7 @@ export const SUB_MODULES: SubModuleDefinition[] = [
         targetLabel: "Logistics & Export",
       },
     ],
+    externalRoute: { label: "Open MES Finishing", to: "/mes/finishing" },
   },
   {
     key: "garments-costing",

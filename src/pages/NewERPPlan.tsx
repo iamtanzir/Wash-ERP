@@ -265,20 +265,20 @@ export default function NewERPPlan() {
         </div>
         <div className="flex-1 overflow-auto">
           <table className="w-full text-left border-collapse whitespace-nowrap min-w-max text-[11px]">
-            <thead className="bg-[#f0e68c] sticky top-0 z-10 border-b border-yellow-300">
+            <thead className="bg-slate-100 sticky top-0 z-10 border-b border-slate-200">
               <tr>
-                <th className="px-3 py-3 border-r border-[#d8cf7e] text-slate-800 font-bold">Buyer</th>
-                <th className="px-3 py-3 border-r border-[#d8cf7e] text-slate-800 font-bold text-center">ERP Date</th>
-                <th className="px-3 py-3 border-r border-[#d8cf7e] text-slate-800 font-bold">Job Ref / File</th>
-                <th className="px-3 py-3 border-r border-[#d8cf7e] text-slate-800 font-bold">Style / Color</th>
-                <th className="px-3 py-3 border-r border-[#d8cf7e] text-slate-800 font-bold text-right">Order Qty</th>
-                <th className="px-3 py-3 border-r border-[#d8cf7e] text-slate-800 font-bold text-right">Rcv Qty</th>
-                <th className="px-3 py-3 border-r border-[#d8cf7e] text-slate-800 font-bold text-right">Del Qty</th>
-                <th className="px-3 py-3 border-r border-[#d8cf7e] text-slate-800 font-bold text-right">Balance</th>
-                <th className="px-3 py-3 border-r border-[#d8cf7e] text-slate-800 font-bold text-center">Status</th>
-                <th className="px-3 py-3 border-r border-[#d8cf7e] text-slate-800 font-bold">Type of Wash</th>
-                <th className="px-3 py-3 border-r border-[#d8cf7e] text-slate-800 font-bold">Floor</th>
-                <th className="px-3 py-3 text-red-600 font-bold">Remarks/ 1st TOD</th>
+                <th className="px-3 py-3 border-r border-slate-200 text-slate-800 font-bold">Buyer</th>
+                <th className="px-3 py-3 border-r border-slate-200 text-slate-800 font-bold text-center">ERP Date</th>
+                <th className="px-3 py-3 border-r border-slate-200 text-slate-800 font-bold">Job Ref / File</th>
+                <th className="px-3 py-3 border-r border-slate-200 text-slate-800 font-bold">Style / Color</th>
+                <th className="px-3 py-3 border-r border-slate-200 text-slate-800 font-bold text-right">Order Qty</th>
+                <th className="px-3 py-3 border-r border-slate-200 text-slate-800 font-bold text-right">Rcv Qty</th>
+                <th className="px-3 py-3 border-r border-slate-200 text-slate-800 font-bold text-right">Del Qty</th>
+                <th className="px-3 py-3 border-r border-slate-200 text-slate-800 font-bold text-right">Balance</th>
+                <th className="px-3 py-3 border-r border-slate-200 text-slate-800 font-bold text-center">Status</th>
+                <th className="px-3 py-3 border-r border-slate-200 text-slate-800 font-bold">Type of Wash</th>
+                <th className="px-3 py-3 border-r border-slate-200 text-slate-800 font-bold">Floor</th>
+                <th className="px-3 py-3 text-rose-700 font-bold">Remarks/ 1st TOD</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 bg-white">

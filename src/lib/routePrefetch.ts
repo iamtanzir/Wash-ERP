@@ -18,6 +18,8 @@ const routeImporters: Record<string, () => Promise<unknown>> = {
   "/hm-tod": () => import("../pages/HMTOD"),
   "/proactive-plan": () => import("../pages/ProactivePlan"),
   "/iot-tracking": () => import("../pages/IoTTracking"),
+  "/mes": () => import("../pages/ShopFloorMes"),
+  "/mes/andon-tv": () => import("../pages/MesAndonTv"),
   "/erp-tools": () => import("../pages/ErpTools"),
   "/erp-suite": () => import("../pages/IndustrialErpSuite"),
   "/erp-suite/core": () => import("../pages/IndustrialErpSuite"),

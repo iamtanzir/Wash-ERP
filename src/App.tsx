@@ -33,6 +33,8 @@ const DynamicRoutingStudio = lazy(() => import('./pages/DynamicRoutingStudio'));
 const ErpFlowArchitecture = lazy(() => import('./pages/ErpFlowArchitecture'));
 const OrderBookingFlow = lazy(() => import('./pages/OrderBookingFlow'));
 const ReportRegister = lazy(() => import('./pages/ReportRegister'));
+const ShopFloorMes = lazy(() => import('./pages/ShopFloorMes'));
+const MesAndonTv = lazy(() => import('./pages/MesAndonTv'));
 const ModuleUsers = lazy(() => import('./pages/ModuleUsers'));
 const Admin = lazy(() => import('./pages/Admin'));
 
@@ -129,6 +131,11 @@ export default function App() {
                 <Route path="/wash-floor-live" element={<WashFloorLive />} />
               </Route>
 
+              {/* Full-screen Garments Floor Andon TV — strictly Garments Unit & Super Admin */}
+              <Route element={<ProtectedRoute unitScope="garments" />}>
+                <Route path="/mes/andon-tv" element={<MesAndonTv />} />
+              </Route>
+
               <Route path="/" element={<Layout />}>
                 {/* Root index ALWAYS resolves to Super Admin Overview (/erp-suite) or the user's assigned module */}
                 <Route index element={<RootHomeRedirect />} />
@@ -152,6 +159,8 @@ export default function App() {
 
                 {/* Strictly Garments Unit routes */}
                 <Route element={<ProtectedRoute unitScope="garments" />}>
+                  <Route path="mes" element={<ShopFloorMes />} />
+                  <Route path="mes/:section" element={<ShopFloorMes />} />
                   <Route path="daily-update" element={<DailyUpdate />} />
                   <Route path="iot-tracking" element={<IoTTracking />} />
                 </Route>

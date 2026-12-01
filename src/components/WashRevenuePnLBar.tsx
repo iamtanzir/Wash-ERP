@@ -421,7 +421,7 @@ export default function WashRevenuePnLBar({ orders = [], logs = [] }: WashRevenu
       {/* KPI Cards Summary Strip */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {/* Gross Revenue (Ravinow) */}
-        <div className="p-4 bg-gradient-to-br from-indigo-50/60 to-white border border-indigo-100 rounded-xl space-y-1">
+        <div className="p-4 bg-indigo-50/70 border border-indigo-200 rounded-xl space-y-1">
           <div className="flex items-center justify-between text-indigo-700">
             <span className="text-[11px] font-bold uppercase tracking-wider">Gross Wash Revenue</span>
             <DollarSign size={16} />
@@ -435,7 +435,7 @@ export default function WashRevenuePnLBar({ orders = [], logs = [] }: WashRevenu
         </div>
 
         {/* Operating Costs */}
-        <div className="p-4 bg-gradient-to-br from-amber-50/60 to-white border border-amber-100 rounded-xl space-y-1">
+        <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-xl space-y-1">
           <div className="flex items-center justify-between text-amber-700">
             <span className="text-[11px] font-bold uppercase tracking-wider">Total Wash Cost</span>
             <Droplets size={16} />
@@ -451,8 +451,8 @@ export default function WashRevenuePnLBar({ orders = [], logs = [] }: WashRevenu
         {/* Net Wash Profit */}
         <div className={`p-4 rounded-xl border space-y-1 ${
           totals.totalProfit >= 0 
-            ? 'bg-gradient-to-br from-emerald-50/60 to-white border-emerald-100' 
-            : 'bg-gradient-to-br from-rose-50/60 to-white border-rose-100'
+            ? 'bg-emerald-50/70 border-emerald-200' 
+            : 'bg-rose-50/70 border-rose-200'
         }`}>
           <div className={`flex items-center justify-between ${totals.totalProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
             <span className="text-[11px] font-bold uppercase tracking-wider">Net Wash Profit</span>
@@ -473,12 +473,12 @@ export default function WashRevenuePnLBar({ orders = [], logs = [] }: WashRevenu
             </span>
           </div>
           <p className="text-[10px] text-slate-500">
-            {totals.totalProfit >= 0 ? '✓ Profitable Operation' : '⚠ Action required to recover margin'}
+            {totals.totalProfit >= 0 ? 'Profitable Operation' : 'Action required to recover margin'}
           </p>
         </div>
 
         {/* Top Wash Contributor */}
-        <div className="p-4 bg-gradient-to-br from-purple-50/60 to-white border border-purple-100 rounded-xl space-y-1">
+        <div className="p-4 bg-purple-50/70 border border-purple-200 rounded-xl space-y-1">
           <div className="flex items-center justify-between text-purple-700">
             <span className="text-[11px] font-bold uppercase tracking-wider">Top Profit Driver</span>
             <Layers size={16} />

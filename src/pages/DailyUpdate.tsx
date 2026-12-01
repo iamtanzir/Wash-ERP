@@ -419,41 +419,41 @@ function DatabaseReport({ logs, isLoading }: { logs: any[], isLoading: boolean }
   
   return (
     <div className="w-full overflow-x-auto bg-white">
-      <div className="p-3 bg-yellow-300 font-bold text-sm border-b border-slate-300 flex justify-between items-center">
-        <span>Report date</span>
-        <span>{formatDate(new Date().toISOString())}</span>
+      <div className="p-3 bg-slate-100 text-slate-900 font-bold text-sm border-b border-slate-200 flex justify-between items-center">
+        <span>Report Date</span>
+        <span className="font-mono text-xs text-slate-700">{formatDate(new Date().toISOString())}</span>
       </div>
       <table className="w-full text-left border-collapse whitespace-nowrap min-w-max text-[11px]">
         <thead>
-          <tr className="bg-yellow-300 border-b-2 border-slate-400">
-            <th className="p-2 border border-slate-300 font-bold">Transaction/Challan Date</th>
-            <th className="p-2 border border-slate-300 font-bold">Challan Time</th>
-            <th className="p-2 border border-slate-300 font-bold bg-green-400">Type of Delivery (R&D)</th>
-            <th className="p-2 border border-slate-300 font-bold bg-[#f3d9d5]">Floor</th>
-            <th className="p-2 border border-slate-300 font-bold">Challan No.</th>
-            <th className="p-2 border border-slate-300 font-bold">Buyer</th>
-            <th className="p-2 border border-slate-300 font-bold">ERP Ref. / File Name</th>
-            <th className="p-2 border border-slate-300 font-bold">Color Code / Combo Name</th>
-            <th className="p-2 border border-slate-300 font-bold text-red-600 bg-yellow-200">Transaction / Challan Qty (pcs)</th>
-            <th className="p-2 border border-slate-300 font-bold text-red-600 bg-yellow-200">No. of Bag</th>
-            <th className="p-2 border border-slate-300 font-bold bg-green-400">Type of Wash</th>
-            <th className="p-2 border border-slate-300 font-bold bg-green-400">Style / Develop Name</th>
-            <th className="p-2 border border-slate-300 font-bold bg-green-400">ERP ship date</th>
-            <th className="p-2 border border-slate-300 font-bold">Ord Qty (pcs)</th>
-            <th className="p-2 border border-slate-300 font-bold">Reject Pcs</th>
-            <th className="p-2 border border-slate-300 font-bold">Body hole</th>
-            <th className="p-2 border border-slate-300 font-bold">Spot</th>
-            <th className="p-2 border border-slate-300 font-bold">Fabric Fault</th>
-            <th className="p-2 border border-slate-300 font-bold">Part Shade</th>
-            <th className="p-2 border border-slate-300 font-bold">Line Mark</th>
-            <th className="p-2 border border-slate-300 font-bold">X</th>
-            <th className="p-2 border border-slate-300 font-bold">Y</th>
-            <th className="p-2 border border-slate-300 font-bold">Z</th>
-            <th className="p-2 border border-slate-300 font-bold">Lab Test</th>
-            <th className="p-2 border border-slate-300 font-bold">Approval</th>
-            <th className="p-2 border border-slate-300 font-bold">PP Sample</th>
-            <th className="p-2 border border-slate-300 font-bold text-red-500 bg-yellow-200">Status</th>
-            <th className="p-2 border border-slate-300 font-bold bg-[#fae6db]">Remarks</th>
+          <tr className="bg-slate-100 text-slate-800 border-b border-slate-300">
+            <th className="p-2 border border-slate-200 font-bold">Transaction/Challan Date</th>
+            <th className="p-2 border border-slate-200 font-bold">Challan Time</th>
+            <th className="p-2 border border-slate-200 font-bold bg-emerald-50 text-emerald-900">Type of Delivery (R&D)</th>
+            <th className="p-2 border border-slate-200 font-bold bg-rose-50 text-rose-900">Floor</th>
+            <th className="p-2 border border-slate-200 font-bold">Challan No.</th>
+            <th className="p-2 border border-slate-200 font-bold">Buyer</th>
+            <th className="p-2 border border-slate-200 font-bold">ERP Ref. / File Name</th>
+            <th className="p-2 border border-slate-200 font-bold">Color Code / Combo Name</th>
+            <th className="p-2 border border-slate-200 font-bold text-rose-700 bg-amber-50">Transaction / Challan Qty (pcs)</th>
+            <th className="p-2 border border-slate-200 font-bold text-rose-700 bg-amber-50">No. of Bag</th>
+            <th className="p-2 border border-slate-200 font-bold bg-emerald-50 text-emerald-900">Type of Wash</th>
+            <th className="p-2 border border-slate-200 font-bold bg-emerald-50 text-emerald-900">Style / Develop Name</th>
+            <th className="p-2 border border-slate-200 font-bold bg-emerald-50 text-emerald-900">ERP ship date</th>
+            <th className="p-2 border border-slate-200 font-bold">Ord Qty (pcs)</th>
+            <th className="p-2 border border-slate-200 font-bold">Reject Pcs</th>
+            <th className="p-2 border border-slate-200 font-bold">Body hole</th>
+            <th className="p-2 border border-slate-200 font-bold">Spot</th>
+            <th className="p-2 border border-slate-200 font-bold">Fabric Fault</th>
+            <th className="p-2 border border-slate-200 font-bold">Part Shade</th>
+            <th className="p-2 border border-slate-200 font-bold">Line Mark</th>
+            <th className="p-2 border border-slate-200 font-bold">X</th>
+            <th className="p-2 border border-slate-200 font-bold">Y</th>
+            <th className="p-2 border border-slate-200 font-bold">Z</th>
+            <th className="p-2 border border-slate-200 font-bold">Lab Test</th>
+            <th className="p-2 border border-slate-200 font-bold">Approval</th>
+            <th className="p-2 border border-slate-200 font-bold">PP Sample</th>
+            <th className="p-2 border border-slate-200 font-bold text-rose-700 bg-amber-50">Status</th>
+            <th className="p-2 border border-slate-200 font-bold bg-slate-100">Remarks</th>
           </tr>
         </thead>
         <tbody>
@@ -532,20 +532,20 @@ function PivotReport({ logs, isLoading }: { logs: any[], isLoading: boolean }) {
 
   return (
     <div className="w-full overflow-x-auto bg-white">
-      <div className="flex bg-[#dce6f1] border-b border-slate-300">
-        <div className="p-2 border-r border-slate-300 font-bold text-xs">Wash Status</div>
-        <div className="p-2 font-bold text-xs bg-yellow-300 px-6">{formatDate(new Date().toISOString())}</div>
+      <div className="flex bg-slate-100 border-b border-slate-200 text-slate-900">
+        <div className="p-2 border-r border-slate-200 font-bold text-xs">Wash Status</div>
+        <div className="p-2 font-bold text-xs bg-amber-50 text-amber-900 px-6 font-mono">{formatDate(new Date().toISOString())}</div>
       </div>
       <table className="w-full text-left border-collapse whitespace-nowrap min-w-max text-[11px]">
         <thead>
-          <tr className="bg-[#dce6f1] border-b-2 border-slate-400">
-            <th className="p-2 border border-slate-300 font-bold text-center bg-orange-200">Wash R&D Transaction</th>
-            <th className="p-2 border border-slate-300 font-bold text-center">Color Name</th>
-            <th className="p-2 border border-slate-300 font-bold text-center">Delivery Type</th>
+          <tr className="bg-slate-100 text-slate-800 border-b border-slate-300">
+            <th className="p-2 border border-slate-200 font-bold text-center bg-amber-50 text-amber-900">Wash R&D Transaction</th>
+            <th className="p-2 border border-slate-200 font-bold text-center">Color Name</th>
+            <th className="p-2 border border-slate-200 font-bold text-center">Delivery Type</th>
             {sortedDates.map(d => (
-              <th key={d} className="p-2 border border-slate-300 font-bold text-center">{formatDate(d).split(',')[0]}</th>
+              <th key={d} className="p-2 border border-slate-200 font-bold text-center">{formatDate(d).split(',')[0]}</th>
             ))}
-            <th className="p-2 border border-slate-300 font-bold text-center">Grand Total</th>
+            <th className="p-2 border border-slate-200 font-bold text-center">Grand Total</th>
           </tr>
         </thead>
         <tbody>
@@ -590,7 +590,7 @@ function PivotReport({ logs, isLoading }: { logs: any[], isLoading: boolean }) {
             );
           })}
         </tbody>
-        <tfoot className="bg-[#dce6f1] font-bold">
+        <tfoot className="bg-slate-100 text-slate-900 font-bold">
           <tr>
             <td colSpan={3} className="p-2 border border-slate-300 text-right">Grand Total</td>
             {sortedDates.map(d => {

@@ -86,7 +86,7 @@ export default function OfficeCLICommandCenter() {
 
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-800 pb-5">
           <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white shadow-lg shadow-blue-900/50">
+            <div className="w-12 h-12 rounded-2xl bg-blue-600 flex items-center justify-center text-white">
               <Terminal size={24} />
             </div>
             <div>

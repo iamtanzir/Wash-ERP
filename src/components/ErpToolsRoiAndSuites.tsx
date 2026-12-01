@@ -95,7 +95,7 @@ export function FactoryRoiCalculator() {
         </div>
       </div>
 
-      <div className="bg-[#0B1221] text-white rounded-2xl p-6 md:p-8 border border-slate-800">
+      <div className="bg-slate-950 text-white rounded-2xl p-6 md:p-8 border border-slate-800">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           {/* Left: Interactive Controls */}
           <div className="lg:col-span-5 space-y-5">
@@ -218,7 +218,7 @@ export function FactoryRoiCalculator() {
 
           {/* Right: 4 KPI Result Cards */}
           <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="bg-[#131C31] border border-slate-700/80 rounded-xl p-6 space-y-3">
+            <div className="bg-slate-900 border border-slate-700/80 rounded-xl p-6 space-y-3">
               <div className="w-9 h-9 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
                 <Briefcase size={18} />
               </div>
@@ -230,7 +230,7 @@ export function FactoryRoiCalculator() {
               </div>
             </div>
 
-            <div className="bg-[#057A55] border border-emerald-400/50 rounded-xl p-6 space-y-3">
+            <div className="bg-emerald-700 border border-emerald-500/60 rounded-xl p-6 space-y-3">
               <div className="w-9 h-9 rounded-lg bg-white/15 text-white flex items-center justify-center">
                 <TrendingUp size={18} />
               </div>
@@ -242,7 +242,7 @@ export function FactoryRoiCalculator() {
               </div>
             </div>
 
-            <div className="bg-[#131C31] border border-slate-700/80 rounded-xl p-6 space-y-3">
+            <div className="bg-slate-900 border border-slate-700/80 rounded-xl p-6 space-y-3">
               <div className="w-9 h-9 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
                 <Clock size={18} />
               </div>
@@ -254,7 +254,7 @@ export function FactoryRoiCalculator() {
               </div>
             </div>
 
-            <div className="bg-[#131C31] border border-slate-700/80 rounded-xl p-6 space-y-3">
+            <div className="bg-slate-900 border border-slate-700/80 rounded-xl p-6 space-y-3">
               <div className="w-9 h-9 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
                 <ArrowUpRight size={18} />
               </div>
@@ -430,7 +430,7 @@ export function BangladeshRmgAndMesSection() {
   return (
     <div className="space-y-6">
       {/* Bangladesh RMG 2026 Macro KPI Strip & Post-LDC Productivity Gap */}
-      <div className="bg-[#0B1221] text-white border border-slate-800 rounded-2xl p-6 space-y-5">
+      <div className="bg-slate-950 text-white border border-slate-800 rounded-2xl p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div>
             <p className="text-xs font-semibold text-emerald-400">
@@ -444,19 +444,19 @@ export function BangladeshRmgAndMesSection() {
             </p>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs shrink-0">
-            <div className="bg-[#131C31] border border-slate-700/80 rounded-lg px-3 py-2">
+            <div className="bg-slate-900 border border-slate-700/80 rounded-lg px-3 py-2">
               <div className="text-slate-400">QR Accuracy</div>
               <div className="font-mono font-bold text-emerald-400 text-sm">95–99%</div>
             </div>
-            <div className="bg-[#131C31] border border-slate-700/80 rounded-lg px-3 py-2">
+            <div className="bg-slate-900 border border-slate-700/80 rounded-lg px-3 py-2">
               <div className="text-slate-400">Hardware Capex</div>
               <div className="font-mono font-bold text-white text-sm">৳0 Start</div>
             </div>
-            <div className="bg-[#131C31] border border-slate-700/80 rounded-lg px-3 py-2">
+            <div className="bg-slate-900 border border-slate-700/80 rounded-lg px-3 py-2">
               <div className="text-slate-400">Typical CPM</div>
               <div className="font-mono font-bold text-white text-sm">৳1.50–2.50</div>
             </div>
-            <div className="bg-[#131C31] border border-slate-700/80 rounded-lg px-3 py-2">
+            <div className="bg-slate-900 border border-slate-700/80 rounded-lg px-3 py-2">
               <div className="text-slate-400">Pilot Go-Live</div>
               <div className="font-mono font-bold text-emerald-400 text-sm">2 Weeks</div>
             </div>
@@ -465,7 +465,7 @@ export function BangladeshRmgAndMesSection() {
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {BANGLADESH_RMG_MACRO_KPIS.map((kpi) => (
-            <div key={kpi.label} className="bg-[#131C31] border border-slate-700/80 rounded-xl p-4">
+            <div key={kpi.label} className="bg-slate-900 border border-slate-700/80 rounded-xl p-4">
               <div className="text-[11px] text-slate-400">{kpi.label}</div>
               <div className="text-2xl font-extrabold font-mono tabular-nums text-emerald-400 mt-1">
                 {kpi.value}

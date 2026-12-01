@@ -4,7 +4,7 @@
 //  - /assets/* (Vite content-hashed immutable chunks) & Google Fonts: Cache-First (0ms repeat load)
 //  - Navigation HTML: Network-First with cached app-shell fallback for resilience
 
-const CACHE_VERSION = "erp-edge-v1";
+const CACHE_VERSION = "erp-edge-v2";
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const FONT_CACHE = `${CACHE_VERSION}-fonts`;
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;

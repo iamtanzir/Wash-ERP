@@ -680,7 +680,7 @@ export default function Admin() {
           className={cn(
             "flex items-center gap-2.5 px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all",
             activeTab === "setup" 
-              ? "bg-gradient-to-r from-indigo-600 via-indigo-700 to-slate-900 text-white shadow-md shadow-indigo-200" 
+              ? "bg-slate-900 text-white" 
               : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
           )}
         >
@@ -719,7 +719,7 @@ export default function Admin() {
           className={cn(
             "flex items-center gap-2.5 px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all",
             activeTab === "online" 
-              ? "bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-md shadow-emerald-200" 
+              ? "bg-emerald-700 text-white" 
               : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
           )}
         >
@@ -859,7 +859,7 @@ export default function Admin() {
       {activeTab === "online" && (
         <div className="space-y-8">
           {/* Top Hero Banner */}
-          <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-emerald-950 rounded-2xl p-6 lg:p-8 text-white border border-emerald-900/50 shadow-2xl relative overflow-hidden">
+          <div className="bg-slate-900 rounded-2xl p-6 lg:p-8 text-white border border-slate-800 relative overflow-hidden">
             <div className="absolute right-0 top-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
             <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 pb-6 border-b border-slate-800">
@@ -1827,7 +1827,7 @@ rclone sync ./data/gdrive_backups gdrive:Wash_ERP_Backups -v
       {activeTab === "hosting" && (
         <div className="space-y-8">
           {/* Real-time Host Machine Card */}
-          <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 rounded-2xl p-6 text-white border border-slate-700 shadow-xl relative overflow-hidden">
+          <div className="bg-slate-900 rounded-2xl p-6 text-white border border-slate-800 relative overflow-hidden">
             <div className="absolute right-0 top-0 w-80 h-80 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
             
             <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
@@ -2055,7 +2055,7 @@ rclone sync ./data/gdrive_backups gdrive:Wash_ERP_Backups -v
       {activeTab === "gdrive" && (
         <div className="space-y-8">
           {/* 15 GB Free Storage Status Card */}
-          <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-2xl p-6 text-white border border-blue-800 shadow-xl relative overflow-hidden">
+          <div className="bg-slate-900 rounded-2xl p-6 text-white border border-slate-800 relative overflow-hidden">
             <div className="absolute right-0 top-0 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
             <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">

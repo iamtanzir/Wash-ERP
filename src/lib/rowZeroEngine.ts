@@ -126,6 +126,18 @@ export const ROWZERO_FORMULA_CATALOG: FormulaCatalogItem[] = [
   { name: "KNITCONS", category: "Garment & RMG", syntax: "=KNITCONS(lenCm, chestCm, gsm, wastePct)", example: "=KNITCONS(74, 56, 180, 8)", description: "Knit Fabric Consumption (Kg/Dz)" },
   { name: "BDOT", category: "Garment & RMG", syntax: "=BDOT(basicBdt, otHours)", example: "=BDOT(7800, 2)", description: "BD Labor Law Sec 108 Overtime (BDT)" },
   { name: "BDWAGE", category: "Garment & RMG", syntax: "=BDWAGE(basicBdt)", example: "=BDWAGE(7800)", description: "BD RMG Gross Wage Calculator (BDT)" },
+  { name: "NE_TO_TEX", category: "Garment & RMG", syntax: "=NE_TO_TEX(ne)", example: "=NE_TO_TEX(30)", description: "Tools BD: Cotton Count (Ne) to Tex (590.5 / Ne)" },
+  { name: "TEX_TO_NE", category: "Garment & RMG", syntax: "=TEX_TO_NE(tex)", example: "=TEX_TO_NE(19.68)", description: "Tools BD: Tex to Cotton Count Ne (590.5 / Tex)" },
+  { name: "NE_TO_DENIER", category: "Garment & RMG", syntax: "=NE_TO_DENIER(ne)", example: "=NE_TO_DENIER(30)", description: "Tools BD: Cotton Count (Ne) to Denier (5315 / Ne)" },
+  { name: "NE_TO_NM", category: "Garment & RMG", syntax: "=NE_TO_NM(ne)", example: "=NE_TO_NM(30)", description: "Tools BD: Cotton Count (Ne) to Metric Count Nm" },
+  { name: "KNIT_DOZ", category: "Garment & RMG", syntax: "=KNIT_DOZ(bodyCm, sleeveCm, halfChestCm, gsm, wastePct, trimKg)", example: "=KNIT_DOZ(74, 24, 54, 160, 10, 0.15)", description: "Tools BD: Knit T-Shirt Consumption (Kg/Doz)" },
+  { name: "WOVEN_DOZ", category: "Garment & RMG", syntax: "=WOVEN_DOZ(panelAreaSqIn, widthIn, wastePct)", example: "=WOVEN_DOZ(2650, 58, 7)", description: "Tools BD: Woven Shirt/Pant Consumption (Yds/Doz)" },
+  { name: "THREAD_CONS", category: "Garment & RMG", syntax: "=THREAD_CONS(seamCm, stitchFactor, wastePct)", example: "=THREAD_CONS(380, 19, 15)", description: "Tools BD: Sewing Thread Consumption (Meters/Pc)" },
+  { name: "DYE_DOSE", category: "Garment & RMG", syntax: "=DYE_DOSE(fabricKg, shadePct, stockPct)", example: "=DYE_DOSE(250, 2.5, 100)", description: "Tools BD: Reactive Dye Recipe Dose (Kg/L)" },
+  { name: "FOUR_POINT", category: "Garment & RMG", syntax: "=FOUR_POINT(totalPoints, lengthYds, widthIn)", example: "=FOUR_POINT(24, 100, 60)", description: "Tools BD: 4-Point Fabric Inspection Score / 100 sq. yds" },
+  { name: "SHRINKAGE", category: "Garment & RMG", syntax: "=SHRINKAGE(beforeCm, afterCm)", example: "=SHRINKAGE(35, 33.8)", description: "Tools BD: Fabric Dimensional Shrinkage %" },
+  { name: "SPIRALITY", category: "Garment & RMG", syntax: "=SPIRALITY(displacementCm, seamLenCm)", example: "=SPIRALITY(1.6, 50)", description: "Tools BD: Knit Fabric Spirality / Torque %" },
+  { name: "CARTON_CBM", category: "Garment & RMG", syntax: "=CARTON_CBM(lenCm, widCm, hgtCm, cartons)", example: "=CARTON_CBM(60, 40, 40, 300)", description: "Tools BD: Export Carton Total CBM (m³)" },
 ];
 
 export function normalizeCellScalar(val: unknown): CellScalar {
@@ -607,6 +619,78 @@ export function evaluateRowZeroFormula(
           const margin = coerceNumeric(evaluateRowZeroFormula(args[4] || "15", context)) ?? 15;
           const base = fab + trim + cm + wash;
           return margin >= 100 ? "#NUM!" : Number((base / (1 - margin / 100)).toFixed(2));
+        }
+        case "NE_TO_TEX": {
+          const ne = coerceNumeric(evaluateRowZeroFormula(args[0] || "30", context)) ?? 30;
+          return ne <= 0 ? "#DIV/0!" : Number((590.5 / ne).toFixed(2));
+        }
+        case "TEX_TO_NE": {
+          const tex = coerceNumeric(evaluateRowZeroFormula(args[0] || "20", context)) ?? 20;
+          return tex <= 0 ? "#DIV/0!" : Number((590.5 / tex).toFixed(2));
+        }
+        case "NE_TO_DENIER": {
+          const ne = coerceNumeric(evaluateRowZeroFormula(args[0] || "30", context)) ?? 30;
+          return ne <= 0 ? "#DIV/0!" : Number((5315 / ne).toFixed(2));
+        }
+        case "NE_TO_NM": {
+          const ne = coerceNumeric(evaluateRowZeroFormula(args[0] || "30", context)) ?? 30;
+          return Number((ne * 1.693).toFixed(2));
+        }
+        case "KNIT_DOZ": {
+          const body = coerceNumeric(evaluateRowZeroFormula(args[0] || "74", context)) ?? 74;
+          const sleeve = coerceNumeric(evaluateRowZeroFormula(args[1] || "24", context)) ?? 24;
+          const halfChest = coerceNumeric(evaluateRowZeroFormula(args[2] || "54", context)) ?? 54;
+          const gsm = coerceNumeric(evaluateRowZeroFormula(args[3] || "160", context)) ?? 160;
+          const waste = coerceNumeric(evaluateRowZeroFormula(args[4] || "10", context)) ?? 10;
+          const trimKg = coerceNumeric(evaluateRowZeroFormula(args[5] || "0", context)) ?? 0;
+          const net = (((body + sleeve) * halfChest * 2 * gsm) / 10_000_000) * 12;
+          return Number((net * (1 + waste / 100) + trimKg).toFixed(3));
+        }
+        case "WOVEN_DOZ": {
+          const area = coerceNumeric(evaluateRowZeroFormula(args[0] || "2650", context)) ?? 2650;
+          const width = coerceNumeric(evaluateRowZeroFormula(args[1] || "58", context)) ?? 58;
+          const waste = coerceNumeric(evaluateRowZeroFormula(args[2] || "7", context)) ?? 7;
+          if (width <= 0) return "#DIV/0!";
+          return Number((((area * 12) / (width * 36)) * (1 + waste / 100)).toFixed(3));
+        }
+        case "THREAD_CONS": {
+          const seamCm = coerceNumeric(evaluateRowZeroFormula(args[0] || "380", context)) ?? 380;
+          const factor = coerceNumeric(evaluateRowZeroFormula(args[1] || "19", context)) ?? 19;
+          const waste = coerceNumeric(evaluateRowZeroFormula(args[2] || "15", context)) ?? 15;
+          return Number((((seamCm / 100) * factor) * (1 + waste / 100)).toFixed(2));
+        }
+        case "DYE_DOSE": {
+          const wtKg = coerceNumeric(evaluateRowZeroFormula(args[0] || "250", context)) ?? 250;
+          const shade = coerceNumeric(evaluateRowZeroFormula(args[1] || "2", context)) ?? 2;
+          const stock = coerceNumeric(evaluateRowZeroFormula(args[2] || "100", context)) ?? 100;
+          if (stock <= 0) return "#DIV/0!";
+          return Number(((wtKg * shade) / stock).toFixed(3));
+        }
+        case "FOUR_POINT": {
+          const pts = coerceNumeric(evaluateRowZeroFormula(args[0] || "0", context)) ?? 0;
+          const yds = coerceNumeric(evaluateRowZeroFormula(args[1] || "100", context)) ?? 100;
+          const width = coerceNumeric(evaluateRowZeroFormula(args[2] || "60", context)) ?? 60;
+          if (yds <= 0 || width <= 0) return "#DIV/0!";
+          return Number(((pts * 3600) / (yds * width)).toFixed(2));
+        }
+        case "SHRINKAGE": {
+          const before = coerceNumeric(evaluateRowZeroFormula(args[0] || "35", context)) ?? 35;
+          const after = coerceNumeric(evaluateRowZeroFormula(args[1] || "34", context)) ?? 34;
+          if (before <= 0) return "#DIV/0!";
+          return Number((((after - before) / before) * 100).toFixed(2));
+        }
+        case "SPIRALITY": {
+          const disp = coerceNumeric(evaluateRowZeroFormula(args[0] || "1", context)) ?? 1;
+          const seam = coerceNumeric(evaluateRowZeroFormula(args[1] || "50", context)) ?? 50;
+          if (seam <= 0) return "#DIV/0!";
+          return Number(((disp / seam) * 100).toFixed(2));
+        }
+        case "CARTON_CBM": {
+          const l = coerceNumeric(evaluateRowZeroFormula(args[0] || "60", context)) ?? 60;
+          const w = coerceNumeric(evaluateRowZeroFormula(args[1] || "40", context)) ?? 40;
+          const h = coerceNumeric(evaluateRowZeroFormula(args[2] || "40", context)) ?? 40;
+          const ctns = coerceNumeric(evaluateRowZeroFormula(args[3] || "1", context)) ?? 1;
+          return Number((((l * w * h) / 1_000_000) * ctns).toFixed(3));
         }
         case "PERCENTILE": {
           const cleanCol = (args[0] || "").replace(/^\[|\]$/g, "").trim();

@@ -791,8 +791,8 @@ export default function ResourceScheduleGantt({ orders, unitScope = "all" }: Res
           </div>
         </button>
 
-        {/* Signature Crimson Plan Performance Card */}
-        <div className="col-span-2 lg:col-span-4 bg-[#d81b60] text-white rounded-2xl p-4 shadow-xs flex flex-col justify-between">
+        {/* Plan Performance Card */}
+        <div className="col-span-2 lg:col-span-4 bg-rose-600 text-white rounded-2xl p-4 shadow-xs flex flex-col justify-between">
           <div className="text-xs font-bold tracking-wide text-white/95">Plan Performance</div>
           <div className="grid grid-cols-3 gap-3 mt-4 pt-2 border-t border-white/15">
             <div>
@@ -1253,7 +1253,7 @@ export default function ResourceScheduleGantt({ orders, unitScope = "all" }: Res
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg bg-[#d81b60] hover:bg-[#be1553] text-white font-bold cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
                 >
                   Add to Schedule
                 </button>

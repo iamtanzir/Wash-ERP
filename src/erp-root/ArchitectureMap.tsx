@@ -558,7 +558,7 @@ export default function ArchitectureMap({ state, userRoleLabel, onSelectUnit }: 
       <section className="bg-slate-900 text-slate-100 rounded-xl p-5 md:p-6 border border-slate-800 w-full min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-slate-800">
           <div className="flex items-center gap-2.5 min-w-0">
-            <FolderTree size={16} className="text-[#4da2ff] shrink-0" />
+            <FolderTree size={16} className="text-sky-400 shrink-0" />
             <h3 className="text-sm font-bold text-white">System Topology</h3>
           </div>
           <span className="text-xs font-mono text-slate-400 tabular-nums whitespace-nowrap shrink-0">
@@ -572,7 +572,7 @@ export default function ArchitectureMap({ state, userRoleLabel, onSelectUnit }: 
             <button
               type="button"
               onClick={() => onSelectUnit("core")}
-              className="text-[#4da2ff] font-bold hover:underline cursor-pointer"
+              className="text-sky-400 font-bold hover:underline cursor-pointer"
             >
               /erp-root/core ({countByUnit("core")})
             </button>
