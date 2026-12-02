@@ -35,6 +35,7 @@ const OrderBookingFlow = lazy(() => import('./pages/OrderBookingFlow'));
 const ReportRegister = lazy(() => import('./pages/ReportRegister'));
 const ShopFloorMes = lazy(() => import('./pages/ShopFloorMes'));
 const MesAndonTv = lazy(() => import('./pages/MesAndonTv'));
+const ModuleDiagramStudio = lazy(() => import('./pages/ModuleDiagramStudio'));
 const ModuleUsers = lazy(() => import('./pages/ModuleUsers'));
 const Admin = lazy(() => import('./pages/Admin'));
 
@@ -168,6 +169,10 @@ export default function App() {
                 {/* Industrial ERP Suite (enforces per-unit isolation inside page + API) */}
                 <Route path="erp-suite" element={<IndustrialErpSuite />} />
                 <Route path="erp-suite/:unitKey" element={<IndustrialErpSuite />} />
+
+                {/* Draw.io-Style Module Dashboard Diagram & Design-Driven Capacity Studio */}
+                <Route path="diagram-studio" element={<ModuleDiagramStudio />} />
+                <Route path="diagram-studio/:unitKey" element={<ModuleDiagramStudio />} />
 
                 {/* Merchandising Order Booking & 13-Stage Traceable Master Flow */}
                 <Route path="order-booking" element={<OrderBookingFlow />} />

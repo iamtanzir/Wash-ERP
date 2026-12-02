@@ -56,6 +56,20 @@ import {
     syncExternalOpenRemoteManager
 } from "./src/server/openRemoteIot.js";
 import {
+    getModuleDiagram,
+    listModuleDiagrams,
+    saveModuleDiagram,
+    resetModuleDiagram,
+    getModuleRevenue,
+    listModuleRevenues,
+    saveModuleRevenue,
+} from "./src/server/diagramAndRevenueEngine.js";
+import {
+    ALL_DIAGRAM_UNITS,
+    isDiagramUnitKey,
+    type DiagramUnitKey,
+} from "./src/lib/diagramCapacityEngine.js";
+import {
     getMesState,
     createCutBundle,
     createKanbanRequisition,
@@ -4163,6 +4177,161 @@ app.post("/api/mes/finishing", authenticate, requireModuleAccess("garments", "wr
         res.status(201).json(record);
     } catch (error: any) {
         res.status(400).json({ error: error.message || "Failed to record finishing output" });
+    }
+});
+
+// ============================================================================
+// DRAW.IO MODULE DASHBOARD DIAGRAMS & DESIGN-DRIVEN CAPACITY (/api/diagrams/*)
+// ============================================================================
+async function resolveAllowedDiagramUnitsForUser(req: any): Promise<DiagramUnitKey[]> {
+    const userId = String(req.user?.id || req.user?.username || "");
+    const allowed: DiagramUnitKey[] = [];
+    for (const meta of ALL_DIAGRAM_UNITS) {
+        const decision = await checkModuleAccess(userId, meta.key, {
+            accessType: "read",
+            db,
+            userHint: req.user,
+        });
+        if (decision.allowed) {
+            allowed.push(meta.key);
+        }
+    }
+    return allowed;
+}
+
+app.get("/api/diagrams", authenticate, async (req: any, res) => {
+    try {
+        const allowedUnits = await resolveAllowedDiagramUnitsForUser(req);
+        const diagrams = await listModuleDiagrams(db, allowedUnits);
+        res.json({ diagrams });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to load module diagrams" });
+    }
+});
+
+app.get("/api/diagrams/:unitKey", authenticate, async (req: any, res) => {
+    try {
+        const unitKey = String(req.params.unitKey || "").trim().toLowerCase();
+        if (!isDiagramUnitKey(unitKey)) {
+            return res.status(400).json({ error: "Invalid ERP module unit key" });
+        }
+        const userId = String(req.user?.id || req.user?.username || "");
+        const decision = await checkModuleAccess(userId, unitKey, {
+            accessType: "read",
+            db,
+            userHint: req.user,
+        });
+        if (!decision.allowed) {
+            return res.status(403).json({ error: decision.reason || "Access denied to this module diagram" });
+        }
+        const blueprint = await getModuleDiagram(db, unitKey);
+        res.json(blueprint);
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to load module diagram" });
+    }
+});
+
+app.put("/api/diagrams/:unitKey", authenticate, async (req: any, res) => {
+    try {
+        const unitKey = String(req.params.unitKey || "").trim().toLowerCase();
+        if (!isDiagramUnitKey(unitKey)) {
+            return res.status(400).json({ error: "Invalid ERP module unit key" });
+        }
+        const userId = String(req.user?.id || req.user?.username || "");
+        const decision = await checkModuleAccess(userId, unitKey, {
+            accessType: "write",
+            db,
+            userHint: req.user,
+        });
+        if (!decision.allowed) {
+            return res.status(403).json({ error: decision.reason || "Write access denied to this module diagram" });
+        }
+        const actor = req.user?.name || req.user?.username || "Planning Team";
+        const saved = await saveModuleDiagram(db, unitKey, req.body || {}, actor);
+        res.json(saved);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to save module diagram" });
+    }
+});
+
+app.post("/api/diagrams/:unitKey/reset", authenticate, async (req: any, res) => {
+    try {
+        const unitKey = String(req.params.unitKey || "").trim().toLowerCase();
+        if (!isDiagramUnitKey(unitKey)) {
+            return res.status(400).json({ error: "Invalid ERP module unit key" });
+        }
+        const userId = String(req.user?.id || req.user?.username || "");
+        const decision = await checkModuleAccess(userId, unitKey, {
+            accessType: "write",
+            db,
+            userHint: req.user,
+        });
+        if (!decision.allowed) {
+            return res.status(403).json({ error: decision.reason || "Write access denied to reset module diagram" });
+        }
+        const actor = req.user?.name || req.user?.username || "Planning Team";
+        const reset = await resetModuleDiagram(db, unitKey, actor);
+        res.json(reset);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to reset module diagram" });
+    }
+});
+
+// ============================================================================
+// UNIVERSAL CROSS-MODULE BUYER BUDGET & REVENUE P&L (/api/module-revenue/*)
+// ============================================================================
+app.get("/api/module-revenue", authenticate, async (req: any, res) => {
+    try {
+        const allowedUnits = await resolveAllowedDiagramUnitsForUser(req);
+        const revenues = await listModuleRevenues(db, allowedUnits);
+        res.json({ revenues });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to load module revenues" });
+    }
+});
+
+app.get("/api/module-revenue/:unitKey", authenticate, async (req: any, res) => {
+    try {
+        const unitKey = String(req.params.unitKey || "").trim().toLowerCase();
+        if (!isDiagramUnitKey(unitKey)) {
+            return res.status(400).json({ error: "Invalid ERP module unit key" });
+        }
+        const userId = String(req.user?.id || req.user?.username || "");
+        const decision = await checkModuleAccess(userId, unitKey, {
+            accessType: "read",
+            db,
+            userHint: req.user,
+        });
+        if (!decision.allowed) {
+            return res.status(403).json({ error: decision.reason || "Access denied to this module revenue" });
+        }
+        const config = await getModuleRevenue(db, unitKey);
+        res.json(config);
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to load module revenue" });
+    }
+});
+
+app.put("/api/module-revenue/:unitKey", authenticate, async (req: any, res) => {
+    try {
+        const unitKey = String(req.params.unitKey || "").trim().toLowerCase();
+        if (!isDiagramUnitKey(unitKey)) {
+            return res.status(400).json({ error: "Invalid ERP module unit key" });
+        }
+        const userId = String(req.user?.id || req.user?.username || "");
+        const decision = await checkModuleAccess(userId, unitKey, {
+            accessType: "write",
+            db,
+            userHint: req.user,
+        });
+        if (!decision.allowed) {
+            return res.status(403).json({ error: decision.reason || "Write access denied to update module revenue" });
+        }
+        const actor = req.user?.name || req.user?.username || "Finance & Planning";
+        const saved = await saveModuleRevenue(db, unitKey, req.body || {}, actor);
+        res.json(saved);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to save module revenue" });
     }
 });
 

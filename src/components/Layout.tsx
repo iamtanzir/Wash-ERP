@@ -140,6 +140,7 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
     { name: "PURCHASE & PO", href: "/erp-suite/core?sub=core-purchase", icon: ClipboardCheck, desc: "Procurement & supplier POs", module: "core" },
     { name: "BUYER CRM", href: "/erp-suite/core?sub=core-crm", icon: Handshake, desc: "Buyer accounts, inquiries, samples & claims", module: "core" },
     { name: "SALES & ORDERS", href: "/erp-suite/core?sub=core-sales", icon: Briefcase, desc: "Buyer contracts & allocations", module: "core" },
+    { name: "DIAGRAM & CAPACITY", href: "/diagram-studio/core", icon: GitBranch, desc: "Draw.io floor diagram, capacity & Buyer Budget Revenue", module: "core" },
     { name: "ERP TOOLS", href: "/erp-tools", icon: Calculator, desc: "SAM/SMV, AQL, DHU & Cost calculators", module: "core" },
   ],
   textile: [
@@ -152,6 +153,7 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
     { name: "FABRIC INSPECTION", href: "/erp-suite/textile?sub=textile-inspection", icon: ClipboardCheck, desc: "4-point inspection & GSM lab", module: "textile" },
     { name: "FABRIC STORE", href: "/erp-suite/textile?sub=textile-fabric-store", icon: FolderTree, desc: "Finished fabric racks & Cutting issues", module: "textile" },
     { name: "TEXTILE FINISHING", href: "/erp-suite/textile?sub=textile-finishing", icon: SlidersHorizontal, desc: "Stenter, compacting & shrinkage", module: "textile" },
+    { name: "DIAGRAM & CAPACITY", href: "/diagram-studio/textile", icon: GitBranch, desc: "Draw.io mill capacity blueprint & Buyer Budget Revenue", module: "textile" },
     { name: "CPL FABRIC REPORT", href: "/cpl-report", icon: FileText, desc: "Fabric status & CPL calculations", module: "textile" },
   ],
   garments: [
@@ -166,6 +168,7 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
     { name: "INLINE & ENDLINE QC", href: "/erp-suite/garments?sub=garments-qc", icon: ClipboardCheck, desc: "DHU % tracking & AQL pass handoffs", module: "garments" },
     { name: "FINISHING & PACKING", href: "/erp-suite/garments?sub=garments-finishing", icon: Layers, desc: "Ironing, carton packing & export ready", module: "garments" },
     { name: "COSTING ENGINE", href: "/erp-suite/garments?sub=garments-costing", icon: Calculator, desc: "Style FOB/CM costing synced with Finance", module: "garments" },
+    { name: "DIAGRAM & CAPACITY", href: "/diagram-studio/garments", icon: GitBranch, desc: "Draw.io floor diagram (Cut/Input/Sew/QC/IoT) & capacity", module: "garments" },
     { name: "GARMENTS R&D LOG", href: "/daily-update", icon: ClipboardCheck, desc: "Daily received & delivered quantities", module: "garments" },
     { name: "IOT TRACKING", href: "/iot-tracking", icon: Activity, desc: "Real-time production critical path tracking", module: "garments" },
   ],
@@ -177,6 +180,7 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
     { name: "SCREEN / DIGITAL PRINT", href: "/erp-suite/print-emb?sub=print-screen-digital", icon: Layers, desc: "Carousel print runs & Wash handoffs", module: "print-emb" },
     { name: "EMBROIDERY MACHINE", href: "/erp-suite/print-emb?sub=print-embroidery", icon: Activity, desc: "Multi-head stitch counts & efficiency", module: "print-emb" },
     { name: "QC & REJECTION", href: "/erp-suite/print-emb?sub=print-qc", icon: AlertTriangle, desc: "Fastness checks & rejection rework", module: "print-emb" },
+    { name: "DIAGRAM & CAPACITY", href: "/diagram-studio/print-emb", icon: GitBranch, desc: "Draw.io print/emb capacity blueprint & Buyer Budget Revenue", module: "print-emb" },
   ],
   wash: [
     { name: "WASH PLAN & TNA", href: "/proactive-plan?unit=wash", icon: Calendar, desc: "Washing M/C Allocation, Recipe & Hydro/Dryer TNA", module: "wash" },
@@ -189,6 +193,7 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
     { name: "SHIFT REPORT (A/B/C)", href: "/shift-production", icon: ClipboardCheck, desc: "3-Shift machine-wise production & downtime log", module: "wash" },
     { name: "WASH REJECTION", href: "/wash-rejection", icon: AlertTriangle, desc: "Before & After wash rejection DB & size list", module: "wash" },
     { name: "WORKING MATRIX (TOD)", href: "/hm-tod", icon: FileText, desc: "Garment Wash Risk Analysis & TOD matrix", module: "wash" },
+    { name: "DIAGRAM & CAPACITY", href: "/diagram-studio/wash", icon: GitBranch, desc: "Draw.io wash plant capacity blueprint & Buyer Budget Revenue", module: "wash" },
     { name: "CLOSE ERP ORDER", href: "/close-order", icon: Lock, desc: "Archive completed wash orders", module: "wash" },
     { name: "ALL BUYER BANK", href: "/data-bank", icon: Database, desc: "Historic buyer data bank archive", module: "wash" },
   ],
@@ -198,10 +203,12 @@ const MODULE_SPECIFIC_NAV: Record<PrimaryErpModule, ModuleNavItem[]> = {
     { name: "LOGISTICS & EXPORT HUB", href: "/erp-suite/logistics", icon: Truck, desc: "Commercial LC, Packing Lists & Container Export", module: "logistics" },
     { name: "COMMERCIAL & LC", href: "/erp-suite/logistics?sub=logistics-commercial-lc", icon: Landmark, desc: "Master LC, Back-to-Back (BTB) LC, UD/UP & EXP Form", module: "logistics" },
     { name: "SHIPMENT & EXPORT", href: "/erp-suite/logistics?sub=logistics-export", icon: Truck, desc: "Packing Lists, Ex-Factory, BL/AWB & FCL Containers", module: "logistics" },
+    { name: "DIAGRAM & CAPACITY", href: "/diagram-studio/logistics", icon: GitBranch, desc: "Draw.io warehouse/export capacity blueprint & Revenue", module: "logistics" },
     { name: "ERP TOOLS", href: "/erp-tools", icon: Calculator, desc: "CBM, carton & export calculators", module: "logistics" },
   ],
   shared: [
     { name: "MASTER PLAN & TNA", href: "/proactive-plan?unit=all", icon: Calendar, desc: "Cross-Unit Order Flow, 30/31d TNA & Shipment Follow-Up", module: "shared" },
+    { name: "DIAGRAM & CAPACITY", href: "/diagram-studio/shared", icon: GitBranch, desc: "Draw.io multi-module planning studio & capacity", module: "shared" },
     { name: "REPORT REGISTER", href: "/report-register", icon: FileText, desc: "All-Factory 12-Report Register + RowZero Studio & Pivots", module: "shared" },
     { name: "WORKFLOW ENGINE", href: "/erp-suite/shared?sub=shared-workflow", icon: GitBranch, desc: "Cross-unit approval queue", module: "shared" },
     { name: "AUDIT & NOTIFICATION", href: "/erp-suite/shared?sub=shared-audit", icon: ClipboardCheck, desc: "Stock, Cost & Handoff audit trail", module: "shared" },
@@ -244,6 +251,13 @@ function detectModuleFromPath(pathname: string, search = ""): PrimaryErpModule |
   ) {
     return "wash";
   }
+  if (pathname.startsWith("/diagram-studio/")) {
+    const seg = pathname.replace("/diagram-studio/", "").split("/")[0];
+    if (seg === "core" || seg === "textile" || seg === "garments" || seg === "print-emb" || seg === "wash" || seg === "logistics" || seg === "shared") {
+      return seg;
+    }
+  }
+  if (pathname === "/diagram-studio") return "overview";
   if (pathname.startsWith("/erp-suite/logistics")) return "logistics";
   if (pathname.startsWith("/erp-suite/shared")) return "shared";
   if (
@@ -426,6 +440,7 @@ export default function Layout() {
     if (isSuperAdmin) {
       const superItems: ModuleNavItem[] = [
         { name: "ORDER BOOKING", href: "/order-booking", icon: ShoppingBag, desc: "Order Booking & Master ERP", module: "overview" },
+        { name: "DIAGRAM & CAPACITY STUDIO", href: "/diagram-studio", icon: GitBranch, desc: "Draw.io planning diagrams, capacity & Buyer Budget Revenue", module: "overview" },
         { name: "ERP SYSTEM - FLOW", href: "/erp-suite", icon: FolderTree, desc: "ERP Flow Overview", module: "overview" },
         { name: "ERP FLOW CHART", href: "/flow-architecture", icon: GitBranch, desc: "Flow & Sequence Diagrams", module: "overview" },
         { name: "ROUTING STUDIO", href: "/dynamic-routing", icon: Workflow, desc: "Dynamic Routing Studio", module: "overview" },
@@ -549,6 +564,14 @@ export default function Layout() {
       case "/erp-suite/wash": return "Wash Unit";
       case "/erp-suite/logistics": return "Logistics";
       case "/erp-suite/shared": return "Shared Engine";
+      case "/diagram-studio": return "Diagram & Capacity Studio";
+      case "/diagram-studio/core": return "Core · Diagram & Capacity";
+      case "/diagram-studio/textile": return "Textile · Diagram & Capacity";
+      case "/diagram-studio/garments": return "Garments · Diagram & Capacity";
+      case "/diagram-studio/print-emb": return "Print & Emb · Diagram & Capacity";
+      case "/diagram-studio/wash": return "Wash · Diagram & Capacity";
+      case "/diagram-studio/logistics": return "Logistics · Diagram & Capacity";
+      case "/diagram-studio/shared": return "Shared · Diagram & Capacity";
       case "/module-users": return "Users";
       case "/dynamic-routing": return "Routing Studio";
       case "/flow-architecture": return "ERP Flow";
@@ -703,6 +726,21 @@ export default function Layout() {
               >
                 <FolderTree className="h-4 w-4 shrink-0" />
                 <span className="text-xs tracking-wide">ERP ARCHITECTURE</span>
+              </Link>
+
+              <Link
+                to="/diagram-studio"
+                onClick={closeSidebarOnMobile}
+                onMouseEnter={() => prefetchRoute("/diagram-studio")}
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2 rounded-xl transition-all whitespace-nowrap border",
+                  location.pathname.startsWith("/diagram-studio")
+                    ? "bg-blue-600 border-blue-400/60 text-white font-bold"
+                    : "border-transparent text-slate-300/85 hover:bg-slate-800/90 hover:text-white font-semibold"
+                )}
+              >
+                <GitBranch className="h-4 w-4 shrink-0" />
+                <span className="text-xs tracking-wide">DIAGRAM & CAPACITY</span>
               </Link>
 
               {MODULE_LAUNCHER_ITEMS.map((item) => (

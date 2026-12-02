@@ -32,6 +32,7 @@ import {
   MesLineBalancingPanel,
   MesSkillMatrixPanel,
 } from "../components/mes/MesBalancingAndSkillsPanel";
+import ModuleRevenueBar from "../components/ModuleRevenueBar";
 
 type MesSection =
   | "portal"
@@ -328,6 +329,9 @@ export default function ShopFloorMes() {
               </div>
             </div>
           </div>
+
+          {/* Garments Module Buyer Budget & Revenue P&L Bar (synced with Garments Diagram Capacity) */}
+          <ModuleRevenueBar unit="garments" />
 
           {/* Floor Line Matrix + Output Chart */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">

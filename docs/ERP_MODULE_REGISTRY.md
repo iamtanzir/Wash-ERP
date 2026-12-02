@@ -3,7 +3,7 @@
 > **Maintenance Rule:** This file is the **single source of truth** for every module, route, feature, and UI design in the ERP System.  
 > Whenever any module's design, layout, route, or functionality is changed, **overwrite that module's section with its latest state only** (do not append historical changelogs).
 >
-> **Last Updated:** 2026-12-01
+> **Last Updated:** 2026-12-02
 
 ---
 
@@ -52,6 +52,15 @@
 
 ### 2.4 ERP Tools & Garment Engineering Suite (`/erp-tools`)
 - **Features:** **Tools BD — Complete Textile & RMG Engineering Suite** (Yarn Count `Ne↔Tex↔Denier↔Nm` converter + BD fabric-count guide, Knit CM/Inch & Woven Garment Consumption, Sewing Thread ratio & Chainstitch `C=4+2ts` cone planner, Reactive Dyeing batch recipe & Denim wet/dry wash matrix, 4-Point Inspection grader, Shrinkage/Spirality lab, Export Carton CBM & `20GP/40GP/40HC` container planner, 6-Sector Process Flow SOPs from Spinning to LC Export, and RowZero-ready Master Formula Sheet), plus SAM/SMV & 31-Operation Line Balancing Calculator, ISO 2859-1 AQL & DHU Inspectors, Marker Efficiency / Fabric Consumption / FOB Cost Sheet (.xlsx export), CoffeeScript Live Formula Studio, Factory ROI & ERP Comparison Matrix, Bangladesh 2026 RMG & MES Benchmarks, 126-article Engineering Guides Archive, and quick link to **Report Register & RowZero Studio**.
+
+### 2.5 Draw.io Module Dashboard Diagram & Design-Driven Capacity Studio (`/diagram-studio`, `/diagram-studio/:unitKey`)
+- **Access & Scope:** Available across all 7 ERP Business Units (`core`, `textile`, `garments`, `print-emb`, `wash`, `logistics`, `shared`) both as a dedicated full-screen workspace and embedded directly inside every Business Unit Workbench (`/erp-suite/:unitKey`). Strictly RBAC-scoped per module on both frontend and Express APIs (`/api/diagrams/*`).
+- **Draw.io-Compatible Interactive Canvas:** Draggable industrial stencil blocks (Warehouse, Cutting, Input KANBAN, Sewing Line, In-Line QC, End-Line QC, IoT Device, Floor Manager, ERP Server, Dashboard, QMS, Knitting, Dyeing, Stenter, Print Carousel, Embroidery, Wash Drum, Dryer, Packing, Export Gate), orthogonal solid/dashed/bidirectional connectors, snap-to-grid, zoom, undo stack, SVG export, and native `.drawio` (mxGraph XML) export & safe `DOMParser` import compatible with `draw.io` and `drawio-desktop`.
+- **Design-Driven Capacity Engine:** Editing stations, machine/line counts, hourly capacities, shift hours, efficiencies, manpower, or Buyer Rates recalculates per-section throughput, serial bottleneck vs. parallel additive effective daily/monthly capacity (26 working days), balance efficiency, and monthly Buyer Revenue potential on both client and server (`module_diagram_blueprints`), broadcasting live updates (`erp:diagram-capacity-updated`) across the ERP.
+
+### 2.6 Universal Cross-Module Buyer Budget & Revenue P&L Bar
+- **Coverage:** Active across **all 7 ERP Business Units** (no longer Wash-only), rendered in every Business Unit Workbench (`/erp-suite/:unitKey`), Garments Shop-Floor MES (`/mes`), Diagram & Capacity Studio (`/diagram-studio/:unitKey`), and as a consolidated **Enterprise All-Module Rollup** on `/erp-suite`.
+- **Capabilities:** Tracks Buyer Budget Allocated, Actual Earned Revenue, Operating Costs (Direct Material/Chem, Utility/ETP, Manpower/OH), Net Profit & Margin %, Budget Variance, and **Live Diagram Capacity Revenue Ceiling** in `USD $` or `BDT ৳` with Recharts `ComposedChart`, P&L Table, Cost Structure view, CSV export, inline Buyer Budget & Rate editor persisted via `/api/module-revenue/:unitKey` (`module_revenue_budgets`), and 1-click **Sync Volume from Diagram Capacity**.
 
 ---
 

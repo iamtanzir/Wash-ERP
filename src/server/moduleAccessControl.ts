@@ -184,6 +184,9 @@ const MODULE_ALIAS_MAP: Record<string, PrimaryErpModule | "restricted"> = {
   maintenance: "shared",
   chatter: "shared",
   workflow: "shared",
+  "diagram-studio": "shared",
+  diagrams: "shared",
+  "module-revenue": "shared",
 
   // Restricted admin / host modules
   admin: "restricted",
@@ -261,6 +264,16 @@ const COLLECTION_POLICY_MAP: Record<string, CollectionAccessPolicy> = {
   erp_suite_records: { restricted: false, modules: ["shared"] },
   erp_suite_workflows: { restricted: false, modules: ["shared"] },
   erp_suite_audit_logs: { restricted: false, modules: ["shared"] },
+
+  // Draw.io Module Diagrams & Cross-Module Buyer Budget Revenue (per-unit enforced by /api/diagrams/* and /api/module-revenue/*)
+  module_diagram_blueprints: {
+    restricted: false,
+    modules: ["core", "textile", "garments", "print-emb", "wash", "logistics", "shared"],
+  },
+  module_revenue_budgets: {
+    restricted: false,
+    modules: ["core", "textile", "garments", "print-emb", "wash", "logistics", "shared"],
+  },
 
   // Support & AI tables (isolated per user via /api/support/*; direct /api/db access restricted)
   support_history: { restricted: true, modules: [] },

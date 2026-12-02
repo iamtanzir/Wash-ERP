@@ -5,6 +5,7 @@ import {
   Check,
   Download,
   ExternalLink,
+  GitBranch,
   Plus,
   Search,
   Trash2,
@@ -20,6 +21,9 @@ import type {
 } from "./types";
 import { getSubModulesForUnit, getUnitByKey } from "./moduleRegistry";
 import HrdAttendanceOtEngine from "./HrdAttendanceOtEngine";
+import ModuleDiagramDesigner from "../components/ModuleDiagramDesigner";
+import ModuleRevenueBar from "../components/ModuleRevenueBar";
+import type { ModuleDiagramBlueprint } from "../lib/diagramCapacityEngine";
 
 interface UnitModuleWorkbenchProps {
   unit: Exclude<BusinessUnitKey, "all">;
@@ -438,6 +442,8 @@ export default function UnitModuleWorkbench({
   const isSharedWorkflow = currentSub.key === "shared-workflow";
   const isSharedAudit = currentSub.key === "shared-audit";
   const isSharedReports = currentSub.key === "shared-reports";
+  const [showDiagramStudio, setShowDiagramStudio] = useState(false);
+  const [unitDiagramBlueprint, setUnitDiagramBlueprint] = useState<ModuleDiagramBlueprint | null>(null);
 
   return (
     <div className="space-y-5">
@@ -457,6 +463,25 @@ export default function UnitModuleWorkbench({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowDiagramStudio((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                showDiagramStudio
+                  ? "bg-teal-600 border-teal-600 text-white"
+                  : "border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700"
+              }`}
+            >
+              <GitBranch size={13} />
+              <span>{showDiagramStudio ? "Hide Floor Diagram" : "Floor Diagram & Capacity"}</span>
+            </button>
+            <Link
+              to={`/diagram-studio/${unit}`}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 whitespace-nowrap transition-colors"
+            >
+              <span>Full Studio</span>
+              <ExternalLink size={13} />
+            </Link>
             {currentSub.externalRoute && (
               <Link
                 to={currentSub.externalRoute.to}
@@ -599,6 +624,21 @@ export default function UnitModuleWorkbench({
           </div>
         )}
       </div>
+
+      {/* Draw.io-Style Module Dashboard Diagram & Design-Driven Capacity Designer (toggleable inside every module) */}
+      {showDiagramStudio && (
+        <ModuleDiagramDesigner
+          unitKey={unit}
+          compact
+          onCapacityChange={setUnitDiagramBlueprint}
+        />
+      )}
+
+      {/* Universal Module-Wise Buyer Budget & Revenue P&L Bar (synced live with this module's diagram capacity) */}
+      <ModuleRevenueBar
+        unit={unit}
+        diagramBlueprintOverride={unitDiagramBlueprint}
+      />
 
       {/* Add Record Drawer / Form */}
       {showAddForm && (

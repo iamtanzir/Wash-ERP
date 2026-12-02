@@ -28,6 +28,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import type { BusinessUnitKey, ErpSuiteState, ErpSubModuleKey } from "./types";
 import { BUSINESS_UNITS, SUB_MODULES } from "./moduleRegistry";
+import ModuleRevenueBar from "../components/ModuleRevenueBar";
 
 interface ArchitectureMapProps {
   state: ErpSuiteState;
@@ -378,6 +379,9 @@ export default function ArchitectureMap({ state, userRoleLabel, onSelectUnit }: 
           </p>
         </div>
       </div>
+
+      {/* Consolidated All-Module Buyer Budget & Revenue P&L Rollup */}
+      <ModuleRevenueBar unit="all" />
 
       {/* Interactive Auth -> Role/Unit Select -> Core & Business Units Flow Map */}
       <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 lg:p-6 space-y-5 w-full min-w-0">
