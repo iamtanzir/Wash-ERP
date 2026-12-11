@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T01:59:21.000Z",
+  "title": "Design System: ERP SYSTEM — Industrial All-in-One ERP",
+  "extensions": {
+    "colorMeta": {
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "#0f172a", "tonalRamp": ["#020617", "#0f172a", "#1e293b", "#334155", "#475569", "#94a3b8", "#cbd5e1", "#f8fafc"] },
+      "canvas": { "role": "neutral", "displayName": "Canvas", "canonical": "#e9eef5", "tonalRamp": ["#0f172a", "#334155", "#64748b", "#94a3b8", "#cbd5e1", "#dbe4ef", "#e9eef5", "#f8fafc"] },
+      "surface-border": { "role": "neutral", "displayName": "Surface Border", "canonical": "#cbd5e1", "tonalRamp": ["#1e293b", "#475569", "#64748b", "#94a3b8", "#cbd5e1", "#d8e1ec", "#e2e8f0", "#f1f5f9"] },
+      "surface-border-soft": { "role": "neutral", "displayName": "Surface Border Soft", "canonical": "#d8e1ec", "tonalRamp": ["#1e293b", "#475569", "#64748b", "#94a3b8", "#b8c7dc", "#d8e1ec", "#e6edf5", "#f8fafc"] },
+      "primary-action": { "role": "primary", "displayName": "Primary Action Blue", "canonical": "#2563eb", "tonalRamp": ["#172554", "#1e3a8a", "#1d4ed8", "#2563eb", "#3b82f6", "#60a5fa", "#93c5fd", "#dbeafe"] },
+      "neon-blue": { "role": "primary", "displayName": "Neon Blue", "canonical": "#3b82f6", "tonalRamp": ["#172554", "#1e40af", "#2563eb", "#3b82f6", "#60a5fa", "#7dd3fc", "#bae6fd", "#e0f2fe"] },
+      "focus-sky": { "role": "primary", "displayName": "Focus Sky", "canonical": "#4da2ff", "tonalRamp": ["#172554", "#1d4ed8", "#2563eb", "#4da2ff", "#60a5fa", "#93c5fd", "#bfdbfe", "#dbeafe"] },
+      "night-canvas": { "role": "neutral", "displayName": "Night Canvas", "canonical": "#000000", "tonalRamp": ["#000000", "#09090b", "#121216", "#1c1c22", "#27272f", "#3f3f46", "#71717a", "#a1a1aa"] },
+      "night-card": { "role": "neutral", "displayName": "Night Card", "canonical": "#09090b", "tonalRamp": ["#000000", "#09090b", "#121216", "#18181f", "#23232e", "#3f3f46", "#71717a", "#d4d4d8"] },
+      "night-raised": { "role": "neutral", "displayName": "Night Raised", "canonical": "#121216", "tonalRamp": ["#000000", "#09090b", "#121216", "#1a1a1f", "#23232e", "#3f3f46", "#71717a", "#e4e4e7"] }
+    },
+    "typographyMeta": {
+      "body": { "displayName": "Body", "purpose": "All UI copy, navigation, tables." },
+      "serif-accent": { "displayName": "Serif Accent", "purpose": "Rare editorial moments only (Playfair Display italic)." },
+      "mono-data": { "displayName": "Mono Data", "purpose": "Clocks, figures, measurements with tabular-nums." }
+    },
+    "shadows": [
+      { "name": "structural-header", "value": "shadow-sm (Tailwind)", "purpose": "White app header separation." },
+      { "name": "overlay-lift", "value": "shadow-lg (Tailwind)", "purpose": "Search dropdown, floating ERP Support button." },
+      { "name": "shell-depth", "value": "shadow-2xl (Tailwind)", "purpose": "Dark sidebar against canvas." },
+      { "name": "neon-glass-glow", "value": "0 4px 16px rgba(59,130,246,0.28), inset 0 1px 0 rgba(255,255,255,0.28)", "purpose": ".btn-neon-glass resting glow (src/index.css)." }
+    ],
+    "motion": [
+      { "name": "neon-spring", "value": "180ms cubic-bezier(0.34, 1.56, 0.64, 1)", "purpose": ".btn-neon-glass transform/box-shadow/background transition." },
+      { "name": "sheen-sweep", "value": "420ms cubic-bezier(0.16, 1, 0.3, 1)", "purpose": ".btn-neon-glass::before hover sheen." },
+      { "name": "reduced-motion", "value": "@media (prefers-reduced-motion: reduce) transition:none", "purpose": "Global reduced-motion handling in src/index.css." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Sidebar Nav Item (active)",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Active module row in the dark slate sidebar.",
+      "html": "<a class=\"ds-nav-item-active\">Dashboard</a>",
+      "css": ".ds-nav-item-active { display:flex; align-items:center; gap:12px; background:#2563eb; color:#fff; font-weight:700; border-radius:12px; padding:8px 12px; } .ds-nav-item-active:hover { background:#2563eb; } .ds-nav-item-active:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }"
+    },
+    {
+      "name": "Neon Glass Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Signature glowing CTA (.btn-neon-glass in src/index.css).",
+      "html": "<button class=\"ds-btn-primary\">Save Changes</button>",
+      "css": ".ds-btn-primary { background:linear-gradient(135deg, rgba(59,130,246,0.92), rgba(37,99,235,0.74)); color:#fff; border:1px solid rgba(59,130,246,0.6); border-radius:12px; padding:10px 20px; box-shadow:0 4px 16px rgba(59,130,246,0.28), inset 0 1px 0 rgba(255,255,255,0.28); transition:transform 180ms cubic-bezier(0.34,1.56,0.64,1), box-shadow 180ms cubic-bezier(0.34,1.56,0.64,1); } .ds-btn-primary:hover:not(:disabled) { transform:translateY(-1.5px); } .ds-btn-primary:focus-visible { outline:2px solid #2563eb; outline-offset:2px; } .ds-btn-primary:active:not(:disabled) { transform:scale(0.97); }"
+    },
+    {
+      "name": "Search Input",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "Module-scoped header search field.",
+      "html": "<input class=\"ds-input-search\" placeholder=\"Search authorized module tools...\" />",
+      "css": ".ds-input-search { background:#f8fafc; color:#0f172a; border:1px solid #cbd5e1; border-radius:8px; padding:8px 12px 8px 36px; box-shadow:inset 0 2px 4px rgba(15,23,42,0.06); } .ds-input-search:focus { background:#fff; border-color:#3b82f6; } .ds-input-search:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }"
+    },
+    {
+      "name": "Logout Button",
+      "kind": "button",
+      "refersTo": "button-logout",
+      "description": "Single pinned destructive action at sidebar bottom.",
+      "html": "<button class=\"ds-btn-logout\">Log out</button>",
+      "css": ".ds-btn-logout { background:rgba(225,29,72,0.2); color:#ffe4e6; border:1px solid rgba(244,63,94,0.45); border-radius:12px; padding:8px 12px; font-weight:700; } .ds-btn-logout:hover { background:#e11d48; color:#fff; } .ds-btn-logout:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }"
+    },
+    {
+      "name": "Header Bar",
+      "kind": "nav",
+      "refersTo": "header-bar",
+      "description": "White app header with hairline border and structural shadow.",
+      "html": "<header class=\"ds-header-bar\">ERP SYSTEM</header>",
+      "css": ".ds-header-bar { background:#fff; border-bottom:1px solid #cbd5e1; box-shadow:0 1px 2px rgba(15,23,42,0.05); padding:8px 16px; color:#0f172a; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Factory Control Room",
+    "overview": "This is an Operate-mode product: people complete production tasks on dense, scannable surfaces, so precision and restraint carry the design — familiar patterns earn their place, and ambition shows as clarity under pressure. The incumbent system pairs a dark slate sidebar and Super AMOLED pure-black night mode with bright, high-contrast light work surfaces, so the plant floor stays readable in both office light and a darkened control room. The light mode is deliberately not washed-out gray: faint slate text and borders are upgraded in src/index.css to crisp dark ink (#475569–#0f172a) and stronger hairlines (#cbd5e1 / #d8e1ec). The name above is inferred from the incumbent implementation (dark sidebar chrome, live floor TV, data-dense tables) because no qualitative design interview has been recorded yet; rename it with the user before any redesign. Confirmed guardrails from the repo: clean, high-contrast, flat/subtly shaded technical tables with lucide-react icons, avoiding heavy decorative gradients (docs/ERP_MODULE_REGISTRY.md §1; project AGENTS.md). The neon-glass button is an incumbent exception, not the norm.",
+    "keyCharacteristics": [
+      "Dark slate-900 sidebar/app chrome; white light-mode work cards on a pale blue-gray canvas.",
+      "Dense operational data: small labels, tabular mono numerals for clocks/figures, thin scrollbars.",
+      "Blue (#2563eb) is the single active-action and focus color in light mode; translucent jewel tints carry module color in night mode.",
+      "Flat tonal layering first; shadows are structural (header, sidebar, dropdowns), never decorative halos.",
+      "Light mode and pure-black AMOLED night mode are both first-class (html.dark-mode remapping in src/index.css)."
+    ],
+    "rules": [
+      { "name": "The High-Contrast Ink Rule", "body": "In light mode, secondary text is darkened from the slate scale (#475569–#0f172a) and placeholders sit at #475569 — faint gray on white is treated as a defect, per the remapping block at the top of src/index.css.", "section": "colors" },
+      { "name": "The One Action Color Rule", "body": "Blue means active / focus / primary everywhere; rose is reserved for destructive/logout, amber for Super Admin attention, emerald for live/success states.", "section": "colors" }
+    ],
+    "dos": [
+      "Do keep secondary text at the darkened light-mode values (#475569 and darker) so body copy clears 4.5:1 on white and on pale canvas.",
+      "Do use lucide-react icons at one stroke weight; reserve emoji for the rare playful exception the project AGENTS.md allows, never as structural icons.",
+      "Do keep one blue (#2563eb) for active/focus/primary and use color only alongside labels or icons.",
+      "Do verify every UI change at phone (~390px) and desktop widths, with visible focus, and run the Impeccable detector on changed UI files before shipping.",
+      "Do preserve both themes: new surfaces must work in light mode and in html.dark-mode pure-black remapping."
+    ],
+    "donts": [
+      "Don't add heavy decorative gradients or glass/blur as decoration — the registry and project rules mandate flat/subtly shaded surfaces (the neon-glass button is a bounded exception).",
+      "Don't nest cards inside cards, add side accent bars on rounded boxes, or use gray text on colored backgrounds.",
+      "Don't ship browser-default focus, selection, caret, or scrollbar styling — the global :focus-visible, thin-scrollbar, and dark-mode rules in src/index.css are part of the system.",
+      "Don't use monospace as a costume; JetBrains Mono is for data, clocks, and measurements with tabular-nums."
+    ]
+  }
+}
