@@ -23,7 +23,7 @@ import {
   Copy,
   Filter,
   Pin,
-  Sparkles,
+  SlidersHorizontal,
   FileText,
 } from "lucide-react";
 import {
@@ -1291,7 +1291,7 @@ export default function RowZeroStudio({
                 )}
                 title="Highlight negative/alert values & top-quartile numbers"
               >
-                <Sparkles size={12} />
+                <SlidersHorizontal size={12} />
                 Heat Highlight
               </button>
             </div>

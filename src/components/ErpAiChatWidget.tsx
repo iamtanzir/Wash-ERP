@@ -450,7 +450,7 @@ export default function ErpAiChatWidget({ embedded = false }: { embedded?: boole
       {/* Header */}
       <div className="bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-500 to-blue-600 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center shrink-0">
             <Headphones size={17} className="text-white" />
           </div>
           <div className="min-w-0">

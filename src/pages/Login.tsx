@@ -76,6 +76,10 @@ export default function Login() {
         }
         toast.success("Login successful");
         await refreshUser();
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+        window.scrollTo(0, 0);
         const role = normalizeRole(data.user?.role, data.user?.username);
         const targetRoute = getDefaultRouteForUser(role, data.user?.allowed_units);
         navigate(targetRoute, { replace: true });
@@ -129,6 +133,10 @@ export default function Login() {
         }
         toast.success("Super User registered and locked in database!");
         await refreshUser();
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+        window.scrollTo(0, 0);
         navigate("/erp-suite", { replace: true });
       } else {
         if (res.status === 403) {
@@ -144,7 +152,7 @@ export default function Login() {
   };
 
   return (
-    <div className="fixed inset-0 h-dvh bg-[#0B1120] text-slate-100 font-sans overflow-y-auto flex flex-col items-center justify-between px-4 py-3 selection:bg-blue-500 selection:text-white">
+    <div className="fixed inset-0 h-full bg-[#0B1120] text-slate-100 font-sans overflow-y-auto flex flex-col items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] selection:bg-blue-500 selection:text-white">
       {/* Subtle ERP-Themed Abstract Background Shapes (Slate Navy + Electric Blue Tokens) */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
         {/* Bottom-left concentric rings */}

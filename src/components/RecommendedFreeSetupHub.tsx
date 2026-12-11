@@ -193,8 +193,7 @@ FLUSH PRIVILEGES;
   return (
     <div className="space-y-6">
       {/* Top Value Banner */}
-      <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 border border-indigo-900/40 rounded-3xl p-6 lg:p-8 text-white shadow-2xl relative overflow-hidden">
-        <div className="absolute right-0 top-0 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 lg:p-8 text-white relative overflow-hidden">
 
         <div className="relative z-10 space-y-6">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">

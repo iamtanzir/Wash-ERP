@@ -56,6 +56,38 @@ import {
     syncExternalOpenRemoteManager
 } from "./src/server/openRemoteIot.js";
 import {
+    getModuleDiagram,
+    listModuleDiagrams,
+    saveModuleDiagram,
+    resetModuleDiagram,
+    getModuleRevenue,
+    listModuleRevenues,
+    saveModuleRevenue,
+} from "./src/server/diagramAndRevenueEngine.js";
+import {
+    ALL_DIAGRAM_UNITS,
+    isDiagramUnitKey,
+    type DiagramUnitKey,
+} from "./src/lib/diagramCapacityEngine.js";
+import {
+    getMesState,
+    createCutBundle,
+    createKanbanRequisition,
+    updateKanbanStatus,
+    toggleIotDeviceState,
+    recordInlineHourly,
+    logNptEvent,
+    closeNptEvent,
+    saveOperatorSkill,
+    saveLineBalancingLayout,
+    recordEndlineQc,
+    logQcDefectPoint,
+    updateQcDefectStatus,
+    triggerAndonAlert,
+    updateAndonAlertStatus,
+    recordFinishingOutput,
+} from "./src/server/shopFloorMesEngine.js";
+import {
     testErpNextConnection,
     pushBuyersToErpNext,
     pullErpNextDoctype,
@@ -3983,6 +4015,323 @@ app.post("/api/iot/openremote/bridge/sync", authenticate, requireModuleAccess(["
         res.json(result);
     } catch (error: any) {
         res.status(500).json({ error: error.message || "OpenRemote sync failed" });
+    }
+});
+
+// ============================================================================
+// SMART SHOP-FLOOR MES ROUTES (/api/mes/*) — GARMENTS UNIT PRODUCTION EXECUTION
+// ============================================================================
+app.get("/api/mes/state", authenticate, requireModuleAccess(["garments", "shared"], "read"), async (_req, res) => {
+    try {
+        const state = await getMesState(db);
+        res.json(state);
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to load Shop-Floor MES state" });
+    }
+});
+
+app.post("/api/mes/cut/bundles", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const record = await createCutBundle(db, req.body || {}, req.user?.username || "Operator");
+        res.status(201).json(record);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to create cut bundle" });
+    }
+});
+
+app.post("/api/mes/kanban/requisitions", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const record = await createKanbanRequisition(db, req.body || {}, req.user?.username || "Operator");
+        res.status(201).json(record);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to create KANBAN requisition" });
+    }
+});
+
+app.patch("/api/mes/kanban/requisitions/:id", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const nextStatus = String(req.body?.status || "").trim();
+        const updated = await updateKanbanStatus(db, String(req.params.id), nextStatus, req.user?.username || "Supervisor");
+        if (!updated) return res.status(404).json({ error: "Requisition not found" });
+        res.json(updated);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to update KANBAN requisition" });
+    }
+});
+
+app.patch("/api/mes/iot/devices/:id", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const nextState = String(req.body?.state || "").trim();
+        const updated = await toggleIotDeviceState(db, String(req.params.id), nextState);
+        if (!updated) return res.status(404).json({ error: "IoT device not found" });
+        res.json(updated);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to update IoT device state" });
+    }
+});
+
+app.post("/api/mes/inline/hourly", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const record = await recordInlineHourly(db, req.body || {}, req.user?.username || "Operator");
+        res.status(201).json(record);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to log hourly production" });
+    }
+});
+
+app.post("/api/mes/npt", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const record = await logNptEvent(db, req.body || {});
+        res.status(201).json(record);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to log NPT event" });
+    }
+});
+
+app.patch("/api/mes/npt/:id", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const lostMins = req.body?.lost_mins !== undefined ? Number(req.body.lost_mins) : undefined;
+        const updated = await closeNptEvent(db, String(req.params.id), lostMins);
+        if (!updated) return res.status(404).json({ error: "NPT event not found" });
+        res.json(updated);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to close NPT event" });
+    }
+});
+
+app.post("/api/mes/skills", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const record = await saveOperatorSkill(db, req.body || {});
+        res.status(201).json(record);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to save operator skill" });
+    }
+});
+
+app.post("/api/mes/balancing", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const record = await saveLineBalancingLayout(db, req.body || {}, req.user?.username || "IE");
+        res.status(201).json(record);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to save line balancing layout" });
+    }
+});
+
+app.post("/api/mes/qc/endline", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const record = await recordEndlineQc(db, req.body || {}, req.user?.username || "QA");
+        res.status(201).json(record);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to log end-line QC" });
+    }
+});
+
+app.post("/api/mes/qc/defects", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const record = await logQcDefectPoint(db, req.body || {});
+        res.status(201).json(record);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to log QC defect point" });
+    }
+});
+
+app.patch("/api/mes/qc/defects/:id", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const updated = await updateQcDefectStatus(db, String(req.params.id), String(req.body?.rework_status || ""));
+        if (!updated) return res.status(404).json({ error: "QC defect point not found" });
+        res.json(updated);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to update rework status" });
+    }
+});
+
+app.post("/api/mes/andon", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const record = await triggerAndonAlert(db, req.body || {}, req.user?.username || "Floor");
+        res.status(201).json(record);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to trigger Andon alert" });
+    }
+});
+
+app.patch("/api/mes/andon/:id", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const action = req.body?.action === "resolve" ? "resolve" : "acknowledge";
+        const updated = await updateAndonAlertStatus(
+            db,
+            String(req.params.id),
+            action,
+            req.user?.username || "Mechanic",
+            req.body?.root_cause
+        );
+        if (!updated) return res.status(404).json({ error: "Andon alert not found" });
+        res.json(updated);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to update Andon alert" });
+    }
+});
+
+app.post("/api/mes/finishing", authenticate, requireModuleAccess("garments", "write"), async (req: any, res) => {
+    try {
+        const record = await recordFinishingOutput(db, req.body || {}, req.user?.username || "Finishing");
+        res.status(201).json(record);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to record finishing output" });
+    }
+});
+
+// ============================================================================
+// DRAW.IO MODULE DASHBOARD DIAGRAMS & DESIGN-DRIVEN CAPACITY (/api/diagrams/*)
+// ============================================================================
+async function resolveAllowedDiagramUnitsForUser(req: any): Promise<DiagramUnitKey[]> {
+    const userId = String(req.user?.id || req.user?.username || "");
+    const allowed: DiagramUnitKey[] = [];
+    for (const meta of ALL_DIAGRAM_UNITS) {
+        const decision = await checkModuleAccess(userId, meta.key, {
+            accessType: "read",
+            db,
+            userHint: req.user,
+        });
+        if (decision.allowed) {
+            allowed.push(meta.key);
+        }
+    }
+    return allowed;
+}
+
+app.get("/api/diagrams", authenticate, async (req: any, res) => {
+    try {
+        const allowedUnits = await resolveAllowedDiagramUnitsForUser(req);
+        const diagrams = await listModuleDiagrams(db, allowedUnits);
+        res.json({ diagrams });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to load module diagrams" });
+    }
+});
+
+app.get("/api/diagrams/:unitKey", authenticate, async (req: any, res) => {
+    try {
+        const unitKey = String(req.params.unitKey || "").trim().toLowerCase();
+        if (!isDiagramUnitKey(unitKey)) {
+            return res.status(400).json({ error: "Invalid ERP module unit key" });
+        }
+        const userId = String(req.user?.id || req.user?.username || "");
+        const decision = await checkModuleAccess(userId, unitKey, {
+            accessType: "read",
+            db,
+            userHint: req.user,
+        });
+        if (!decision.allowed) {
+            return res.status(403).json({ error: decision.reason || "Access denied to this module diagram" });
+        }
+        const blueprint = await getModuleDiagram(db, unitKey);
+        res.json(blueprint);
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to load module diagram" });
+    }
+});
+
+app.put("/api/diagrams/:unitKey", authenticate, async (req: any, res) => {
+    try {
+        const unitKey = String(req.params.unitKey || "").trim().toLowerCase();
+        if (!isDiagramUnitKey(unitKey)) {
+            return res.status(400).json({ error: "Invalid ERP module unit key" });
+        }
+        const userId = String(req.user?.id || req.user?.username || "");
+        const decision = await checkModuleAccess(userId, unitKey, {
+            accessType: "write",
+            db,
+            userHint: req.user,
+        });
+        if (!decision.allowed) {
+            return res.status(403).json({ error: decision.reason || "Write access denied to this module diagram" });
+        }
+        const actor = req.user?.name || req.user?.username || "Planning Team";
+        const saved = await saveModuleDiagram(db, unitKey, req.body || {}, actor);
+        res.json(saved);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to save module diagram" });
+    }
+});
+
+app.post("/api/diagrams/:unitKey/reset", authenticate, async (req: any, res) => {
+    try {
+        const unitKey = String(req.params.unitKey || "").trim().toLowerCase();
+        if (!isDiagramUnitKey(unitKey)) {
+            return res.status(400).json({ error: "Invalid ERP module unit key" });
+        }
+        const userId = String(req.user?.id || req.user?.username || "");
+        const decision = await checkModuleAccess(userId, unitKey, {
+            accessType: "write",
+            db,
+            userHint: req.user,
+        });
+        if (!decision.allowed) {
+            return res.status(403).json({ error: decision.reason || "Write access denied to reset module diagram" });
+        }
+        const actor = req.user?.name || req.user?.username || "Planning Team";
+        const reset = await resetModuleDiagram(db, unitKey, actor);
+        res.json(reset);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to reset module diagram" });
+    }
+});
+
+// ============================================================================
+// UNIVERSAL CROSS-MODULE BUYER BUDGET & REVENUE P&L (/api/module-revenue/*)
+// ============================================================================
+app.get("/api/module-revenue", authenticate, async (req: any, res) => {
+    try {
+        const allowedUnits = await resolveAllowedDiagramUnitsForUser(req);
+        const revenues = await listModuleRevenues(db, allowedUnits);
+        res.json({ revenues });
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to load module revenues" });
+    }
+});
+
+app.get("/api/module-revenue/:unitKey", authenticate, async (req: any, res) => {
+    try {
+        const unitKey = String(req.params.unitKey || "").trim().toLowerCase();
+        if (!isDiagramUnitKey(unitKey)) {
+            return res.status(400).json({ error: "Invalid ERP module unit key" });
+        }
+        const userId = String(req.user?.id || req.user?.username || "");
+        const decision = await checkModuleAccess(userId, unitKey, {
+            accessType: "read",
+            db,
+            userHint: req.user,
+        });
+        if (!decision.allowed) {
+            return res.status(403).json({ error: decision.reason || "Access denied to this module revenue" });
+        }
+        const config = await getModuleRevenue(db, unitKey);
+        res.json(config);
+    } catch (error: any) {
+        res.status(500).json({ error: error.message || "Failed to load module revenue" });
+    }
+});
+
+app.put("/api/module-revenue/:unitKey", authenticate, async (req: any, res) => {
+    try {
+        const unitKey = String(req.params.unitKey || "").trim().toLowerCase();
+        if (!isDiagramUnitKey(unitKey)) {
+            return res.status(400).json({ error: "Invalid ERP module unit key" });
+        }
+        const userId = String(req.user?.id || req.user?.username || "");
+        const decision = await checkModuleAccess(userId, unitKey, {
+            accessType: "write",
+            db,
+            userHint: req.user,
+        });
+        if (!decision.allowed) {
+            return res.status(403).json({ error: decision.reason || "Write access denied to update module revenue" });
+        }
+        const actor = req.user?.name || req.user?.username || "Finance & Planning";
+        const saved = await saveModuleRevenue(db, unitKey, req.body || {}, actor);
+        res.json(saved);
+    } catch (error: any) {
+        res.status(400).json({ error: error.message || "Failed to save module revenue" });
     }
 });
 

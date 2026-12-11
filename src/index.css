@@ -12,6 +12,9 @@
 html {
   scroll-behavior: smooth;
   text-size-adjust: 100%;
+  overscroll-behavior-y: none;
+  margin: 0;
+  padding: 0;
 }
 
 body {
@@ -23,6 +26,57 @@ body {
   font-synthesis-weight: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overscroll-behavior-y: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Lock outer document strictly when main ERP shell is mounted so mobile Chrome
+   dynamic address-bar / keyboard animations never push the fixed header off-screen */
+html.erp-shell-locked,
+body.erp-shell-locked,
+html.erp-shell-locked #root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.erp-app-shell {
+  position: fixed;
+  top: var(--erp-vv-top, 0px);
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: var(--erp-vv-height, 100dvh);
+  max-height: var(--erp-vv-height, 100dvh);
+}
+
+.erp-top-header {
+  min-height: 3.625rem;
+  padding-top: max(0.6875rem, env(safe-area-inset-top, 0px));
+  padding-bottom: 0.6875rem;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
+.erp-sidebar-brand {
+  padding-top: max(0.875rem, calc(env(safe-area-inset-top, 0px) + 0.5rem));
+  padding-bottom: 0.875rem;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
+.erp-sidebar-footer {
+  padding-bottom: max(0.875rem, calc(env(safe-area-inset-bottom, 0px) + 0.5rem));
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
+.erp-bottom-footer {
+  padding-bottom: max(0.375rem, env(safe-area-inset-bottom, 0px));
+  overscroll-behavior: none;
+  touch-action: none;
 }
 
 /* ============================================================================
@@ -404,9 +458,12 @@ html.dark-mode .text-gray-500 {
 
 /* Vivid translucent jewel tints for colorful badges, module cards & section headers on pure black */
 html.dark-mode .bg-blue-50,
+html.dark-mode .bg-blue-50\/50,
+html.dark-mode .bg-blue-50\/60,
 html.dark-mode .bg-blue-50\/70,
 html.dark-mode .bg-blue-50\/85,
 html.dark-mode .bg-blue-100,
+html.dark-mode .bg-blue-200,
 html.dark-mode .bg-sky-50,
 html.dark-mode .bg-sky-50\/70,
 html.dark-mode .bg-sky-100 {
@@ -433,12 +490,15 @@ html.dark-mode .bg-cyan-100 {
 }
 
 html.dark-mode .bg-emerald-50,
+html.dark-mode .bg-emerald-50\/50,
 html.dark-mode .bg-emerald-50\/60,
 html.dark-mode .bg-emerald-50\/70,
 html.dark-mode .bg-emerald-50\/85,
 html.dark-mode .bg-emerald-100,
+html.dark-mode .bg-emerald-100\/70,
 html.dark-mode .bg-green-50,
 html.dark-mode .bg-green-100,
+html.dark-mode .bg-green-200,
 html.dark-mode .bg-teal-50,
 html.dark-mode .bg-teal-50\/70,
 html.dark-mode .bg-teal-100 {
@@ -447,27 +507,39 @@ html.dark-mode .bg-teal-100 {
 }
 
 html.dark-mode .bg-amber-50,
+html.dark-mode .bg-amber-50\/40,
 html.dark-mode .bg-amber-50\/60,
 html.dark-mode .bg-amber-50\/70,
 html.dark-mode .bg-amber-50\/85,
 html.dark-mode .bg-amber-100,
+html.dark-mode .bg-amber-100\/60,
 html.dark-mode .bg-yellow-50,
-html.dark-mode .bg-orange-50 {
+html.dark-mode .bg-yellow-50\/60,
+html.dark-mode .bg-yellow-100,
+html.dark-mode .bg-yellow-200,
+html.dark-mode .bg-orange-50,
+html.dark-mode .bg-orange-50\/60,
+html.dark-mode .bg-orange-100 {
   background-color: rgba(245, 158, 11, 0.16) !important;
   border-color: rgba(251, 191, 36, 0.35) !important;
 }
 
 html.dark-mode .bg-rose-50,
+html.dark-mode .bg-rose-50\/50,
 html.dark-mode .bg-rose-50\/70,
 html.dark-mode .bg-rose-50\/85,
 html.dark-mode .bg-rose-100,
 html.dark-mode .bg-red-50,
-html.dark-mode .bg-red-100 {
+html.dark-mode .bg-red-100,
+html.dark-mode .bg-pink-50,
+html.dark-mode .bg-pink-50\/50,
+html.dark-mode .bg-pink-100 {
   background-color: rgba(244, 63, 94, 0.16) !important;
   border-color: rgba(251, 113, 133, 0.35) !important;
 }
 
 html.dark-mode .bg-purple-50,
+html.dark-mode .bg-purple-50\/30,
 html.dark-mode .bg-purple-50\/70,
 html.dark-mode .bg-purple-100,
 html.dark-mode .bg-violet-50,
@@ -480,15 +552,27 @@ html.dark-mode .bg-violet-100 {
 
 /* Luminous title text on AMOLED for colored section headers */
 html.dark-mode .text-blue-950,
-html.dark-mode .text-sky-950 { color: #dbeafe !important; }
-html.dark-mode .text-indigo-950 { color: #e0e7ff !important; }
+html.dark-mode .text-blue-900,
+html.dark-mode .text-sky-950,
+html.dark-mode .text-sky-900 { color: #dbeafe !important; }
+html.dark-mode .text-indigo-950,
+html.dark-mode .text-indigo-900 { color: #e0e7ff !important; }
 html.dark-mode .text-violet-950,
-html.dark-mode .text-purple-950 { color: #f3e8ff !important; }
+html.dark-mode .text-purple-950,
+html.dark-mode .text-purple-900 { color: #f3e8ff !important; }
 html.dark-mode .text-emerald-950,
-html.dark-mode .text-teal-950 { color: #d1fae5 !important; }
-html.dark-mode .text-cyan-950 { color: #cffafe !important; }
-html.dark-mode .text-amber-950 { color: #fef3c7 !important; }
-html.dark-mode .text-rose-950 { color: #ffe4e6 !important; }
+html.dark-mode .text-emerald-900,
+html.dark-mode .text-teal-950,
+html.dark-mode .text-teal-900 { color: #d1fae5 !important; }
+html.dark-mode .text-cyan-950,
+html.dark-mode .text-cyan-900 { color: #cffafe !important; }
+html.dark-mode .text-amber-950,
+html.dark-mode .text-amber-900,
+html.dark-mode .text-yellow-900,
+html.dark-mode .text-orange-900 { color: #fef3c7 !important; }
+html.dark-mode .text-rose-950,
+html.dark-mode .text-rose-900,
+html.dark-mode .text-pink-900 { color: #ffe4e6 !important; }
 
 /* Luminous colored text accents in AMOLED Night Mode */
 html.dark-mode .text-blue-700,
@@ -519,14 +603,18 @@ html.dark-mode .text-teal-800 {
 
 html.dark-mode .text-amber-700,
 html.dark-mode .text-amber-800,
-html.dark-mode .text-orange-700 {
+html.dark-mode .text-yellow-800,
+html.dark-mode .text-orange-700,
+html.dark-mode .text-orange-800 {
   color: #fbbf24 !important;
 }
 
 html.dark-mode .text-rose-700,
 html.dark-mode .text-rose-800,
 html.dark-mode .text-red-700,
-html.dark-mode .text-red-600 {
+html.dark-mode .text-red-800,
+html.dark-mode .text-red-600,
+html.dark-mode .text-pink-700 {
   color: #fb7185 !important;
 }
 

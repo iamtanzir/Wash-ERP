@@ -740,26 +740,25 @@ export default function HMTOD() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Column header definition
-  // Column header definition
+  // Column header definition using unified ERP semantic theme tokens
   const columns = [
-    { key: 'floor', label: 'Sew. Floor', bg: '#ffff00', textColor: '#000000', align: 'center', width: 'w-24' },
-    { key: 'wPlan', label: 'W. Plan', bg: '#ffff00', textColor: '#000000', align: 'center', width: 'w-24' },
-    { key: 'job', label: 'ERP/File/ Job', bg: '#ffff00', textColor: '#000000', align: 'center', width: 'w-32' },
-    { key: 'color', label: 'Color', bg: '#ffff00', textColor: '#000000', align: 'center', width: 'w-20' },
-    { key: 'ordQty', label: 'Ord Qty', bg: '#ffff00', textColor: '#000000', align: 'right', width: 'w-24' },
-    { key: 'wRecv', label: 'TTL. W. Received', bg: '#70ad47', textColor: '#ffffff', align: 'right', width: 'w-28' },
-    { key: 'wDeli', label: 'TTL. W. Delivery', bg: '#70ad47', textColor: '#ffffff', align: 'right', width: 'w-28' },
-    { key: 'wip', label: 'Wash WIP Qty', bg: '#ffff00', textColor: '#000000', align: 'right', width: 'w-24' },
-    { key: 'wReady', label: 'Wash Ready Qty', bg: '#ffff00', textColor: '#000000', align: 'right', width: 'w-24' },
-    { key: 'target', label: 'Wash Target Qty', bg: '#ffc9bb', textColor: '#c00000', align: 'right', width: 'w-24' },
-    { key: 'ship23', label: `Ship Qty (${todDate1})`, bg: '#d9e1f2', textColor: '#000000', align: 'right', width: 'w-28' },
-    { key: 'target23', label: 'Need Wash Close upto', bg: '#ffc9bb', textColor: '#c00000', align: 'right', width: 'w-28' },
-    { key: 'rfd23', label: 'RFD Rcv Bal upto TOD', bg: '#fff2cc', textColor: '#000000', align: 'right', width: 'w-28' },
-    { key: 'ship26', label: `Ship Qty (${todDate2})`, bg: '#d9e1f2', textColor: '#000000', align: 'right', width: 'w-28' },
-    { key: 'target26', label: 'Need Wash Close upto', bg: '#ffc9bb', textColor: '#c00000', align: 'right', width: 'w-28' },
-    { key: 'rfd26', label: 'RFD Rcv Bal upto TOD', bg: '#fff2cc', textColor: '#000000', align: 'right', width: 'w-28' },
-    { key: 'remarks', label: 'REMARKS', bg: '#ffff00', textColor: '#000000', align: 'center', width: 'min-w-[180px]' }
+    { key: 'floor', label: 'Sew. Floor', headerCls: 'bg-slate-100 text-slate-900', align: 'center', width: 'w-24' },
+    { key: 'wPlan', label: 'W. Plan', headerCls: 'bg-slate-100 text-slate-900', align: 'center', width: 'w-24' },
+    { key: 'job', label: 'ERP/File/ Job', headerCls: 'bg-slate-100 text-slate-900', align: 'center', width: 'w-32' },
+    { key: 'color', label: 'Color', headerCls: 'bg-slate-100 text-slate-900', align: 'center', width: 'w-20' },
+    { key: 'ordQty', label: 'Ord Qty', headerCls: 'bg-slate-100 text-slate-900', align: 'right', width: 'w-24' },
+    { key: 'wRecv', label: 'TTL. W. Received', headerCls: 'bg-emerald-700 text-white', align: 'right', width: 'w-28' },
+    { key: 'wDeli', label: 'TTL. W. Delivery', headerCls: 'bg-emerald-700 text-white', align: 'right', width: 'w-28' },
+    { key: 'wip', label: 'Wash WIP Qty', headerCls: 'bg-amber-100 text-amber-950', align: 'right', width: 'w-24' },
+    { key: 'wReady', label: 'Wash Ready Qty', headerCls: 'bg-amber-100 text-amber-950', align: 'right', width: 'w-24' },
+    { key: 'target', label: 'Wash Target Qty', headerCls: 'bg-rose-100 text-rose-800', align: 'right', width: 'w-24' },
+    { key: 'ship23', label: `Ship Qty (${todDate1})`, headerCls: 'bg-blue-100 text-blue-950', align: 'right', width: 'w-28' },
+    { key: 'target23', label: 'Need Wash Close upto', headerCls: 'bg-rose-100 text-rose-800', align: 'right', width: 'w-28' },
+    { key: 'rfd23', label: 'RFD Rcv Bal upto TOD', headerCls: 'bg-amber-50 text-amber-950', align: 'right', width: 'w-28' },
+    { key: 'ship26', label: `Ship Qty (${todDate2})`, headerCls: 'bg-blue-100 text-blue-950', align: 'right', width: 'w-28' },
+    { key: 'target26', label: 'Need Wash Close upto', headerCls: 'bg-rose-100 text-rose-800', align: 'right', width: 'w-28' },
+    { key: 'rfd26', label: 'RFD Rcv Bal upto TOD', headerCls: 'bg-amber-50 text-amber-950', align: 'right', width: 'w-28' },
+    { key: 'remarks', label: 'REMARKS', headerCls: 'bg-slate-100 text-slate-900', align: 'center', width: 'min-w-[180px]' }
   ];
 
   return (
@@ -768,8 +767,8 @@ export default function HMTOD() {
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="bg-[#ffd966] text-amber-950 text-xs font-black px-2.5 py-1 rounded-md uppercase tracking-wider shadow-xs border border-amber-300">
-              ★ RISK ZONE NEXT TOD ★
+            <span className="bg-amber-100 text-amber-950 text-xs font-black px-2.5 py-1 rounded-md uppercase tracking-wider shadow-xs border border-amber-300">
+              RISK ZONE NEXT TOD
             </span>
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">WASH RISK ANALYSIS & WORKING MATRIX</h1>
           </div>
@@ -780,9 +779,9 @@ export default function HMTOD() {
 
         {/* Action Controls */}
         <div className="flex flex-wrap items-center gap-2 self-stretch lg:self-auto justify-end">
-          {/* Working Matrix Date in peach container */}
-          <div className="flex items-center bg-[#fce4d6] border border-[#f8cbad] rounded-lg px-2.5 py-1 text-xs font-bold text-[#c00000] shadow-xs">
-            <Calendar size={13} className="mr-1 text-[#c00000]" />
+          {/* Working Matrix Date */}
+          <div className="flex items-center bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1 text-xs font-bold text-rose-700 shadow-xs">
+            <Calendar size={13} className="mr-1 text-rose-700" />
             <span className="text-slate-600 mr-1 font-semibold text-[11px]">Date:</span>
             <input 
               type="text" 
@@ -791,7 +790,7 @@ export default function HMTOD() {
                 setPlanDate(e.target.value);
                 localStorage.setItem(LOCAL_STORAGE_DATE_KEY, e.target.value);
               }}
-              className="bg-transparent font-black text-[#c00000] outline-none w-20 text-center cursor-pointer hover:bg-white rounded px-1 transition-colors text-xs"
+              className="bg-transparent font-black text-rose-700 outline-none w-20 text-center cursor-pointer hover:bg-white rounded px-1 transition-colors text-xs"
               title="Click to edit matrix sheet date (e.g. 12-Oct-26)"
             />
           </div>
@@ -863,7 +862,7 @@ export default function HMTOD() {
 
           <button 
             onClick={handleExportExcel}
-            className="flex items-center gap-1 px-2.5 py-1.5 bg-[#217346] hover:bg-[#1a5c37] text-white rounded-lg text-xs font-bold shadow-xs transition-colors"
+            className="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold shadow-xs transition-colors"
             title="Download formatted Excel (.xlsx) file"
           >
             <Download size={13} />
@@ -871,7 +870,7 @@ export default function HMTOD() {
           </button>
 
           <label 
-            className="flex items-center gap-1 px-2.5 py-1.5 bg-[#107c41] hover:bg-[#0c5c30] text-white rounded-lg text-xs font-bold shadow-xs transition-colors cursor-pointer"
+            className="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors cursor-pointer"
             title="Upload and load an Excel (.xlsx / .xls) sheet directly into this plan"
           >
             <Upload size={13} />
@@ -991,18 +990,18 @@ export default function HMTOD() {
               </div>
               <div className="bg-rose-50 border border-rose-200 rounded-lg p-2.5">
                 <span className="text-[10px] uppercase font-bold text-rose-800">Wash Target Qty</span>
-                <p className="text-base font-black text-[#c00000] mt-0.5">{formatNumber(filteredSubtotals.target)}</p>
-                <span className="text-[10px] text-[#c00000] font-semibold">Remaining WIP</span>
+                <p className="text-base font-black text-rose-700 mt-0.5">{formatNumber(filteredSubtotals.target)}</p>
+                <span className="text-[10px] text-rose-700 font-semibold">Remaining WIP</span>
               </div>
-              <div className="col-span-2 sm:col-span-1 bg-[#ff0000] text-white rounded-lg p-2.5 flex flex-col justify-between shadow-xs">
-                <span className="text-[10px] uppercase font-bold text-red-100">Total Wash Shortage</span>
+              <div className="col-span-2 sm:col-span-1 bg-rose-600 text-white rounded-lg p-2.5 flex flex-col justify-between shadow-xs">
+                <span className="text-[10px] uppercase font-bold text-rose-100">Total Wash Shortage</span>
                 <div className="flex justify-between items-baseline mt-0.5">
-                  <span className="text-xs text-red-100">23-S & 26-S</span>
+                  <span className="text-xs text-rose-100">23-S & 26-S</span>
                   <span className="text-lg font-black text-white tracking-tight">
                     {formatNumber(filteredSubtotals.totalPositiveShortage)}
                   </span>
                 </div>
-                <span className="text-[9px] text-red-100 opacity-90">Positive Shortage Total</span>
+                <span className="text-[9px] text-rose-100 opacity-90">Positive Shortage Total</span>
               </div>
             </div>
 
@@ -1034,14 +1033,14 @@ export default function HMTOD() {
                   </button>
                   <button 
                     onClick={() => setRiskFilter('COVERED')}
-                    className={`px-2.5 py-1 rounded text-[11px] font-bold transition-colors ${riskFilter === 'COVERED' ? 'bg-[#70ad47] text-white shadow-xs' : 'text-emerald-800 hover:bg-emerald-50'}`}
+                    className={`px-2.5 py-1 rounded text-[11px] font-bold transition-colors ${riskFilter === 'COVERED' ? 'bg-emerald-600 text-white shadow-xs' : 'text-emerald-800 hover:bg-emerald-50'}`}
                     title="Orders where wash delivery covers the TOD target (Green rows)"
                   >
                     ✓ Covered (Safe Green)
                   </button>
                   <button 
                     onClick={() => setRiskFilter('SHORTAGE')}
-                    className={`px-2.5 py-1 rounded text-[11px] font-bold transition-colors ${riskFilter === 'SHORTAGE' ? 'bg-[#ff0000] text-white' : 'text-red-700 hover:bg-red-50'}`}
+                    className={`px-2.5 py-1 rounded text-[11px] font-bold transition-colors ${riskFilter === 'SHORTAGE' ? 'bg-rose-600 text-white' : 'text-rose-700 hover:bg-rose-50'}`}
                     title="Orders with positive Need Wash Close (Shortage)"
                   >
                     Need Wash Close (Short)
@@ -1083,11 +1082,11 @@ export default function HMTOD() {
               <div className="text-[11px] font-medium text-slate-500 flex items-center gap-2">
                 <span>Showing <strong className="text-slate-800">{filteredRows.length}</strong> of {todRows.length} records</span>
                 <span className="text-slate-300">|</span>
-                <span className="flex items-center gap-1 font-bold text-[#00b050]">
-                  <span className="inline-block w-2.5 h-2.5 rounded-xs bg-[#00b050]"></span> Covered (Safe)
+                <span className="flex items-center gap-1 font-bold text-emerald-700">
+                  <span className="inline-block w-2.5 h-2.5 rounded-xs bg-emerald-600"></span> Covered (Safe)
                 </span>
-                <span className="flex items-center gap-1 font-bold text-[#ff0000]">
-                  <span className="inline-block w-2.5 h-2.5 rounded-xs bg-[#ff0000]"></span> Shortage (Short)
+                <span className="flex items-center gap-1 font-bold text-rose-700">
+                  <span className="inline-block w-2.5 h-2.5 rounded-xs bg-rose-600"></span> Shortage (Short)
                 </span>
               </div>
             </div>
@@ -1105,13 +1104,13 @@ export default function HMTOD() {
                     </td>
 
                     {/* Col 1-4: Date + Subtotal */}
-                    <td className="px-2 py-1.5 border-r border-slate-300 bg-[#fce4d6] text-[#c00000] font-black text-center sticky left-10 z-30 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.1)]">
+                    <td className="px-2 py-1.5 border-r border-slate-300 bg-rose-50 text-rose-700 font-black text-center sticky left-10 z-30 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.1)]">
                       Date:
                     </td>
-                    <td className="px-2 py-1.5 border-r border-slate-300 bg-[#fce4d6] text-[#c00000] font-black text-center">
+                    <td className="px-2 py-1.5 border-r border-slate-300 bg-rose-50 text-rose-700 font-black text-center">
                       {planDate}
                     </td>
-                    <td className="px-2 py-1.5 border-r border-slate-300 bg-[#fce4d6] text-[#c00000] font-black text-center" colSpan={2}>
+                    <td className="px-2 py-1.5 border-r border-slate-300 bg-rose-50 text-rose-700 font-black text-center" colSpan={2}>
                       Subtotal
                     </td>
 
@@ -1151,7 +1150,7 @@ export default function HMTOD() {
                     </td>
 
                     {/* Col 12: Wash. Target Qty (23-Sep) Subtotal */}
-                    <td className="px-2 py-1.5 border-r border-slate-300 text-right bg-[#fce4d6] text-[#c00000] font-bold">
+                    <td className="px-2 py-1.5 border-r border-slate-300 text-right bg-rose-50 text-rose-700 font-bold">
                       {formatParentheses(filteredSubtotals.netTarget23)}
                     </td>
 
@@ -1166,7 +1165,7 @@ export default function HMTOD() {
                     </td>
 
                     {/* Col 15: Wash. Target Qty (26-Sep) Subtotal */}
-                    <td className="px-2 py-1.5 border-r border-slate-300 text-right bg-[#fce4d6] text-[#c00000] font-bold">
+                    <td className="px-2 py-1.5 border-r border-slate-300 text-right bg-rose-50 text-rose-700 font-bold">
                       {formatParentheses(filteredSubtotals.netTarget26)}
                     </td>
 
@@ -1175,8 +1174,8 @@ export default function HMTOD() {
                       {formatParentheses(filteredSubtotals.netRfd26)}
                     </td>
 
-                    {/* Col 17: REMARKS Subtotal -> Grand Shortage Red Box! (76,766 in image) */}
-                    <td className="px-2 py-1.5 bg-[#ff0000] text-white font-black text-center text-sm tracking-wide">
+                    {/* Col 17: REMARKS Subtotal -> Grand Shortage Box */}
+                    <td className="px-2 py-1.5 bg-rose-600 text-white font-black text-center text-sm tracking-wide">
                       {formatNumber(filteredSubtotals.totalPositiveShortage)}
                     </td>
                   </tr>
@@ -1196,18 +1195,18 @@ export default function HMTOD() {
                     <th colSpan={3} className="px-2 py-1 border-r border-slate-300 bg-amber-100 text-amber-900 text-center">
                       WIP & Wash Target
                     </th>
-                    <th colSpan={3} className="px-2 py-1 border-r border-slate-300 bg-[#ffe599] text-amber-950 text-center font-black shadow-xs tracking-wider">
-                      ★ RISK ZONE NEXT TOD ({todDate1}) ★
+                    <th colSpan={3} className="px-2 py-1 border-r border-slate-300 bg-amber-100 text-amber-950 text-center font-black shadow-xs tracking-wider">
+                      RISK ZONE NEXT TOD ({todDate1})
                     </th>
                     <th colSpan={3} className="px-2 py-1 border-r border-slate-300 bg-indigo-50 text-indigo-900 text-center font-black">
                       Extended Cutoff ({todDate2})
                     </th>
-                    <th colSpan={1} className="px-2 py-1 bg-yellow-100 text-yellow-900 text-center font-bold">
+                    <th colSpan={1} className="px-2 py-1 bg-slate-100 text-slate-800 text-center font-bold">
                       Remarks
                     </th>
                   </tr>
 
-                  {/* Header Row: Exact Colors and Columns from image */}
+                  {/* Header Row */}
                   <tr className="text-[11px] font-black tracking-tight border-b-2 border-slate-400">
                     {/* Index header */}
                     <th className="w-10 px-1 py-2 border-r border-slate-300 bg-slate-200 text-slate-600 text-center sticky left-0 z-40">
@@ -1222,9 +1221,9 @@ export default function HMTOD() {
                       return (
                         <th 
                           key={col.key}
-                          style={{ backgroundColor: col.bg, color: col.textColor }}
                           className={cn(
                             "px-2 py-2 border-r border-slate-300 select-none relative group/th",
+                            col.headerCls,
                             col.width,
                             col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left',
                             isSticky ? "sticky left-10 z-30 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.1)]" : ""
@@ -1374,36 +1373,36 @@ export default function HMTOD() {
 
                     // TOD 1 cell styling (Need Wash Close upto)
                     const target23Bg = m.target23 > 0 
-                      ? 'bg-[#ffc9bb] text-[#c00000] font-black' 
+                      ? 'bg-rose-100 text-rose-700 font-black' 
                       : isCovered
-                        ? 'bg-[#e2efda] text-emerald-900 font-bold' 
-                        : (row.ship23 > 0 || row.wDeli > 0) ? 'bg-[#e2efda] text-emerald-900 font-bold' : 'bg-white text-slate-700';
+                        ? 'bg-emerald-50 text-emerald-800 font-bold' 
+                        : (row.ship23 > 0 || row.wDeli > 0) ? 'bg-emerald-50 text-emerald-800 font-bold' : 'bg-white text-slate-700';
 
                     // TOD 1 RFD Rcv Bal upto TOD
                     const rfd23Bg = m.rfd23 > 0 
-                      ? 'bg-[#fff2cc] text-[#c00000] font-black' 
+                      ? 'bg-amber-50 text-rose-700 font-black' 
                       : isCovered
-                        ? 'bg-[#e2efda] text-emerald-900 font-bold' 
-                        : (row.ship23 > 0 || row.wRecv > 0) ? 'bg-[#e2efda] text-emerald-900 font-bold' : 'bg-white text-slate-700';
+                        ? 'bg-emerald-50 text-emerald-800 font-bold' 
+                        : (row.ship23 > 0 || row.wRecv > 0) ? 'bg-emerald-50 text-emerald-800 font-bold' : 'bg-white text-slate-700';
 
                     // TOD 2 cell styling (Need Wash Close upto)
                     const target26Bg = m.target26 > 0 
-                      ? 'bg-[#ffc9bb] text-[#c00000] font-black' 
+                      ? 'bg-rose-100 text-rose-700 font-black' 
                       : m.target26 < 0 
-                        ? 'bg-[#e2efda] text-emerald-900 font-bold' 
-                        : (row.ship26 > 0 || row.wDeli > 0) ? 'bg-[#e2efda] text-emerald-900 font-bold' : 'bg-white text-slate-700';
+                        ? 'bg-emerald-50 text-emerald-800 font-bold' 
+                        : (row.ship26 > 0 || row.wDeli > 0) ? 'bg-emerald-50 text-emerald-800 font-bold' : 'bg-white text-slate-700';
 
                     const rfd26Bg = m.rfd26 > 0 
-                      ? 'bg-[#fff2cc] text-[#c00000] font-black' 
+                      ? 'bg-amber-50 text-rose-700 font-black' 
                       : m.rfd26 < 0 
-                        ? 'bg-[#e2efda] text-emerald-900 font-bold' 
-                        : (row.ship26 > 0 || row.wRecv > 0) ? 'bg-[#e2efda] text-emerald-900 font-bold' : 'bg-white text-slate-700';
+                        ? 'bg-emerald-50 text-emerald-800 font-bold' 
+                        : (row.ship26 > 0 || row.wRecv > 0) ? 'bg-emerald-50 text-emerald-800 font-bold' : 'bg-white text-slate-700';
 
                     const rowBgClass = isCovered
-                      ? "bg-[#e2efda]/80 hover:bg-[#d5e8cb]"
+                      ? "bg-emerald-50/70 hover:bg-emerald-100/70"
                       : row.isYellowJob
-                        ? "bg-[#fff2cc]/40 hover:bg-[#ffe599]/50"
-                        : "bg-white hover:bg-blue-50/40";
+                        ? "bg-amber-50/60 hover:bg-amber-100/60"
+                        : "bg-white hover:bg-slate-50";
 
                     return (
                       <tr 
@@ -1419,13 +1418,13 @@ export default function HMTOD() {
                         {/* Sew Floor */}
                         <td className={cn(
                           "px-2 py-1.5 border-r border-slate-200 text-slate-900 font-bold text-center sticky left-10 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.1)]",
-                          isCovered ? "bg-[#e2efda]" : "bg-white group-hover:bg-blue-50/50"
+                          isCovered ? "bg-emerald-50" : "bg-white group-hover:bg-slate-50"
                         )}>
                           {isEditing ? (
                             <select 
                               value={row.floor} 
                               onChange={e => handleCellChange(row.id, 'floor', e.target.value)}
-                              className="w-full text-xs font-bold border rounded px-1 py-0.5 bg-yellow-50"
+                              className="w-full text-xs font-bold border rounded px-1 py-0.5 bg-amber-50"
                             >
                               <option value="1st.F">1st.F</option>
                               <option value="2nd.F">2nd.F</option>
@@ -1449,7 +1448,7 @@ export default function HMTOD() {
                               className="w-full text-xs border rounded px-1 py-0.5 text-center"
                             />
                           ) : (
-                            <span className={cn(row.wPlan === 'Taj Wash' ? 'text-amber-900 font-bold' : 'text-slate-800')}>
+                            <span className={cn(row.wPlan === 'Taj Wash' ? 'text-amber-800 font-bold' : 'text-slate-800')}>
                               {row.wPlan || '-'}
                             </span>
                           )}
@@ -1458,7 +1457,7 @@ export default function HMTOD() {
                         {/* ERP/File/ Job */}
                         <td className={cn(
                           "px-2 py-1.5 border-r border-slate-200 font-bold font-mono tracking-tight text-center",
-                          row.isRedJob ? "text-[#c00000] font-black" : "text-slate-900"
+                          row.isRedJob ? "text-rose-700 font-black" : "text-slate-900"
                         )}>
                           {isEditing ? (
                             <input 
@@ -1475,7 +1474,7 @@ export default function HMTOD() {
                         {/* Color */}
                         <td className={cn(
                           "px-2 py-1.5 border-r border-slate-200 font-mono text-center font-bold text-slate-900",
-                          isYellowColor ? "bg-[#ffff00]" : ""
+                          isYellowColor ? "bg-amber-100 text-amber-950" : ""
                         )}>
                           {isEditing ? (
                             <input 
@@ -1534,7 +1533,7 @@ export default function HMTOD() {
                         {/* Wash WIP Qty */}
                         <td className={cn(
                           "px-2 py-1.5 border-r border-slate-200 text-right font-bold",
-                          m.wip > 0 ? "bg-[#fce4d6] text-[#c00000] font-black" : "text-slate-800"
+                          m.wip > 0 ? "bg-rose-50 text-rose-700 font-black" : "text-slate-800"
                         )}>
                           {formatNumber(m.wip)}
                         </td>
@@ -1556,7 +1555,7 @@ export default function HMTOD() {
                         {/* Wash Target Qty */}
                         <td className={cn(
                           "px-2 py-1.5 border-r border-slate-200 text-right font-bold",
-                          m.target > 0 ? "bg-[#fce4d6] text-[#c00000] font-black" : "text-slate-800"
+                          m.target > 0 ? "bg-rose-50 text-rose-700 font-black" : "text-slate-800"
                         )}>
                           {formatNumber(m.target)}
                         </td>
@@ -1694,38 +1693,38 @@ export default function HMTOD() {
                       {formatNumber(filteredSubtotals.wDeli)}
                     </td>
 
-                    {/* Wash WIP Qty (Yellow cell in image) */}
-                    <td className="px-2 py-2 border-r border-slate-300 text-right bg-[#ffff00] text-slate-900 font-black">
+                    {/* Wash WIP Qty */}
+                    <td className="px-2 py-2 border-r border-slate-300 text-right bg-amber-100 text-amber-950 font-black">
                       {formatNumber(filteredSubtotals.wip)}
                     </td>
 
-                    {/* Wash Ready Qty (Yellow cell in image) */}
-                    <td className="px-2 py-2 border-r border-slate-300 text-right bg-[#ffff00] text-slate-900 font-black">
+                    {/* Wash Ready Qty */}
+                    <td className="px-2 py-2 border-r border-slate-300 text-right bg-amber-100 text-amber-950 font-black">
                       {formatNumber(filteredSubtotals.wReady)}
                     </td>
 
-                    {/* Wash Target Qty (Peach cell in image with red text) */}
-                    <td className="px-2 py-2 border-r border-slate-300 text-right bg-[#ffc9bb] text-[#c00000] font-black">
+                    {/* Wash Target Qty */}
+                    <td className="px-2 py-2 border-r border-slate-300 text-right bg-rose-100 text-rose-700 font-black">
                       {formatNumber(filteredSubtotals.target)}
                     </td>
 
-                    {/* Ship Qty (23-Sep) (Peach cell in image with red text) */}
-                    <td className="px-2 py-2 border-r border-slate-300 text-right bg-[#ffc9bb] text-[#c00000] font-black">
+                    {/* Ship Qty (23-Sep) */}
+                    <td className="px-2 py-2 border-r border-slate-300 text-right bg-rose-100 text-rose-700 font-black">
                       {formatNumber(filteredSubtotals.ship23)}
                     </td>
 
-                    {/* Wash. Target Qty (23-Sep) SUMIF (>0) in image: 4,336 */}
+                    {/* Wash. Target Qty (23-Sep) SUMIF (>0) */}
                     <td className="px-2 py-2 border-r border-slate-300 text-right bg-white text-slate-900 font-black" title='SUMIF(L3:L56, ">0")'>
                       {formatNumber(filteredSubtotals.posTarget23)}
                     </td>
 
-                    {/* Sew. RFD 23-Sep SUMIF (>0) in image: 3,783 */}
+                    {/* Sew. RFD 23-Sep SUMIF (>0) */}
                     <td className="px-2 py-2 border-r border-slate-300 text-right bg-white text-slate-900 font-black" title='SUMIF(M3:M56, ">0")'>
                       {formatNumber(filteredSubtotals.posRfd23)}
                     </td>
 
-                    {/* Ship Qty (26-Sep) (Peach cell in image with red text) */}
-                    <td className="px-2 py-2 border-r border-slate-300 text-right bg-[#ffc9bb] text-[#c00000] font-black">
+                    {/* Ship Qty (26-Sep) */}
+                    <td className="px-2 py-2 border-r border-slate-300 text-right bg-rose-100 text-rose-700 font-black">
                       {formatNumber(filteredSubtotals.ship26)}
                     </td>
 
@@ -1880,13 +1879,13 @@ export default function HMTOD() {
             ) : (
               <div className="overflow-x-auto border border-slate-200 rounded-lg">
                 <table className="w-full text-[11px] text-left border-collapse min-w-max">
-                  <thead className="bg-[#dce6f1] text-[10px] uppercase font-bold text-slate-700">
+                  <thead className="bg-slate-100 text-[10px] uppercase font-bold text-slate-700">
                     <tr>
                       <th className="px-3 py-2 border border-slate-300">Sum of Order Qty.</th>
                       <th className="px-3 py-2 border border-slate-300 text-center" colSpan={pivotData.dates.length + 1}>Ship Date Breakdown</th>
                     </tr>
                     <tr>
-                      <th className="px-3 py-2 border border-slate-300 bg-[#dce6f1]">ERP / File / Job</th>
+                      <th className="px-3 py-2 border border-slate-300 bg-slate-100">ERP / File / Job</th>
                       {pivotData.dates.map(d => (
                         <th key={d} className="px-3 py-2 border border-slate-300 text-center">{d}</th>
                       ))}
@@ -1928,7 +1927,7 @@ export default function HMTOD() {
                       }
                     })}
                   </tbody>
-                  <tfoot className="bg-[#dce6f1] font-bold">
+                  <tfoot className="bg-slate-100 font-bold">
                     <tr>
                       <td className="px-3 py-2 border border-slate-300 text-right">Grand Total</td>
                       {pivotData.dates.map(d => {
@@ -1940,7 +1939,7 @@ export default function HMTOD() {
                           <td key={d} className="px-3 py-2 border border-slate-300 text-center">{formatNumber(gdTotal)}</td>
                         );
                       })}
-                      <td className="px-3 py-2 border border-slate-300 text-center bg-blue-200">
+                      <td className="px-3 py-2 border border-slate-300 text-center bg-blue-100">
                         {formatNumber(pivotData.rows.reduce((sum, r) => r.isGroup ? sum + r.total : sum, 0))}
                       </td>
                     </tr>
@@ -1963,7 +1962,7 @@ export default function HMTOD() {
             
             <div className="overflow-x-auto border border-slate-200 rounded-lg max-h-[650px]">
               <table className="w-full text-[10px] text-left border-collapse min-w-max">
-                <thead className="bg-[#f8fafc] uppercase font-bold text-slate-700 border-b border-slate-300 sticky top-0 z-10">
+                <thead className="bg-slate-50 uppercase font-bold text-slate-700 border-b border-slate-300 sticky top-0 z-10">
                   <tr>
                     <th className="px-2 py-2 border-r bg-white sticky left-0 z-20 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] w-[140px]" rowSpan={2}>ERP Plan / File</th>
                     <th className="px-2 py-2 border-r bg-yellow-100 text-yellow-900 text-center" colSpan={pivotData.dates.length || 4}>Ship Qty Pcs of TOD</th>
@@ -2022,10 +2021,10 @@ export default function HMTOD() {
                         const isCovered = needWash <= 0 && totalShip > 0;
                         
                         return (
-                          <tr key={`${groupIdx}-${idx}`} className={cn("transition-colors", isCovered ? "bg-[#e2efda]/80 hover:bg-[#d5e8cb]" : "hover:bg-blue-50/50")}>
+                          <tr key={`${groupIdx}-${idx}`} className={cn("transition-colors", isCovered ? "bg-emerald-50/70 hover:bg-emerald-100/70" : "hover:bg-slate-50")}>
                             <td className={cn(
                               "px-2 py-1.5 border-r sticky left-0 z-10 w-[140px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]",
-                              isCovered ? "bg-[#e2efda]" : "bg-white"
+                              isCovered ? "bg-emerald-50" : "bg-white"
                             )}>
                               <div className="font-bold text-slate-800 font-mono">{row.erpId}</div>
                               <div className="text-[9px] text-slate-500 leading-tight mt-0.5">{row.washType}</div>
@@ -2043,10 +2042,10 @@ export default function HMTOD() {
                             <td className="px-2 py-1.5 border-r text-center text-emerald-700 font-medium">{formatNumber(row.wDeli)}</td>
                             <td className="px-2 py-1.5 border-r text-center font-bold text-amber-700 bg-amber-50/40">{formatNumber(wBln)}</td>
                             
-                            <td className={cn("px-2 py-1.5 border-r text-center font-bold", needRfd > 0 ? "text-[#c00000] bg-[#fff2cc]" : "text-emerald-800")}>
+                            <td className={cn("px-2 py-1.5 border-r text-center font-bold", needRfd > 0 ? "text-rose-700 bg-amber-50" : "text-emerald-800")}>
                               {needRfd > 0 ? formatNumber(needRfd) : `(${formatNumber(Math.abs(totalShip - row.wRecv))})`}
                             </td>
-                            <td className={cn("px-2 py-1.5 border-r text-center font-bold", needWash > 0 ? "text-[#c00000] bg-[#ffc9bb]" : "text-emerald-800")}>
+                            <td className={cn("px-2 py-1.5 border-r text-center font-bold", needWash > 0 ? "text-rose-700 bg-rose-100" : "text-emerald-800")}>
                               {needWash > 0 ? formatNumber(needWash) : `(${formatNumber(Math.abs(totalShip - row.wDeli))})`}
                             </td>
                             <td className="px-2 py-1.5 border-r text-center text-slate-700">{formatNumber(Math.max(0, wBln))}</td>

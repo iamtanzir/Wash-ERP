@@ -239,56 +239,56 @@ export default function CplReport() {
         <div className="flex-1 overflow-auto">
           <table className="w-full text-left border-collapse min-w-max">
             <thead>
-              <tr className="bg-[#FFF6CC] border-b border-[#FFD700]">
-                <th className="px-2 py-3 text-[11px] font-bold text-[#1E5D7B] uppercase tracking-wider sticky left-0 z-10 bg-[#FFF6CC] border-r border-[#FFD700] align-top">
+              <tr className="bg-slate-100 border-b border-slate-300">
+                <th className="px-2 py-3 text-[11px] font-bold text-slate-800 uppercase tracking-wider sticky left-0 z-10 bg-slate-100 border-r border-slate-200 align-top">
                   <FilterSelect column="unit" options={filterOptions.unit} label="UNIT" />
                 </th>
-                <th className="px-2 py-3 text-[11px] font-bold text-[#1E5D7B] uppercase tracking-wider text-center border-r border-[#FFD700] align-top">
+                <th className="px-2 py-3 text-[11px] font-bold text-slate-800 uppercase tracking-wider text-center border-r border-slate-200 align-top">
                   <FilterSelect column="receivedDate" options={filterOptions.receivedDate} label="RECEIVED DATE" />
                 </th>
-                <th className="px-3 py-3 text-[11px] font-bold text-[#1E5D7B] uppercase tracking-wider border-r border-[#FFD700] align-top">
+                <th className="px-3 py-3 text-[11px] font-bold text-slate-800 uppercase tracking-wider border-r border-slate-200 align-top">
                   <FilterSelect column="styleNo" options={filterOptions.styleNo} label="STYLE NO" />
                 </th>
-                <th className="px-3 py-3 text-[11px] font-bold text-[#1E5D7B] uppercase tracking-wider border-r border-[#FFD700] align-top">
+                <th className="px-3 py-3 text-[11px] font-bold text-slate-800 uppercase tracking-wider border-r border-slate-200 align-top">
                   <FilterSelect column="buyer" options={filterOptions.buyer} label="BUYER" />
                 </th>
-                <th className="px-3 py-3 text-[11px] font-bold text-[#1E5D7B] uppercase tracking-wider border-r border-[#FFD700] align-top">
+                <th className="px-3 py-3 text-[11px] font-bold text-slate-800 uppercase tracking-wider border-r border-slate-200 align-top">
                   <FilterSelect column="erpFile" options={filterOptions.erpFile} label="ERP/FILE" />
                 </th>
-                <th className="px-3 py-3 text-[11px] font-bold text-[#1E5D7B] uppercase tracking-wider border-r border-[#FFD700] align-top">
+                <th className="px-3 py-3 text-[11px] font-bold text-slate-800 uppercase tracking-wider border-r border-slate-200 align-top">
                   <FilterSelect column="color" options={filterOptions.color} label="COLOR" />
                 </th>
-                <th className="px-2 py-3 text-[11px] font-bold text-[#1E5D7B] uppercase tracking-wider text-center border-r border-[#FFD700] align-top">
+                <th className="px-2 py-3 text-[11px] font-bold text-slate-800 uppercase tracking-wider text-center border-r border-slate-200 align-top">
                   <FilterSelect column="erpShipDate" options={filterOptions.erpShipDate} label="ERP DATE" />
                 </th>
-                <th className="px-2 py-3 text-[11px] font-bold text-[#1E5D7B] uppercase tracking-wider text-right border-r border-[#FFD700] align-top">
+                <th className="px-2 py-3 text-[11px] font-bold text-slate-800 uppercase tracking-wider text-right border-r border-slate-200 align-top">
                   <FilterSelect column="ordQty" options={filterOptions.ordQty} label={<>ORDER QTY<br/>(KG)</>} />
                 </th>
-                <th className="px-2 py-3 text-[11px] font-bold text-[#1E5D7B] uppercase tracking-wider text-right border-r border-[#FFD700] bg-[#FFF2B2] align-top">
+                <th className="px-2 py-3 text-[11px] font-bold text-amber-900 uppercase tracking-wider text-right border-r border-slate-200 bg-amber-50 align-top">
                   <FilterSelect column="todayRcv" options={filterOptions.todayRcv} label={<>TODAY FABRICS<br/>RECEIVED (KG)</>} />
                 </th>
-                <th className="px-2 py-3 text-[11px] font-bold text-[#1E5D7B] uppercase tracking-wider text-right border-r border-[#FFD700] bg-[#FFF2B2] align-top">
+                <th className="px-2 py-3 text-[11px] font-bold text-amber-900 uppercase tracking-wider text-right border-r border-slate-200 bg-amber-50 align-top">
                   <FilterSelect column="totalRcv" options={filterOptions.totalRcv} label={<>TOTAL FABRICS<br/>RECEIVED (KG)</>} />
                 </th>
-                <th className="px-2 py-3 text-[11px] font-bold text-[#1E5D7B] uppercase tracking-wider text-right border-r border-[#FFD700] bg-[#FFF2B2] align-top">
+                <th className="px-2 py-3 text-[11px] font-bold text-amber-900 uppercase tracking-wider text-right border-r border-slate-200 bg-amber-50 align-top">
                   <FilterSelect column="todayDel" options={filterOptions.todayDel} label={<>TODAY FABRICS<br/>DELIVERY (KG)</>} />
                 </th>
-                <th className="px-2 py-3 text-[11px] font-bold text-[#1E5D7B] uppercase tracking-wider text-right border-r border-[#FFD700] bg-[#FFF2B2] align-top">
+                <th className="px-2 py-3 text-[11px] font-bold text-amber-900 uppercase tracking-wider text-right border-r border-slate-200 bg-amber-50 align-top">
                   <FilterSelect column="totalDel" options={filterOptions.totalDel} label={<>TOTAL FABRICS<br/>DELIVERY (KG)</>} />
                 </th>
-                <th className="px-2 py-3 text-[11px] font-bold text-[#1E5D7B] uppercase tracking-wider text-right border-r border-[#FFD700] align-top">
+                <th className="px-2 py-3 text-[11px] font-bold text-slate-800 uppercase tracking-wider text-right border-r border-slate-200 align-top">
                   <FilterSelect column="balance" options={filterOptions.balance} label={<>TOTAL FABRICS<br/>BALANCE (KG)</>} />
                 </th>
-                <th className="px-2 py-3 text-[11px] font-bold text-[#1E5D7B] uppercase tracking-wider text-right border-r border-[#FFD700] bg-green-200 align-top">
+                <th className="px-2 py-3 text-[11px] font-bold text-emerald-900 uppercase tracking-wider text-right border-r border-slate-200 bg-emerald-50 align-top">
                   <FilterSelect column="readyForDelivery" options={filterOptions.readyForDelivery} label={<>READY FOR<br/>DELIVERY (KG)</>} />
                 </th>
-                <th className="px-3 py-3 text-[11px] font-bold text-[#1E5D7B] uppercase tracking-wider border-r border-[#FFD700] align-top">
+                <th className="px-3 py-3 text-[11px] font-bold text-slate-800 uppercase tracking-wider border-r border-slate-200 align-top">
                   <FilterSelect column="floor" options={filterOptions.floor} label="FABRICS SEW FLOOR" />
                 </th>
-                <th className="px-3 py-3 text-[11px] font-bold text-[#1E5D7B] uppercase tracking-wider border-r border-[#FFD700] align-top">
+                <th className="px-3 py-3 text-[11px] font-bold text-slate-800 uppercase tracking-wider border-r border-slate-200 align-top">
                   <FilterSelect column="washType" options={filterOptions.washType} label="WASH PLAN" />
                 </th>
-                <th className="px-3 py-3 text-[11px] font-bold text-[#1E5D7B] uppercase tracking-wider min-w-[150px] align-top pt-3 text-center border-[#FFD700]">FABRICS WASH<br/>CLOSING INFO / REMARKS</th>
+                <th className="px-3 py-3 text-[11px] font-bold text-slate-800 uppercase tracking-wider min-w-[150px] align-top pt-3 text-center">FABRICS WASH<br/>CLOSING INFO / REMARKS</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 text-xs text-slate-800 bg-white">
@@ -314,41 +314,41 @@ export default function CplReport() {
                       {stats.map((stat, idx) => (
                         <tr key={stat.order.id} className={`hover:bg-blue-50/50 ${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'}`}>
                           {idx === 0 && (
-                            <td rowSpan={stats.length + 1} className="p-2 border-r border-b border-slate-200 font-bold bg-[#43a1c6] text-white text-center transform -rotate-180 sticky left-0 z-10" style={{ writingMode: 'vertical-rl' }}>
+                            <td rowSpan={stats.length + 1} className="p-2 border-r border-b border-slate-200 font-bold bg-sky-700 text-white text-center transform -rotate-180 sticky left-0 z-10" style={{ writingMode: 'vertical-rl' }}>
                               <span>{unit}</span>
                             </td>
                           )}
                           <td className="px-2 py-2 text-center border-r border-slate-200 whitespace-nowrap">{stat.firstRcvDate ? formatDate(stat.firstRcvDate) : '-'}</td>
                           <td className="px-3 py-2 border-r border-slate-200">{stat.order.style_no || '-'}</td>
                           <td className="px-3 py-2 border-r border-slate-200 font-bold">{stat.order.buyer}</td>
-                          <td className="px-3 py-2 border-r border-slate-200 font-bold text-[#1E5D7B]">{stat.order.file_no}</td>
+                          <td className="px-3 py-2 border-r border-slate-200 font-bold text-blue-700">{stat.order.file_no}</td>
                           <td className="px-3 py-2 border-r border-slate-200">{stat.order.color || '-'}</td>
                           <td className="px-2 py-2 text-center border-r border-slate-200 whitespace-nowrap text-slate-500">{stat.order.erp_date ? formatDate(stat.order.erp_date) : '-'}</td>
                           
                           <td className="px-2 py-2 text-right border-r border-slate-200 tabular-nums font-bold">{formatNumber(stat.order.cpl_qty_kg)}</td>
-                          <td className="px-2 py-2 text-right border-r border-slate-200 tabular-nums bg-yellow-50">{stat.todayRcv > 0 ? formatNumber(stat.todayRcv) : 0}</td>
-                          <td className="px-2 py-2 text-right border-r border-slate-200 tabular-nums bg-yellow-50">{stat.totalRcv > 0 ? formatNumber(stat.totalRcv) : 0}</td>
-                          <td className="px-2 py-2 text-right border-r border-slate-200 tabular-nums bg-yellow-50">{stat.todayDel > 0 ? formatNumber(stat.todayDel) : 0}</td>
-                          <td className="px-2 py-2 text-right border-r border-slate-200 tabular-nums bg-yellow-50">{stat.totalDel > 0 ? formatNumber(stat.totalDel) : 0}</td>
+                          <td className="px-2 py-2 text-right border-r border-slate-200 tabular-nums bg-amber-50/70">{stat.todayRcv > 0 ? formatNumber(stat.todayRcv) : 0}</td>
+                          <td className="px-2 py-2 text-right border-r border-slate-200 tabular-nums bg-amber-50/70">{stat.totalRcv > 0 ? formatNumber(stat.totalRcv) : 0}</td>
+                          <td className="px-2 py-2 text-right border-r border-slate-200 tabular-nums bg-amber-50/70">{stat.todayDel > 0 ? formatNumber(stat.todayDel) : 0}</td>
+                          <td className="px-2 py-2 text-right border-r border-slate-200 tabular-nums bg-amber-50/70">{stat.totalDel > 0 ? formatNumber(stat.totalDel) : 0}</td>
                           
                           <td className="px-2 py-2 text-right border-r border-slate-200 tabular-nums font-medium text-slate-600">{formatNumber(stat.balance)}</td>
-                          <td className="px-2 py-2 text-right border-r border-slate-200 tabular-nums bg-green-50 font-medium text-green-700">{stat.totalReady > 0 ? formatNumber(stat.totalReady) : 0}</td>
+                          <td className="px-2 py-2 text-right border-r border-slate-200 tabular-nums bg-emerald-50 font-medium text-emerald-700">{stat.totalReady > 0 ? formatNumber(stat.totalReady) : 0}</td>
                           
                           <td className="px-3 py-2 border-r border-slate-200 uppercase">{stat.order.sew_floor || '-'}</td>
                           <td className="px-3 py-2 border-r border-slate-200">{stat.order.wash_type || '-'}</td>
-                          <td className="px-3 py-2 text-slate-600 italic bg-yellow-50/30">{stat.latestRemarks || stat.order.remarks || '-'}</td>
+                          <td className="px-3 py-2 text-slate-600 italic bg-slate-50">{stat.latestRemarks || stat.order.remarks || '-'}</td>
                         </tr>
                       ))}
                       {/* Unit Total Row */}
-                      <tr className="bg-[#FFF2B2] font-bold border-b border-[#FFD700] text-slate-900">
-                        <td colSpan={6} className="px-3 py-2 text-center border-r border-[#FFD700] uppercase tracking-widest">{unit} CPL Wash</td>
-                        <td className="px-2 py-2 text-right border-r border-[#FFD700] tabular-nums">{formatNumber(unitGrand.ord)}</td>
-                        <td className="px-2 py-2 text-right border-r border-[#FFD700] tabular-nums">{formatNumber(unitGrand.tRcv)}</td>
-                        <td className="px-2 py-2 text-right border-r border-[#FFD700] tabular-nums">{formatNumber(unitGrand.totRcv)}</td>
-                        <td className="px-2 py-2 text-right border-r border-[#FFD700] tabular-nums">{formatNumber(unitGrand.tDel)}</td>
-                        <td className="px-2 py-2 text-right border-r border-[#FFD700] tabular-nums">{formatNumber(unitGrand.totDel)}</td>
-                        <td className="px-2 py-2 text-right border-r border-[#FFD700] tabular-nums">{formatNumber(unitGrand.bal)}</td>
-                        <td className="px-2 py-2 text-right border-r border-[#FFD700] tabular-nums">{formatNumber(unitGrand.ready)}</td>
+                      <tr className="bg-amber-50 font-bold border-b border-slate-300 text-slate-900">
+                        <td colSpan={6} className="px-3 py-2 text-center border-r border-slate-200 uppercase tracking-widest">{unit} CPL Wash</td>
+                        <td className="px-2 py-2 text-right border-r border-slate-200 tabular-nums">{formatNumber(unitGrand.ord)}</td>
+                        <td className="px-2 py-2 text-right border-r border-slate-200 tabular-nums">{formatNumber(unitGrand.tRcv)}</td>
+                        <td className="px-2 py-2 text-right border-r border-slate-200 tabular-nums">{formatNumber(unitGrand.totRcv)}</td>
+                        <td className="px-2 py-2 text-right border-r border-slate-200 tabular-nums">{formatNumber(unitGrand.tDel)}</td>
+                        <td className="px-2 py-2 text-right border-r border-slate-200 tabular-nums">{formatNumber(unitGrand.totDel)}</td>
+                        <td className="px-2 py-2 text-right border-r border-slate-200 tabular-nums">{formatNumber(unitGrand.bal)}</td>
+                        <td className="px-2 py-2 text-right border-r border-slate-200 tabular-nums">{formatNumber(unitGrand.ready)}</td>
                         <td colSpan={3}></td>
                       </tr>
                     </React.Fragment>

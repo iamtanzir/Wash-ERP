@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -27,8 +27,7 @@ import type {
   SewingAggregateRow,
 } from "../server/reportRegisterEngine";
 import type { ReportDatasetInput } from "./RowZeroStudio";
-
-const RowZeroStudio = lazy(() => import("./RowZeroStudio"));
+import ReportRegisterRowZeroEmbed from "../components/ReportRegisterRowZeroEmbed";
 
 type SewingViewMode = "unit" | "floor" | "line" | "buyer" | "raw";
 type RegisterWorkspaceMode = "register" | "rowzero";
@@ -624,20 +623,12 @@ export default function ReportRegister() {
       </div>
 
       {viewMode === "rowzero" ? (
-        <Suspense
-          fallback={
-            <div className="bg-white border border-slate-200 rounded-xl p-12 flex items-center justify-center gap-2 text-sm text-slate-600">
-              <Loader2 className="w-5 h-5 animate-spin text-blue-600" /> Loading RowZero Analytics Studio...
-            </div>
-          }
-        >
-          <RowZeroStudio
-            embedded
-            activeReportDataset={activeReportDataset}
-            reportDatasets={reportDatasets}
-            onSelectReportId={(id) => setActiveReport(id as ReportKey)}
-          />
-        </Suspense>
+        <ReportRegisterRowZeroEmbed
+          activeReportDataset={activeReportDataset}
+          reportDatasets={reportDatasets}
+          onSelectReportId={(id) => setActiveReport(id as ReportKey)}
+          filterSummary={`${fromDate} → ${toDate}${buyerFilter ? ` · Buyer: ${buyerFilter}` : ""}${unitFilter ? ` · Unit: ${unitFilter}` : ""}`}
+        />
       ) : (
       /* MAIN TWO-PANE REGISTER LAYOUT */
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">

@@ -126,6 +126,12 @@ const MODULE_ALIAS_MAP: Record<string, PrimaryErpModule | "restricted"> = {
   accessories: "garments",
   trims: "garments",
   "garments-accessories": "garments",
+  mes: "garments",
+  "shop-floor-mes": "garments",
+  "andon-tv": "garments",
+  kanban: "garments",
+  "line-balancing": "garments",
+  "skill-matrix": "garments",
 
   // Print & Emb aliases
   "print_emb": "print-emb",
@@ -178,6 +184,9 @@ const MODULE_ALIAS_MAP: Record<string, PrimaryErpModule | "restricted"> = {
   maintenance: "shared",
   chatter: "shared",
   workflow: "shared",
+  "diagram-studio": "shared",
+  diagrams: "shared",
+  "module-revenue": "shared",
 
   // Restricted admin / host modules
   admin: "restricted",
@@ -216,6 +225,20 @@ const COLLECTION_POLICY_MAP: Record<string, CollectionAccessPolicy> = {
   iot_events: { restricted: false, modules: ["garments", "wash"] },
   iot_config: { restricted: false, modules: ["garments", "wash"] },
 
+  // Smart Shop-Floor MES collections (Garments Unit)
+  mes_floors_lines: { restricted: false, modules: ["garments"] },
+  mes_iot_devices: { restricted: false, modules: ["garments"] },
+  mes_cut_bundles: { restricted: false, modules: ["garments"] },
+  mes_kanban_requisitions: { restricted: false, modules: ["garments"] },
+  mes_andon_alerts: { restricted: false, modules: ["garments"] },
+  mes_inline_hourly_logs: { restricted: false, modules: ["garments"] },
+  mes_npt_events: { restricted: false, modules: ["garments"] },
+  mes_operator_skills: { restricted: false, modules: ["garments"] },
+  mes_line_balancing_layouts: { restricted: false, modules: ["garments"] },
+  mes_endline_qc_logs: { restricted: false, modules: ["garments"] },
+  mes_qc_defect_points: { restricted: false, modules: ["garments"] },
+  mes_finishing_outputs: { restricted: false, modules: ["garments"] },
+
   // Core ERP collections (Accounts, Stock, HR, Purchase, CRM, Project, Manufacturing)
   erp_invoices: { restricted: false, modules: ["core"], requireFinancial: false },
   erp_journals: { restricted: false, modules: ["core"], requireFinancial: false },
@@ -241,6 +264,16 @@ const COLLECTION_POLICY_MAP: Record<string, CollectionAccessPolicy> = {
   erp_suite_records: { restricted: false, modules: ["shared"] },
   erp_suite_workflows: { restricted: false, modules: ["shared"] },
   erp_suite_audit_logs: { restricted: false, modules: ["shared"] },
+
+  // Draw.io Module Diagrams & Cross-Module Buyer Budget Revenue (per-unit enforced by /api/diagrams/* and /api/module-revenue/*)
+  module_diagram_blueprints: {
+    restricted: false,
+    modules: ["core", "textile", "garments", "print-emb", "wash", "logistics", "shared"],
+  },
+  module_revenue_budgets: {
+    restricted: false,
+    modules: ["core", "textile", "garments", "print-emb", "wash", "logistics", "shared"],
+  },
 
   // Support & AI tables (isolated per user via /api/support/*; direct /api/db access restricted)
   support_history: { restricted: true, modules: [] },
@@ -274,7 +307,7 @@ export function getCollectionAccessPolicy(collection: string): CollectionAccessP
   // Safe prefix matching for unit-prefixed collections (e.g. textile_*, garments_*, wash_*, logistics_*, print_emb_*)
   if (clean.startsWith("wash_")) return { restricted: false, modules: ["wash"] };
   if (clean.startsWith("textile_") || clean.startsWith("cpl_")) return { restricted: false, modules: ["textile"] };
-  if (clean.startsWith("garments_")) return { restricted: false, modules: ["garments"] };
+  if (clean.startsWith("garments_") || clean.startsWith("mes_")) return { restricted: false, modules: ["garments"] };
   if (clean.startsWith("print_emb_") || clean.startsWith("print-emb_")) return { restricted: false, modules: ["print-emb"] };
   if (clean.startsWith("logistics_")) return { restricted: false, modules: ["logistics"] };
   if (clean.startsWith("core_")) return { restricted: false, modules: ["core"] };

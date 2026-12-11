@@ -28,6 +28,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import type { BusinessUnitKey, ErpSuiteState, ErpSubModuleKey } from "./types";
 import { BUSINESS_UNITS, SUB_MODULES } from "./moduleRegistry";
+import ModuleRevenueBar from "../components/ModuleRevenueBar";
 
 interface ArchitectureMapProps {
   state: ErpSuiteState;
@@ -379,6 +380,9 @@ export default function ArchitectureMap({ state, userRoleLabel, onSelectUnit }: 
         </div>
       </div>
 
+      {/* Consolidated All-Module Buyer Budget & Revenue P&L Rollup */}
+      <ModuleRevenueBar unit="all" />
+
       {/* Interactive Auth -> Role/Unit Select -> Core & Business Units Flow Map */}
       <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 lg:p-6 space-y-5 w-full min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
@@ -558,7 +562,7 @@ export default function ArchitectureMap({ state, userRoleLabel, onSelectUnit }: 
       <section className="bg-slate-900 text-slate-100 rounded-xl p-5 md:p-6 border border-slate-800 w-full min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-slate-800">
           <div className="flex items-center gap-2.5 min-w-0">
-            <FolderTree size={16} className="text-[#4da2ff] shrink-0" />
+            <FolderTree size={16} className="text-sky-400 shrink-0" />
             <h3 className="text-sm font-bold text-white">System Topology</h3>
           </div>
           <span className="text-xs font-mono text-slate-400 tabular-nums whitespace-nowrap shrink-0">
@@ -572,7 +576,7 @@ export default function ArchitectureMap({ state, userRoleLabel, onSelectUnit }: 
             <button
               type="button"
               onClick={() => onSelectUnit("core")}
-              className="text-[#4da2ff] font-bold hover:underline cursor-pointer"
+              className="text-sky-400 font-bold hover:underline cursor-pointer"
             >
               /erp-root/core ({countByUnit("core")})
             </button>

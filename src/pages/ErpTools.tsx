@@ -14,10 +14,13 @@ import {
   GuidesLibrarySection,
 } from "../components/ErpToolsRoiAndSuites";
 
+import TexfilesBdSuite from "../components/TexfilesBdSuite";
+
 const ErpCoffeeScriptEngine = lazy(() => import("../components/ErpCoffeeScriptEngine"));
 
 type ToolsTab =
   | "overview"
+  | "texfiles-bd"
   | "sam-smv"
   | "quality"
   | "fabric-cost"
@@ -37,6 +40,7 @@ export default function ErpTools() {
 
   const navTabs: { id: ToolsTab; label: string; sub: string }[] = [
     { id: "overview", label: "All ERP Tools", sub: "Directory & Quick Launch" },
+    { id: "texfiles-bd", label: "Tools BD", sub: "Yarn, Dyeing, 4-Pt, CBM & SOPs" },
     { id: "sam-smv", label: "SAM / SMV & Balance", sub: "Single-Op & 31-Op Builder" },
     { id: "quality", label: "AQL & DHU Quality", sub: "ISO 2859-1 & Defect Rate" },
     { id: "fabric-cost", label: "Marker, Fabric & Cost", sub: "GSM, Waste & FOB Sheet" },
@@ -72,23 +76,23 @@ export default function ErpTools() {
           </Link>
           <button
             type="button"
-            onClick={() => setActiveTab("sam-smv")}
+            onClick={() => setActiveTab("texfiles-bd")}
             className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2.5 rounded-lg cursor-pointer whitespace-nowrap"
           >
-            Open SAM / SMV Calculator
+            Open Tools BD
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab("roi-compare")}
+            onClick={() => setActiveTab("sam-smv")}
             className="border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold px-4 py-2.5 rounded-lg cursor-pointer whitespace-nowrap"
           >
-            Factory ROI Estimator
+            SAM / SMV Calculator
           </button>
         </div>
       </div>
 
       {/* Segmented Navigation Bar */}
-      <div className="bg-slate-100 p-1 rounded-xl grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1">
+      <div className="bg-slate-100 p-1 rounded-xl grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-1">
         {navTabs.map((t) => {
           const active = activeTab === t.id;
           return (
@@ -187,6 +191,13 @@ export default function ErpTools() {
                   Engineering &amp; Costing Tools
                 </h2>
                 <div className="flex flex-col space-y-2 text-sm">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("texfiles-bd")}
+                    className="text-left text-blue-700 hover:text-blue-900 font-bold py-0.5 cursor-pointer"
+                  >
+                    Tools BD — Textile &amp; RMG Suite (Yarn, Dyeing, Thread, 4-Point, CBM &amp; 6-Sector SOPs)
+                  </button>
                   <button
                     type="button"
                     onClick={() => setActiveTab("sam-smv")}
@@ -306,6 +317,8 @@ export default function ErpTools() {
           <ErpComparisonMatrixSection />
         </div>
       )}
+
+      {activeTab === "texfiles-bd" && <TexfilesBdSuite />}
 
       {activeTab === "sam-smv" && <SamSmvCalculator />}
 
